@@ -25,13 +25,12 @@ toybox generated/unstripped/toybox: $(KCONFIG_CONFIG) *.[ch] lib/*.[ch] toys/*/*
 
 .SUFFIXES: # Disable legacy behavior
 
--include kconfig/Makefile
 -include .singlemake
 
 $(KCONFIG_CONFIG): Config.in generated/Config.in
 	@if [ -e "$(KCONFIG_CONFIG)" ]; then \
 	KCONFIG_ALLCONFIG=$(KCONFIG_CONFIG) scripts/genconfig.sh -d; \
-	else echo "Not configured (run '$(MAKE) defconfig' or '$(MAKE) menuconfig')";\
+	else echo "Not configured (run '$(MAKE) defconfig')";\
 	exit 1; fi
 
 generated/Config.in: toys/*/*.c scripts/genconfig.sh scripts/kconfig.c

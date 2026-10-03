@@ -18,7 +18,7 @@ specifying a path to it, so this should work:
 
 Type "make help" for build instructions.
 
-Toybox uses the "make menuconfig; make; make install" idiom same as
+Toybox uses the "make defconfig; make; make install" idiom same as
 the Linux kernel. Usually you want something like:
 
   make defconfig
@@ -72,10 +72,10 @@ and "help toybox" provides general information about toybox.
 
 --- Configuring toybox
 
-It works like the Linux kernel: allnoconfig, defconfig, and menuconfig edit
-a ".config" file that selects which features to include in the resulting
+It works like the Linux kernel: allnoconfig, defconfig, and allyesconfig
+generate a ".config" file that selects which features to include in the resulting
 binary. You can save and re-use your .config file, but may want to
-run "make oldconfig" to re-run the dependency resolver when migrating to
+run "make silentoldconfig" to re-run the dependency resolver when migrating to
 new versions.
 
 The maximum sane configuration is "make defconfig": allyesconfig isn't
