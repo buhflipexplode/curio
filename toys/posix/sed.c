@@ -22,24 +22,34 @@
  * print, l escapes \n
  * Added --tarxform mode to support tar --xform
 
-USE_SED(NEWTOY(sed, "(help)(version)(tarxform)e*f*i:;nErz(null-data)s[+Er]", TOYFLAG_BIN|TOYFLAG_AUTOCONF))
+USE_SED(NEWTOY(sed, "(help)(version)(tarxform)(debug)(sandbox)(posix)(follow-symlinks)l#e*(expression)f*(file)i(in-place):;n(quiet)(silent)E(regexp-extended)rz(null-data)s(separate)ub[+Er]", TOYFLAG_BIN|TOYFLAG_AUTOCONF))
 
 config SED
   bool "sed"
   default y
   help
-    usage: sed [-inrszE] [-e SCRIPT]...|SCRIPT [-f SCRIPT_FILE]... [FILE...]
+    usage: sed [-inrszuE] [-l N] [-e SCRIPT]...|SCRIPT [-f SCRIPT_FILE]... [FILE...]
 
     Stream editor. Apply editing SCRIPTs to lines of input.
 
     -e	Add SCRIPT to list
     -f	Add contents of SCRIPT_FILE to list
-    -i	Edit each file in place (-iEXT keeps backup file with extension EXT)
+    -i	Edit each file in place (-iEXT keeps backup file with extension EXT, an
+    	* in EXT stands for the file name: -i'bak_*')
+    -l	Wrap the l command at N characters (default 70, 0 means never)
     -n	No default output (use the p command to output matched lines)
     -r	Use extended regular expression syntax
     -E	POSIX alias for -r
     -s	Treat input files separately (implied by -i)
+    -u	Accepted and ignored (output is written as it is produced)
+    -b	Accepted and ignored
     -z	Use \0 rather than \n as input line separator
+
+    The GNU long options --in-place, --quiet, --silent, --expression, --file,
+    --regexp-extended, --null-data, --separate, --line-length, --debug and
+    --posix are accepted (the last two do nothing), --follow-symlinks edits
+    the target of a symlink with -i and --sandbox rejects the e r w commands.
+    A script starting with the line "#n" works as -n.
 
     A SCRIPT is one or more COMMANDs separated by newlines or semicolons.
     All -e SCRIPTs and -f SCRIPT_FILE contents are combined in order as if
@@ -52,7 +62,11 @@ config SED
     ADDRESS is a line number (starting at 1), a /REGULAR EXPRESSION/, or $ for
     last line (-s or -i makes it last line of each file). One address matches one
     line, ADDRESS,ADDRESS matches from first to second inclusive. Two regexes can
-    match multiple ranges. ADDRESS,+N ends N lines later. ! inverts the match.
+    match multiple ranges. ADDRESS,+N ends N lines later, ADDRESS,~N at the
+    next multiple of N. FIRST~STEP matches every STEPth line from FIRST, and
+    0,/REGEX/ ends on the first line if it matches. A /REGEX/ may be followed
+    by I (ignore case) or M (^ and $ match at embedded newlines). ! inverts
+    the match.
 
     REGULAR EXPRESSIONS start and end with the same character (anything but
     backslash or newline). To use the delimiter in the regex escape it with a
@@ -80,7 +94,9 @@ config SED
       h  Remember this line (overwriting remembered line)
       H  Remember this line (appending to remembered line, if any)
       l  Print line escaping \abfrtvn, octal escape other nonprintng chars,
-         wrap lines to terminal width with \, append $ to end of line.
+         wrap lines at 70 characters (or "l N", or -l N) with \, append $.
+      z  Empty the pattern space
+      F  Print the name of the current input file ("-" for standard input)
       n  Print default output and read next line over current line (quit at EOF)
       N  Append \n and next line of input to this line. Quit at EOF without
          default output. Advances line counter for ADDRESS and "=".
@@ -99,14 +115,25 @@ config SED
       c TEXT     Delete matching ADDRESS range and output TEXT instead
       i TEXT     Insert text (output immediately)
       r FILE     Append contents of FILE to output before reading next line.
+      R FILE     Append the next line of FILE (one line per execution).
+      W FILE     Write the first line of the pattern space to FILE.
+      e [COMMAND] Run COMMAND and output the result before the line, without
+                 COMMAND run the pattern space as a command and replace it
+                 with the output.
+      v          Accepted and ignored.
       s/S/R/F    Search for regex S replace match with R using flags F. Delimiter
                  is anything but \n or \, escape with \ to use in S or R. Printf
                  escapes work. Unescaped & in R becomes full matched text, \1
-                 through \9 = parenthetical subexpression from S. \ at end of
-                 line appends next line of SCRIPT. The flags in F are:
-                 [0-9]    A number N, substitute only Nth match
+                 through \9 = parenthetical subexpression from S. \U \L \u \l
+                 change the case of what follows (until \E), \xHH \oNNN \dNNN
+                 \cX are characters. \ at end of line appends next line of
+                 SCRIPT. The flags in F are:
+                 [0-9]    A number N, substitute only Nth match (with g, the Nth
+                          and all later ones)
                  g        Global, substitute all matches
                  i/I      Ignore case when matching
+                 m/M      ^ and $ match at embedded newlines
+                 e        Run the resulting line as a command, replace it
                  p        Print resulting line when match found and replaced
                  w [file] Write (append) line to file when match replaced
       t LABEL    Test, jump if s/// command matched this line since last test
@@ -127,6 +154,16 @@ config SED
 GLOBALS(
   char *i;
   struct arg_list *f, *e;
+  long l;
+
+  // R files, current input name, "#n" check
+  struct rfile {
+    struct rfile *next;
+    char *name;
+    FILE *fp;
+  } *rfiles;
+  char *fname;
+  int gotscript, missing;
 
   // processed pattern list
   struct double_list *pattern;
@@ -153,6 +190,8 @@ struct sedcmd {
   int arg1, arg2, w; // offset of two arguments per command, plus s//w filename
   unsigned not, hit;
   unsigned sflags; // s///flag bits, see SFLAG macros below
+  long step, mult;  // first~step, addr,~mult
+  int zero;         // 0,/regex/
   char c; // action
 };
 
@@ -164,6 +203,9 @@ struct sedcmd {
 #define SFLAG_R 32
 #define SFLAG_S 64
 #define SFLAG_H 128
+#define SFLAG_e 256
+#define SFLAG_M 512
+#define SFLAG_COUNT 16 // s///N count is stored above this many bits
 
 // Write out line with potential embedded NUL, handling eol/noeol
 static int emit(char *line, long len, int eol)
@@ -218,6 +260,132 @@ static void *get_regex(void *command, int offset)
   }
 
   return TT.lastregex = offset+(char *)command;
+}
+
+// Value of \xHH \oNNN \dNNN \cX at s (just after the backslash), or -1.
+// *len is the number of characters used including the letter.
+static int char_escape(char *s, int *len)
+{
+  int v = 0, k = 1, max = 0, base = 0;
+
+  if (*s == 'x' && isxdigit(s[1])) max = 2, base = 16;
+  else if (*s == 'o' && s[1]>='0' && s[1]<='7') max = 3, base = 8;
+  else if (*s == 'd' && isdigit(s[1])) max = 3, base = 10;
+  else if (*s == 'c' && s[1]) {
+    *len = 2;
+
+    return toupper(s[1])^64;
+  } else return -1;
+
+  while (k<=max && isxdigit(s[k])) {
+    int d = isdigit(s[k]) ? s[k]-'0' : (s[k]|32)-'a'+10;
+
+    if (d>=base) break;
+    v = v*base+d;
+    k++;
+  }
+  *len = k;
+
+  return v&255;
+}
+
+// Build the replacement text of one s/// match in out (large enough), return
+// its length: & and \0-\9 insert text from the match, \n \t and friends,
+// \xHH \oNNN \dNNN \cX are characters, \U \L change the case of what
+// follows until \E and \u \l change the next character.
+static long build_repl(char *out, char *new, regmatch_t *match, char *rline,
+  regex_t *reg)
+{
+  long n = 0;
+  int mode = 0, once = 0, off;
+
+  for (off = 0; new[off]; off++) {
+    char lit, *src = &lit;
+    long slen = 1;
+
+    if (new[off] == '\\') {
+      int cc = new[++off]-'0', clen, v;
+
+      if (!new[off]) break;
+      if (cc>=0 && cc<=9) {
+        if (cc > reg->re_nsub) error_exit("no s//\\%d/", cc);
+        if (match[cc].rm_so == -1) continue;
+        src = rline+match[cc].rm_so;
+        slen = match[cc].rm_eo-match[cc].rm_so;
+      } else if (new[off]=='U' || new[off]=='L') {
+        mode = new[off];
+        continue;
+      } else if (new[off]=='E') {
+        mode = once = 0;
+        continue;
+      } else if (new[off]=='u' || new[off]=='l') {
+        once = new[off];
+        continue;
+      } else if ((v = char_escape(new+off, &clen))>=0) {
+        lit = v;
+        off += clen-1;
+      } else if (!(lit = unescape(new[off]))) lit = new[off];
+    } else if (new[off] == '&') {
+      src = rline+match[0].rm_so;
+      slen = match[0].rm_eo-match[0].rm_so;
+    } else lit = new[off];
+
+    // Copy, changing case one character at a time
+    while (slen > 0) {
+      unsigned wc;
+      int cv = once ? once : mode, l = (cv && (*src&0x80)) ? utf8towc(&wc, src, slen) : 1;
+
+      if (l<1) l = 1, cv = 0;
+      if (cv) {
+        if (l==1) wc = *src;
+        wc = (cv=='U' || cv=='u') ? towupper(wc) : towlower(wc);
+        n += wctoutf8(out+n, wc);
+        once = 0;
+      } else {
+        memcpy(out+n, src, l);
+        n += l;
+      }
+      src += l;
+      slen -= l;
+    }
+  }
+
+  return n;
+}
+
+// Run command (a malloc()ed string) through sh. Returns its output as the
+// new line (the old line is freed), or if !replace prints it and returns line.
+static char *run_command(char *line, long *len, int replace)
+{
+  FILE *fp;
+  char *out = 0;
+  size_t olen = 0;
+  int c;
+
+  fflush(0);
+  if (!(fp = popen(line, "r"))) {
+    perror_msg("popen");
+
+    return line;
+  }
+  while ((c = fgetc(fp)) != EOF) {
+    if (!(olen&255)) out = xrealloc(out, olen+257);
+    out[olen++] = c;
+  }
+  pclose(fp);
+  if (!out) out = xmalloc(1);
+  if (replace) {
+    if (olen && out[olen-1] == '\n') olen--;
+    out[olen] = 0;
+    free(line);
+    *len = olen;
+
+    return out;
+  }
+  out[olen] = 0;
+  *len = olen;
+
+  return out;
 }
 
 // Apply pattern to line from input file
@@ -280,7 +448,7 @@ static void sed_line(char **pline, long plen)
     char *str, c = command->c;
 
     // Have we got a line or regex matching range for this rule?
-    if (*command->lmatch || *command->rmatch) {
+    if (*command->lmatch || *command->rmatch || command->step || command->zero) {
       int miss = 0;
       long lm;
 
@@ -299,13 +467,24 @@ static void sed_line(char **pline, long plen)
 
       // Start a new match?
       } else {
-        if (!(lm = *command->lmatch)) {
+        if (command->zero) {
+          // 0,/regex/ only starts before the first line
+        } else if (command->step) {
+          if (TT.count >= *command->lmatch
+            && !((TT.count-*command->lmatch)%command->step))
+              command->hit = TT.count;
+        } else if (!(lm = *command->lmatch)) {
           void *rm = get_regex(command, *command->rmatch);
 
           if (line && !regexec0(rm, line, len, 0, 0, 0))
             command->hit = TT.count;
         } else if (lm == TT.count || (lm == -1 && !pline))
           command->hit = TT.count;
+
+        // addr,~N ends at the next multiple of N after addr (also when addr
+        // is one): same as addr,+X
+        if (command->hit==TT.count && command->mult)
+          command->lmatch[1] = -2-(command->mult-TT.count%command->mult);
 
         if (!command->lmatch[1] && !command->rmatch[1]) miss = 1;
       }
@@ -406,27 +585,33 @@ static void sed_line(char **pline, long plen)
       str = command->arg1+(char *)command;
       emit(str, strlen(str), 1);
     } else if (c=='l') {
-      int i, x, off;
+      int i, x, off, width = command->arg2 ? command->arg2-1
+        : TT.l ? TT.l : 70;
+      char esc[8];
 
-      if (!TT.xx) {
-        terminal_size(&TT.xx, 0);
-        if (!TT.xx) TT.xx = 80;
-        if (TT.xx > sizeof(toybuf)-10) TT.xx = sizeof(toybuf)-10;
-        if (TT.xx > 4) TT.xx -= 4;
-      }
-
+      // Lines are cut so that with the \ they are width characters long,
+      // width 0 or 1 never cuts.
+      if (width > sizeof(toybuf)-16) width = sizeof(toybuf)-16;
       for (i = off = 0; i<len; i++) {
-        if (off >= TT.xx) {
+        int el;
+
+        x = stridx("\\\a\b\f\r\t\v\n", line[i]);
+        if (x != -1) {
+          esc[0] = '\\';
+          esc[1] = "\\abfrtvn"[x];
+          el = 2;
+        } else if ((unsigned char)line[i] >= ' ' && line[i] != 127) {
+          esc[0] = line[i];
+          el = 1;
+        } else el = sprintf(esc, "\\%03o", (unsigned char)line[i]);
+
+        if (width>1 && off+el > width-1) {
           toybuf[off++] = '\\';
           emit(toybuf, off, 1);
           off = 0;
         }
-        x = stridx("\\\a\b\f\r\t\v\n", line[i]);
-        if (x != -1) {
-          toybuf[off++] = '\\';
-          toybuf[off++] = "\\abfrtvn"[x];
-        } else if (line[i] >= ' ') toybuf[off++] = line[i];
-        else off += sprintf(toybuf+off, "\\%03o", line[i]);
+        memcpy(toybuf+off, esc, el);
+        off += el;
       }
       toybuf[off++] = '$';
       emit(toybuf, off, 1);
@@ -470,6 +655,7 @@ static void sed_line(char **pline, long plen)
       regex_t *reg = get_regex(command, command->arg1);
       int mflags = 0, count = 0, l2used = 0, zmatch = 1, l2l = len, l2old = 0,
         bonk = 0, mlen, off, newlen;
+      char *rep;
 
       // Skip suppressed --tarxform types
       if (TT.xftype && (command->sflags & (SFLAG_R<<stridx("rsh", TT.xftype))));
@@ -495,8 +681,8 @@ static void sed_line(char **pline, long plen)
         } else zmatch = 0;
 
         // If we're replacing only a specific match, skip if this isn't it
-        off = command->sflags>>8;
-        if (off && off != ++count) {
+        off = command->sflags>>SFLAG_COUNT;
+        if (off && ++count < off) {
           if (l2) memcpy(l2+l2used, rline, match[0].rm_eo);
           l2used += match[0].rm_eo;
           rline += match[0].rm_eo;
@@ -507,7 +693,9 @@ static void sed_line(char **pline, long plen)
         // a bigger issue, but while we're here check for integer overflow
         if (match[0].rm_eo > INT_MAX) perror_exit(0);
 
-        // newlen = strlen(new) but with \1 and & and printf escapes
+        // newlen = strlen(new) but with \1 and & and printf escapes. First
+        // measure the most it can be, then build it (case changes with
+        // \U \L \u \l \E can make characters longer).
         for (off = newlen = 0; new[off]; off++) {
           int cc = -1;
 
@@ -519,6 +707,8 @@ static void sed_line(char **pline, long plen)
           }
           newlen += match[cc].rm_eo-match[cc].rm_so;
         }
+        rep = xmalloc(newlen*3+16);
+        newlen = build_repl(rep, new, match, rline, reg);
 
         // Copy changed data to new string
 
@@ -535,29 +725,8 @@ static void sed_line(char **pline, long plen)
         }
 
         // copy in new replacement text
-        for (off = mlen = 0; new[off]; off++) {
-          int cc = 0, ll;
-
-          if (new[off] == '\\') {
-            cc = new[++off] - '0';
-            if (cc<0 || cc>9) {
-              if (!(l2[l2used+mlen++] = unescape(new[off])))
-                l2[l2used+mlen-1] = new[off];
-
-              continue;
-            } else if (cc > reg->re_nsub) error_exit("no s//\\%d/", cc);
-          } else if (new[off] != '&') {
-            l2[l2used+mlen++] = new[off];
-
-            continue;
-          }
-
-          if (match[cc].rm_so != -1) {
-            ll = match[cc].rm_eo-match[cc].rm_so;
-            memcpy(l2+l2used+mlen, rline+match[cc].rm_so, ll);
-            mlen += ll;
-          }
-        }
+        memcpy(l2+l2used, rep, newlen);
+        free(rep);
         l2used += newlen;
         rline += match[0].rm_eo;
 
@@ -575,18 +744,30 @@ static void sed_line(char **pline, long plen)
         line = l2;
       }
 
+      if (mflags && (command->sflags & SFLAG_e)) {
+        line = run_command(line, &len, 1);
+      }
       if (mflags) {
         if (command->sflags & SFLAG_p) emit(line, len, eol);
 
         tea = 1;
         if (command->w) goto writenow;
       }
-    } else if (c=='w') {
+    } else if (c=='w' || c=='W') {
       int fd, noeol;
       char *name;
+      long wlen;
 
 writenow:
       if (FLAG(tarxform)) error_exit("tilt");
+
+      // W writes up to the first newline
+      wlen = len;
+      if (c=='W') {
+        char *nl = memchr(line, TT.delim, len);
+
+        if (nl) wlen = nl-line;
+      }
 
       // Swap out emit() context
       fd = TT.fdout;
@@ -599,7 +780,7 @@ writenow:
       TT.noeol = *(name++);
 
       // write, then save/restore context
-      if (emit(line, len, eol))
+      if (emit(line, wlen, eol))
         perror_exit("w '%s'", command->arg1+(char *)command);
       *(--name) = TT.noeol;
       TT.noeol = noeol;
@@ -613,19 +794,89 @@ writenow:
       TT.rememberlen = len;
       len = swap;
     } else if (c=='y') {
-      char *from, *to = (char *)command;
-      int i, j;
+      char *from, *to = (char *)command, *out = xmalloc(len*4+1);
+      int i, o = 0;
 
       from = to+command->arg1;
       to += command->arg2;
 
-      for (i = 0; i < len; i++) {
-        j = stridx(from, line[i]);
-        if (j != -1) line[i] = to[j];
+      // Characters (UTF-8 sequences) of the first string map to the same
+      // position in the second
+      for (i = 0; i<len; ) {
+        unsigned wc;
+        int l = utf8towc(&wc, line+i, len-i), k;
+        char *f = from, *t = to;
+
+        if (l<1) l = 1;
+        for (;;) {
+          unsigned fc;
+          int fl, tl;
+
+          if (!*f) break;
+          if ((fl = utf8towc(&fc, f, 4))<1) fl = 1, fc = *f&255;
+          if ((tl = utf8towc(&wc, t, 4))<1) tl = 1;
+          if (fl == l && !memcmp(f, line+i, l)) {
+            memcpy(out+o, t, tl);
+            o += tl;
+            break;
+          }
+          f += fl;
+          t += tl;
+        }
+        if (!*f) {
+          for (k = 0; k<l; k++) out[o++] = line[i+k];
+        }
+        i += l;
       }
+      out[o] = 0;
+      free(line);
+      line = out;
+      len = o;
     } else if (c=='=') {
       sprintf(toybuf, "%ld", TT.count);
       if (emit(toybuf, strlen(toybuf), 1)) break;
+    } else if (c=='z') {
+      len = *line = 0;
+    } else if (c=='F') {
+      int i;
+
+      // (emit() writes the newline after the string, so it can't be const)
+      str = xstrdup(TT.fname);
+      i = emit(str, strlen(str), 1);
+      free(str);
+      if (i) break;
+    } else if (c=='R') {
+      struct rfile *rf;
+      char *rl = 0;
+      size_t rn = 0;
+
+      str = command->arg1+(char *)command;
+      for (rf = TT.rfiles; rf && strcmp(rf->name, str); rf = rf->next);
+      if (!rf) {
+        rf = xzalloc(sizeof(struct rfile));
+        rf->name = str;
+        rf->fp = fopen(str, "r");
+        rf->next = TT.rfiles;
+        TT.rfiles = rf;
+      }
+      if (rf->fp && getline(&rl, &rn, rf->fp)>0) {
+        struct append *a = xzalloc(sizeof(struct append));
+
+        rl[strcspn(rl, "\n")] = 0;
+        a->str = rl;
+        dlist_add_nomalloc((void *)&append, (void *)a);
+      } else free(rl);
+    } else if (c=='e') {
+      long olen;
+
+      if (command->arg1) {
+        char *o = run_command(command->arg1+(char *)command, &olen, 0);
+
+        if (TT.noeol) xwrite(TT.fdout, &TT.delim, 1);
+        TT.noeol = 0;
+        writeall(TT.fdout, o, olen);
+        free(o);
+      } else line = run_command(line, &len, 1);
     }
 
     command = command->next;
@@ -662,13 +913,43 @@ done:
   }
 }
 
+// Backup file name for -i'pattern*': each * becomes the file's name
+static char *backup_path(char *name, char *suffix)
+{
+  char *b = getbasename(name), *res = xstrdup(""), *seg, *next, *copy, *s;
+
+  for (seg = copy = xstrdup(suffix); ; seg = next+1) {
+    next = strchr(seg, '*');
+    if (next) *next = 0;
+    s = xmprintf("%s%s%s", res, seg, next ? b : "");
+    free(res);
+    res = s;
+    if (!next) break;
+  }
+  free(copy);
+  if (strchr(res, '/')) return res;
+
+  // next to the file
+  if ((b = strrchr(name, '/'))) {
+    s = xmprintf("%.*s/%s", (int)(b-name), name, res);
+    free(res);
+    res = s;
+  }
+
+  return res;
+}
+
 // Callback called on each input file
 static void do_sed_file(int fd, char *name)
 {
-  char *tmp, *s;
+  char *tmp, *s, *real = 0;
 
+  TT.fname = fd ? name : "-";
   if (FLAG(i)) {
     if (!fd) return error_msg("-i on stdin");
+
+    // --follow-symlinks edits the file a symlink points to
+    if (FLAG(follow_symlinks) && (real = realpath(name, 0))) name = real;
     TT.fdout = copy_tempfile(fd, name, &tmp);
   }
   if (FLAG(i) || FLAG(s)) {
@@ -676,22 +957,44 @@ static void do_sed_file(int fd, char *name)
 
     TT.count = 0;
     for (command = (void *)TT.pattern; command; command = command->next)
-      command->hit = 0;
+      command->hit = command->zero;
   }
   do_lines(fd, TT.delim, sed_line);
   if (FLAG(i)) {
     if (TT.i && *TT.i) {
-      xrename(name, s = xmprintf("%s%s", name, TT.i));
-      free(s);
+      // An * in the suffix is the file name, with a / in the result it's a
+      // path, otherwise the backup is next to the file.
+      if (strchr(TT.i, '*')) {
+        s = backup_path(name, TT.i);
+        xrename(name, s);
+        free(s);
+      } else {
+        xrename(name, s = xmprintf("%s%s", name, TT.i));
+        free(s);
+      }
     }
     replace_tempfile(-1, TT.fdout, &tmp);
     TT.fdout = 1;
+    free(real);
   }
   if (FLAG(i) || FLAG(s)) {
     TT.nextline = 0;
     TT.nextlen = TT.noeol = 0;
   }
 }
+
+// Number of characters in a UTF-8 string
+static int char_count(char *s)
+{
+  int n = 0;
+
+  for (; *s; s++) if ((*s&0xc0) != 0x80) n++;
+
+  return n;
+}
+
+// Set while parsing a regex: \b is a word boundary there, not a backspace
+static int rx_mode;
 
 // Copy chunk of string between two delimiters, converting printf escapes.
 // returns processed copy of string (0 if error), *pstr advances to next
@@ -741,7 +1044,15 @@ static char *unescape_delimited_string(char **pstr, char *delim)
       if (from[1] == d) from++;
       else if (from[1]=='\\') *(to++) = *(from++);
       else {
-        char c = unescape(from[1]);
+        int clen, v = mode ? -1 : char_escape(from+1, &clen);
+        char c = (rx_mode && from[1]=='b') ? 0 : unescape(from[1]);
+
+        // \x41 style characters
+        if (v>=0) {
+          *(to++) = v;
+          from += clen+1;
+          continue;
+        }
 
         if (c) {
           *(to++) = c;
@@ -768,6 +1079,10 @@ static void parse_pattern(char **pline, long len)
 
   line = errstart = pline ? *pline : "";
   if (len && line[len-1]=='\n') line[--len] = 0;
+
+  // A script starting with the line "#n" is the same as -n
+  if (!TT.gotscript++ && pline && line[0]=='#' && line[1]=='n'
+    && (!line[2] || line[2]=='\n')) toys.optflags |= FLAG_n;
 
   // Append this line to previous multiline command? (hit indicates type.)
   // During parsing "hit" stores data about line continuations, but in
@@ -827,23 +1142,44 @@ static void parse_pattern(char **pline, long len)
       if (i && *line == '+' && isdigit(line[1])) {
         line++;
         command->lmatch[i] = -2-strtol(line, &line, 0);
-      } else if (isdigit(*line)) command->lmatch[i] = strtol(line, &line, 0);
-      else if (*line == '$') {
+      } else if (i && *line == '~' && isdigit(line[1])) {
+        command->mult = strtol(line+1, &line, 0);
+        if (command->mult) command->lmatch[i] = -2;
+        else command->lmatch[i] = command->lmatch[0];
+      } else if (isdigit(*line)) {
+        command->lmatch[i] = strtol(line, &line, 0);
+        if (!i && *line == '~' && isdigit(line[1])) {
+          command->step = strtol(line+1, &line, 0);
+          if (!command->step) command->step = 0;
+        } else if (!i && !command->lmatch[0]) command->zero = 1;
+      } else if (*line == '$') {
         command->lmatch[i] = -1;
         line++;
       } else if (*line == '/' || *line == '\\') {
         char *s = line;
 
-        if (!(s = unescape_delimited_string(&line, 0))) goto error;
+        int rflags = REG_EXTENDED*FLAG(r);
+
+        rx_mode = 1;
+        s = unescape_delimited_string(&line, 0);
+        rx_mode = 0;
+        if (!s) goto error;
+        for (;; line++) {
+          if (*line == 'I') rflags |= REG_ICASE;
+          else if (*line == 'M') rflags |= REG_NEWLINE;
+          else break;
+        }
         if (!*s) command->rmatch[i] = 0;
         else {
-          xregcomp((void *)reg, s, REG_EXTENDED*FLAG(r));
+          xregcomp((void *)reg, s, rflags);
           command->rmatch[i] = reg-toybuf;
           reg += sizeof(regex_t);
         }
         free(s);
       } else break;
     }
+    if (command->zero && (!command->rmatch[1] || i<2))
+      error_exit("invalid usage of line address 0");
 
     while (isspace(*line)) line++;
     if (!*line) break;
@@ -879,8 +1215,10 @@ static void parse_pattern(char **pline, long len)
 
       // get pattern (just record, we parse it later)
       command->arg2 = reg - (char *)command;
-      if (!(TT.remember = unescape_delimited_string(&line, &delim)))
-        goto error;
+      rx_mode = 1;
+      TT.remember = unescape_delimited_string(&line, &delim);
+      rx_mode = 0;
+      if (!TT.remember) goto error;
 
       reg += sizeof(regex_t);
       command->arg1 = reg-(char *)command;
@@ -924,18 +1262,24 @@ resume_s:
         if (isspace(*line) && *line != '\n') continue;
         if (0 <= (l = stridx("igpx", *line))) command->sflags |= 1<<l;
         else if (*line == 'I') command->sflags |= 1<<0;
+        else if (*line == 'e') command->sflags |= SFLAG_e;
+        else if (*line == 'M' || *line == 'm') command->sflags |= SFLAG_M;
         else if (FLAG(tarxform) && 0 <= (l = stridx("RSH", *line)))
           command->sflags |= SFLAG_R<<l;
         // Given that the default is rsh all enabled... why do these exist?
         else if (FLAG(tarxform) && 0 <= (l = stridx("rsh", *line)))
           command->sflags &= ~(SFLAG_R<<l);
-        else if (!(command->sflags>>8) && 0<(l = strtol(line, &line, 10))) {
-          command->sflags |= l << 8;
+        else if (!(command->sflags>>SFLAG_COUNT)
+          && 0<(l = strtol(line, &line, 10))) {
+          command->sflags |= l << SFLAG_COUNT;
           line--;
         } else break;
       }
       flags = (FLAG(r) || (command->sflags & SFLAG_x)) ? REG_EXTENDED : 0;
       if (command->sflags & SFLAG_i) flags |= REG_ICASE;
+      if (command->sflags & SFLAG_M) flags |= REG_NEWLINE;
+      if (FLAG(sandbox) && (command->sflags & SFLAG_e || *line == 'w'))
+        error_exit("-e expression #1, char 1: e/r/w commands disabled in sandbox mode");
 
       // We deferred actually parsing the regex until we had the s///i flag
       // allocating the space was done by extend_string() above
@@ -951,7 +1295,7 @@ resume_s:
         line++;
         goto writenow;
       }
-    } else if (c == 'w') {
+    } else if (c == 'w' || c == 'W') {
       int fd, delim;
       char *cc;
 
@@ -966,7 +1310,10 @@ writenow:
       for (cc = line; *cc; cc++) if (*cc == '\\' && cc[1] == ';') break;
       delim = *cc;
       *cc = 0;
-      fd = xcreate(line, O_WRONLY|O_CREAT|O_TRUNC|O_APPEND, 0644);
+      if (FLAG(sandbox)) error_exit("-e expression #1, char 1: e/r/w commands disabled in sandbox mode");
+      if (!strcmp(line, "/dev/stdout")) fd = 1;
+      else if (!strcmp(line, "/dev/stderr")) fd = 2;
+      else fd = xcreate(line, O_WRONLY|O_CREAT|O_TRUNC|O_APPEND, 0644);
       *cc = delim;
 
       command->w = reg - (char *)command;
@@ -993,11 +1340,15 @@ writenow:
       free(s);
       command->arg2 = reg-(char *)command;
       if (!(s = unescape_delimited_string(&line, &delim))) goto error;
-      if (len != strlen(s)) goto error;
-      reg = extend_string((void *)&command, s, reg-(char*)command, len);
+      if (char_count(s) != char_count((char *)command+command->arg1)) goto error;
+      reg = extend_string((void *)&command, s, reg-(char*)command, strlen(s));
       free(s);
-    } else if (strchr("abcirtTqQw:", c)) {
+    } else if (strchr("abcirtTqQw:eRv", c)) {
       int end;
+
+      if (FLAG(sandbox) && strchr("erR", c))
+        error_exit("-e expression #1, char 1: e/r/w commands disabled in sandbox mode");
+      // l takes an optional width, handled with the other no argument commands
 
       // trim leading spaces
       while (isspace(*line) && *line != '\n') line++;
@@ -1008,9 +1359,9 @@ resume_a:
       command->hit = 0;
 
       // btTqQ: end with space or semicolon, aicrw continue to newline.
-      if (!(end = strcspn(line, strchr(":btTqQ", c) ? "}; \t\r\n\v\f" : "\n"))){
-        // Argument's optional for btTqQ
-        if (strchr("btTqQ", c)) continue;
+      if (!(end = strcspn(line, strchr(":btTqQv", c) ? "}; \t\r\n\v\f" : "\n"))){
+        // Argument's optional for btTqQve
+        if (strchr("btTqQve", c)) continue;
         else if (!command->arg1) break;
       }
       // Error checking: qQ can only have digits after them
@@ -1057,8 +1408,13 @@ resume_a:
         *reg = 0;
       } else line += end;
 
+    // l takes an optional width
+    } else if (c == 'l') {
+      while (isspace(*line) && *line != '\n') line++;
+      if (isdigit(*line)) command->arg2 = 1+strtol(line, &line, 10);
+
     // Commands that take no arguments
-    } else if (!strchr("{dDgGhHlnNpPx=", c)) break;
+    } else if (!strchr("{dDgGhHnNpPxzF=", c)) break;
   }
 
 error:
@@ -1100,9 +1456,19 @@ void sed_main(void)
   parse_pattern(0, 0);
   dlist_terminate(TT.pattern);
   if (TT.nextlen) error_exit("no }");
+  if (TT.pattern) {
+    struct sedcmd *command = (void *)TT.pattern;
+
+    // 0,/regex/ starts out inside the range
+    for (; command; command = command->next) command->hit = command->zero;
+  }
 
   TT.fdout = 1;
   TT.remember = xstrdup("");
+
+  // A missing input file is exit status 2 (the rest of the files are read)
+  for (aa = args; *aa; aa++)
+    if (strcmp(*aa, "-") && access(*aa, F_OK)) TT.missing = 1;
 
   // Inflict pattern upon input files. Long version because !O_CLOEXEC
   loopfiles_rw(args, O_RDONLY|WARN_ONLY, 0, do_sed_file);
@@ -1112,6 +1478,7 @@ void sed_main(void)
     toys.optflags |= FLAG_s;
     sed_line(0, 0);
   }
+  if (TT.missing && toys.exitval == 1) toys.exitval = 2;
 
   // TODO: need to close fd when done for TOYBOX_FREE?
 }
