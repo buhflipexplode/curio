@@ -163,3 +163,21 @@ rm -rf one two a b
 #      without -d in directory
 
 umask $OLDUMASK
+
+# GNU options
+echo one > cpa; echo two > cpb
+testing "-b" "cp -b cpb cpa; cat cpa cpa~" "two\none\n" "" ""
+testing "--backup=numbered" "cp --backup=numbered cpb cpa; cp --backup=numbered cpb cpa; ls cpa*" "cpa\ncpa.~1~\ncpa.~2~\ncpa~\n" "" ""
+testing "-S" "rm -f cpa.~* cpa~; cp -b -S .orig cpb cpa; ls cpa*" "cpa\ncpa.orig\n" "" ""
+rm -f cpa*
+echo one > cpa; chmod 600 cpa
+testing "--no-preserve=mode" "umask 022; cp --no-preserve=mode cpa cpc; stat -c %a cpc" "644\n" "" ""
+testing "--attributes-only" "cp --attributes-only cpb cpd; stat -c %s cpd" "0\n" "" ""
+testing "--target-directory" "mkdir cpt; cp --target-directory=cpt cpa cpb; ls cpt" "cpa\ncpb\n" "" ""
+testing "-v" "cp -v cpa cpe" "'cpa' -> 'cpe'\n" "" ""
+testing "--reflink=auto" "cp --reflink=auto cpa cpf; cat cpf" "one\n" "" ""
+testing "--sparse=always" "truncate -s 1M cpsp; cp --sparse=always cpsp cpsp2; stat -c '%s %b' cpsp2 | awk '{print \$1, (\$2<100)}'" "1048576 1\n" "" ""
+testing "-a keeps hard links" "mkdir cph; echo x > cph/a; ln cph/a cph/b; cp -a cph cph2; [ \$(stat -c %i cph2/a) = \$(stat -c %i cph2/b) ] && echo yes" "yes\n" "" ""
+testing "omitting directory" "cp cph cpz 2>&1 | sed 's/^[^:]*: //'" "-r not specified; omitting directory 'cph'\n" "" ""
+testing "same file" "cp cpa cpa 2>&1 | sed 's/^[^:]*: //'" "'cpa' and 'cpa' are the same file\n" "" ""
+rm -rf cp[a-z]* cph cph2

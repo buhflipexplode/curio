@@ -24,3 +24,59 @@ rmdir potato
 testcmd "-dm" "-dm 02750 potato && stat -c%a potato" "2750\n" "" ""
 rmdir potato
 testcmd '' '-dm +x potato && stat -c%a potato' '111\n' '' ''
+
+# The mode is applied as given: the umask does not change it
+dd if=/dev/urandom of=random bs=64 count=1 2> /dev/null
+testing "umask does not change default mode" \
+  "umask 077; install random m1 && stat -c%a m1" "755\n" "" ""
+testing "umask does not change -m" \
+  "umask 077; install -m 644 random m2 && stat -c%a m2" "644\n" "" ""
+testing "-m setuid" "install -m 4755 random m3 && stat -c%a m3" "4755\n" "" ""
+testing "-m setgid" "install -m 2755 random m4 && stat -c%a m4" "2755\n" "" ""
+testing "-m sticky" "install -m 1777 random m5 && stat -c%a m5" "1777\n" "" ""
+testing "-m symbolic is relative to 0" \
+  "install -m u=rw,g=r random m6 && stat -c%a m6" "640\n" "" ""
+testing "-d ignores umask" \
+  "umask 077; install -d -m 700 dm/a && stat -c %a dm dm/a" "755\n700\n" "" ""
+rm -rf m? dm
+
+# -t, -T, -D
+mkdir tgt
+cp random random2
+testing "-t two files" "install -t tgt random random2 && ls tgt" "random\nrandom2\n" "" ""
+testing "--target-directory" "install --target-directory=tgt random && ls tgt" "random\nrandom2\n" "" ""
+testing "-T file" "install -T random tgt/f && cmp random tgt/f && echo ok" "ok\n" "" ""
+testing "-T dir fails" "install -T random tgt 2>/dev/null; echo \$?" "1\n" "" ""
+testing "-D file" "install -D random dd/ee/ff && cmp random dd/ee/ff && echo ok" "ok\n" "" ""
+testing "-D -t" "install -D -t nn/mm random && ls nn/mm" "random\n" "" ""
+testing "dir dest" "install random dd && ls dd" "ee\nrandom\n" "" ""
+testing "several files need a directory" "install random random2 nodir 2>/dev/null; echo \$?" "1\n" "" ""
+testing "directory source" "install tgt x 2>&1 | sed 's/^[^:]*: //'; echo" "omitting directory 'tgt'\n\n" "" ""
+rm -rf tgt dd nn random2
+
+# backups
+echo old > bk
+testing "-b" "install -b random bk && cmp random bk && cat bk~" "old\n" "" ""
+testing "-b -S" "install -b -S .orig random bk && ls bk*" "bk\nbk.orig\nbk~\n" "" ""
+rm -f bk*
+echo old > bk
+testing "--backup=numbered" \
+  "install --backup=numbered random bk && install --backup=numbered random bk && ls bk*" \
+  "bk\nbk.~1~\nbk.~2~\n" "" ""
+rm -f bk*
+echo old > bk
+testing "--backup=existing simple" "install --backup=existing random bk && ls bk*" "bk\nbk~\n" "" ""
+testing "--backup=none" "install --backup=none random bk && ls bk*" "bk\nbk~\n" "" ""
+rm -f bk*
+
+# -v, -p, -C, -o, -g
+testing "-v" "install -v random vv" "'random' -> 'vv'\n" "" ""
+testing "-p" "touch -d 2020-01-02 old; install -p old pp && stat -c %y pp | cut -d' ' -f1" "2020-01-02\n" "" ""
+testing "-C unchanged keeps file" \
+  "install -C random cc; touch -d 2020-01-01 cc; install -C random cc; stat -c %y cc | cut -d' ' -f1" "2020-01-01\n" "" ""
+testing "-C changed mode copies" \
+  "install -C -m 600 random cc; stat -c %a cc" "600\n" "" ""
+testing "-o -g own ids" "install -o \$(id -u) -g \$(id -g) random og && echo ok" "ok\n" "" ""
+testing "replaces by unlink" "ln random hl; install -m 600 old hl; stat -c %h random" "1\n" "" ""
+testing "same file" "install random random 2>&1 | sed 's/^[^:]*: //'" "'random' and 'random' are the same file\n" "" ""
+rm -f vv old pp cc og hl

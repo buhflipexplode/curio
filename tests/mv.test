@@ -159,3 +159,11 @@ testing "interactive: answered NO" \
   "mv -i file2 file1 2>/dev/null && [ -e file1 -a -e file2 ] && echo yes" \
   "yes\n" "" "n\n"
 rm -f file*
+
+# GNU options
+echo one > mva; echo two > mvb
+testing "-b" "mv -b mvb mva; cat mva mva~" "two\none\n" "" ""
+testing "-v" "echo x > mvc; mv -v mvc mvd" "renamed 'mvc' -> 'mvd'\n" "" ""
+testing "-b -S" "echo y > mve; mv -b -S .old mve mvd; ls mvd*" "mvd\nmvd.old\n" "" ""
+testing "missing source" "mv nonexistent x 2>&1 | sed 's/^[^:]*: //'" "cannot stat 'nonexistent': No such file or directory\n" "" ""
+rm -f mv[a-z] mvd*

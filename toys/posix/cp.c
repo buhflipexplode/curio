@@ -15,20 +15,20 @@
 // options shared between mv/cp must be in same order (right to left)
 // for FLAG macros to work out right in shared infrastructure.
 
-USE_CP(NEWTOY(cp, "<1(preserve):;D(parents)RHLPprudaslv(verbose)nF(remove-destination)fit:T[-HLPd][-niu][+Rr]", TOYFLAG_BIN))
-USE_MV(NEWTOY(mv, "<1x(swap)v(verbose)nF(remove-destination)fit:T[-ni]", TOYFLAG_BIN))
-USE_INSTALL(NEWTOY(install, "<1cdDp(preserve-timestamps)svt:m:o:g:", TOYFLAG_USR|TOYFLAG_BIN))
+USE_CP(NEWTOY(cp, "<1(preserve):;(no-preserve):(sparse):(reflink):;(attributes-only)D(parents)R(recursive)HLPprudaslv(verbose)nF(remove-destination)fit:(target-directory)T(no-target-directory)b(backup):;S:(suffix)[-HLPd][-niu][+Rr]", TOYFLAG_BIN))
+USE_MV(NEWTOY(mv, "<1x(swap)v(verbose)nF(remove-destination)fit:(target-directory)T(no-target-directory)b(backup):;S:(suffix)[-ni]", TOYFLAG_BIN))
 
 config CP
   bool "cp"
   default y
   help
-    usage: cp [-aDdFfHiLlnPpRrsTuv] [--preserve=motcxa] [-t TARGET] SOURCE... [DEST]
+    usage: cp [-abDdFfHiLlnPpRrsTuv] [--preserve=motcxa] [-S SUFFIX] [-t TARGET] SOURCE... [DEST]
 
     Copy files from SOURCE to DEST.  If more than one SOURCE, DEST must
     be a directory.
 
     -a	Same as -dpr
+    -b	Rename an existing DEST to a backup (--backup[=none|numbered|existing|simple])
     -D	Create leading dirs under DEST (--parents)
     -d	Don't dereference symlinks
     -F	Delete any existing DEST first (--remove-destination)
@@ -42,11 +42,17 @@ config CP
     -p	Preserve timestamps, ownership, and mode
     -R	Recurse into subdirectories (DEST must be a directory)
     -r	Synonym for -R
+    -S	Backup suffix, default ~ or $SIMPLE_BACKUP_SUFFIX (--suffix)
     -s	Symlink instead of copy
     -T	DEST always treated as file, max 2 arguments
     -t	Copy to TARGET dir (no DEST)
     -u	Update (keep newest mtime)
     -v	Verbose
+
+    --attributes-only  Create DEST with the attributes of SOURCE but no data
+    --no-preserve=LIST Don't preserve these (same words as --preserve)
+    --reflink[=WHEN]   Clone data where the filesystem allows (auto, always, never)
+    --sparse=WHEN      Accepted (auto, always, never); holes in SOURCE are kept
 
     Arguments to --preserve are the first letter(s) of:
 
@@ -61,10 +67,12 @@ config MV
   bool "mv"
   default y
   help
-    usage: mv [-FfinTvx] [-t TARGET] SOURCE... [DEST]
+    usage: mv [-bFfinTvx] [-S SUFFIX] [-t TARGET] SOURCE... [DEST]
 
+    -b	Rename an existing DEST to a backup (--backup[=none|numbered|existing|simple])
     -F	Delete any existing DEST first (--remove-destination)
     -f	Force copy by deleting destination file
+    -S	Backup suffix, default ~ or $SIMPLE_BACKUP_SUFFIX (--suffix)
     -i	Interactive, prompt before overwriting existing DEST
     -n	No clobber (don't overwrite DEST)
     -t	Move to TARGET dir (no DEST)
@@ -72,38 +80,21 @@ config MV
     -v	Verbose
     -x	Atomically exchange source/dest (--swap)
 
-config INSTALL
-  bool "install"
-  default y
-  help
-    usage: install [-dDpsv] [-o USER] [-g GROUP] [-m MODE] [-t TARGET] [SOURCE...] [DEST]
-
-    Copy files and set attributes.
-
-    -d	Act like mkdir -p
-    -D	Create leading directories for DEST
-    -g	Make copy belong to GROUP
-    -m	Set permissions to MODE
-    -o	Make copy belong to USER
-    -p	Preserve timestamps
-    -s	Call "strip -p"
-    -t	Copy files to TARGET dir (no DEST)
-    -v	Verbose
 */
 
 #define FORCE_FLAGS
 #define FOR_cp
 #include "toys.h"
 
+#ifndef FICLONE
+#define FICLONE _IOW(0x94, 9, int)
+#endif
+
 GLOBALS(
   union {
-    // install's options
+    // cp's options (mv has the first three)
     struct {
-      char *g, *o, *m, *t;
-    } i;
-    // cp's options
-    struct {
-      char *t, *preserve;
+      char *S, *b, *t, *reflink, *sparse, *no_preserve, *preserve;
     } c;
   };
 
@@ -112,7 +103,13 @@ GLOBALS(
   int (*callback)(struct dirtree *try);
   uid_t uid;
   gid_t gid;
-  int pflags;
+  int pflags, nomode;
+  struct cp_link {
+    struct cp_link *next;
+    dev_t dev;
+    ino_t ino;
+    char *dest;
+  } *links;
 )
 
 struct cp_preserve {
@@ -151,6 +148,30 @@ void cp_xattr(int fdin, int fdout, char *file)
 // traverses two directories in parallel: try->dirfd is source dir,
 // try->extra is dest dir. TODO: filehandle exhaustion?
 
+// Copy file data, --sparse=always turns blocks of zeroes into holes and
+// --reflink tries to share the data blocks first.
+static void copy_data(int fdin, int fdout, struct stat *st)
+{
+  char *sparse = TT.c.sparse, *reflink = FLAG(reflink) ? TT.c.reflink ? : "always" : 0;
+
+  if (reflink && strcmp(reflink, "never") && !ioctl(fdout, FICLONE, fdin)) return;
+  if (reflink && !strcmp(reflink, "always"))
+    error_msg("failed to clone: %s", strerror(errno));
+  if (sparse && !strcmp(sparse, "always")) {
+    int len;
+    off_t pos = 0;
+
+    while ((len = readall(fdin, toybuf, 4096))>0) {
+      int i;
+
+      for (i = 0; i<len && !toybuf[i]; i++);
+      if (i==len) pos = lseek(fdout, len, SEEK_CUR);
+      else xwrite(fdout, toybuf, len);
+    }
+    if (pos && ftruncate(fdout, lseek(fdout, 0, SEEK_CUR))) perror_msg("truncate");
+  } else xsendfile(fdin, fdout);
+}
+
 static int cp_node(struct dirtree *try)
 {
   int fdout = -1, cfd = try->parent ? try->parent->extra : AT_FDCWD,
@@ -182,10 +203,23 @@ static int cp_node(struct dirtree *try)
     if ((same_file(&TT.top, &try->st) && (catch = TT.destname))
         || (!fstatat(cfd, catch, &cst, 0) && same_file(&cst, &try->st)))
     {
-      error_msg("'%s' is '%s'", catch, err = dirtree_path(try, 0));
+      error_msg("'%s' and '%s' are the same file", err = dirtree_path(try, 0),
+        catch);
       free(err);
 
       return save;
+    }
+
+    // -a preserves hard links between the files it copies
+    if (FLAG(a) && S_ISREG(try->st.st_mode) && try->st.st_nlink>1 && !FLAG(l)) {
+      struct cp_link *cl;
+
+      for (cl = TT.links; cl; cl = cl->next)
+        if (cl->dev==try->st.st_dev && cl->ino==try->st.st_ino) break;
+      if (cl) {
+        unlinkat(cfd, catch, 0);
+        if (!linkat(AT_FDCWD, cl->dest, cfd, catch, 0)) return save;
+      }
     }
 
     // Handle -inuvF
@@ -204,8 +238,8 @@ static int cp_node(struct dirtree *try)
     }
 
     if (FLAG(v)) {
-      printf("%s '%s' -> '%s'\n", toys.which->name, s = dirtree_path(try, 0),
-             catch);
+      printf("%s'%s' -> '%s'\n", (CFG_MV && *toys.which->name == 'm')
+        ? "renamed " : "", s = dirtree_path(try, 0), catch);
       free(s);
     }
 
@@ -221,8 +255,10 @@ static int cp_node(struct dirtree *try)
         struct stat st2;
 
         if (!FLAG(a) && !FLAG(r) && !rr) {
-          err = "Skipped dir '%s'";
-          catch = try->name;
+          error_msg("-r not specified; omitting directory '%s'",
+            s = dirtree_path(try, 0));
+          free(s);
+          err = 0;
           break;
         }
 
@@ -293,13 +329,27 @@ static int cp_node(struct dirtree *try)
 
         // When copying contents use symlink target's attributes
         if (S_ISLNK(try->st.st_mode)) fstat(fdin, &try->st);
-        fdout = openat(cfd, catch, O_RDWR|O_CREAT|O_TRUNC, try->st.st_mode);
+        fdout = openat(cfd, catch, O_RDWR|O_CREAT|O_TRUNC*!FLAG(attributes_only),
+          TT.nomode ? 0666 : try->st.st_mode);
         if (fdout >= 0) {
-          xsendfile(fdin, fdout);
+          if (!FLAG(attributes_only)) copy_data(fdin, fdout, &try->st);
           err = 0;
         }
 
         cp_xattr(fdin, fdout, catch);
+        if (FLAG(a) && try->st.st_nlink>1 && fdout >= 0) {
+          struct dirtree *top;
+          struct cp_link *cl = xzalloc(sizeof(struct cp_link));
+
+          for (top = try; top->parent; top = top->parent);
+          s = dirtree_path(try, 0);
+          cl->dev = try->st.st_dev;
+          cl->ino = try->st.st_ino;
+          cl->dest = xmprintf("%s%s", TT.destname, s+strlen(top->name));
+          cl->next = TT.links;
+          TT.links = cl;
+          free(s);
+        }
       }
       if (fdin != -1) close(fdin);
     } while (err && (FLAG(f)||FLAG(n)) && !unlinkat(cfd, catch, 0));
@@ -360,9 +410,22 @@ static int cp_node(struct dirtree *try)
   return 0;
 }
 
+// -b: rename an existing destination to its backup name
+static void do_backup(char *dest)
+{
+  struct stat st;
+  char *bak;
+
+  if (!FLAG(b) || lstat(dest, &st) || S_ISDIR(st.st_mode)) return;
+  if ((bak = backup_name(dest, TT.c.b, TT.c.S))) {
+    if (rename(dest, bak)) perror_msg("cannot backup '%s'", dest);
+    free(bak);
+  }
+}
+
 void cp_main(void)
 {
-  char *tt = *toys.which->name == 'i' ? TT.i.t : TT.c.t,
+  char *tt = TT.c.t,
     *destname = tt ? : toys.optargs[--toys.optc];
   int i, destdir = !stat(destname, &TT.top);
 
@@ -373,13 +436,18 @@ void cp_main(void)
     destdir = 1;
   } else {
     destdir = destdir && S_ISDIR(TT.top.st_mode);
-    if (!destdir && (toys.optc>1 || FLAG(D) || tt))
-      error_exit("'%s' not directory", destname);
+    if (!destdir && (toys.optc>1 || FLAG(D) || tt)) {
+      if (errno == ENOENT)
+        error_exit("target '%s': No such file or directory", destname);
+      error_exit("target '%s' is not a directory", destname);
+    }
   }
 
   if (FLAG(T)) {
     if (toys.optc>1) help_exit("Max 2 arguments");
-    if (destdir) error_exit("'%s' is a directory", destname);
+    if (destdir)
+      error_exit("cannot overwrite directory '%s' with non-directory '%s'",
+        destname, toys.optargs[0]);
   }
 
   if (FLAG(a)||FLAG(p)) TT.pflags = _CP_mode|_CP_ownership|_CP_timestamps;
@@ -406,6 +474,26 @@ void cp_main(void)
       if (*s) error_exit("bad --preserve=%s", pre);
     }
     free(pre);
+  }
+  // --no-preserve=LIST
+  if (FLAG(no_preserve)) {
+    char *np = xstrdup(TT.c.no_preserve), *s;
+
+    if (comma_remove(np, "all")) TT.pflags = 0, TT.nomode = 1;
+    for (i=0; i<ARRAY_LEN(cp_preserve); i++)
+      while (comma_remove(np, cp_preserve[i].name)) {
+        TT.pflags &= ~(1<<i);
+        if (i == CP_mode) TT.nomode = 1;
+      }
+    for (s = np; *s; s++) {
+      if (*s==',') continue;
+      for (i=0; i<ARRAY_LEN(cp_preserve); i++)
+        if (*s == *cp_preserve[i].name) break;
+      if (i == ARRAY_LEN(cp_preserve)) error_exit("bad --no-preserve=%s", np);
+      TT.pflags &= ~(1<<i);
+      if (i == CP_mode) TT.nomode = 1;
+    }
+    free(np);
   }
   if (TT.pflags & _CP_mode) umask(0);
   if (!TT.callback) TT.callback = cp_node;
@@ -451,25 +539,35 @@ void cp_main(void)
         // if -n and dest exists, don't try to rename() or copy
         if (exists && FLAG(n)) send = 0;
       }
-      if (send) send = rename(src, TT.destname);
+      if (send) {
+        char *bak = FLAG(b) ? backup_name(TT.destname, TT.c.b, TT.c.S) : 0;
+        struct stat st;
+
+        if (bak && (lstat(TT.destname, &st) || S_ISDIR(st.st_mode) ||
+          rename(TT.destname, bak))) free(bak), bak = 0;
+        if (!(send = rename(src, TT.destname)) && FLAG(v)) {
+          printf("renamed '%s' -> '%s'", src, TT.destname);
+          if (bak) printf(" (backup: '%s')", bak);
+          xputc('\n');
+        }
+        free(bak);
+      }
       if (trail) trail[1] = '/';
     }
 
     // Copy if we didn't mv or hit an error, skipping nonexistent sources
+    if (send && !(CFG_MV && *toys.which->name == 'm')) do_backup(TT.destname);
     if (send) {
       if (errno!=EXDEV || dirtree_flagread(src, DIRTREE_SHUTUP+
         DIRTREE_SYMFOLLOW*(FLAG(H)|FLAG(L)), TT.callback))
-          perror_msg("bad '%s'", src);
+          perror_msg("cannot stat '%s'", src);
     }
     if (destdir) free(TT.destname);
   }
 }
 
-// Export cp's flags into mv and install flag context.
+// Export cp's flags into mv flag context.
 
-static inline int cp_flag_F(void) { return FLAG_F; }
-static inline int cp_flag_p(void) { return FLAG_p; }
-static inline int cp_flag_v(void) { return FLAG_v; }
 static inline int cp_flag_dpr(void) { return FLAG_d|FLAG_p|FLAG_r; }
 
 #define FOR_mv
@@ -485,60 +583,4 @@ void mv_main(void)
     if (rename_exchange(toys.optargs[0], toys.optargs[1]))
       perror_exit("-x %s %s", toys.optargs[0], toys.optargs[1]);
   } else cp_main();
-}
-
-#define FOR_install
-#include <generated/flags.h>
-
-static int install_node(struct dirtree *try)
-{
-  try->st.st_mode = TT.i.m ? string_to_mode(TT.i.m, try->st.st_mode) : 0755;
-  if (TT.i.g) try->st.st_gid = TT.gid;
-  if (TT.i.o) try->st.st_uid = TT.uid;
-
-  // Always returns 0 because no -r
-  cp_node(try);
-
-  // No -r so always one level deep, so destname as set by cp_node() is correct
-  if (FLAG(s) && xrun((char *[]){"strip", "-p", TT.destname, 0}))
-    toys.exitval = 1;
-
-  return 0;
-}
-
-void install_main(void)
-{
-  char **ss;
-
-  TT.uid = TT.i.o ? xgetuid(TT.i.o) : -1;
-  TT.gid = TT.i.g ? xgetgid(TT.i.g) : -1;
-
-  if (FLAG(d)) {
-    int mode = TT.i.m ? string_to_mode(TT.i.m, 0) : 0755;
-
-    for (ss = toys.optargs; *ss; ss++) {
-      if (FLAG(v)) printf("%s\n", *ss);
-      if (mkpathat(AT_FDCWD, *ss, mode, MKPATHAT_MKLAST | MKPATHAT_MAKE))
-        perror_msg_raw(*ss);
-      if (FLAG(g)||FLAG(o))
-        if (lchown(*ss, TT.uid, TT.gid)) perror_msg("chown '%s'", *ss);
-      if ((mode&~01777) && chmod(*ss, mode)) perror_msg("chmod '%s'", *ss);
-    }
-
-    return;
-  }
-
-  if (FLAG(D)) {
-    char *destname = TT.i.t ? : (TT.destname = toys.optargs[toys.optc-1]);
-    if (mkpathat(AT_FDCWD, destname, 0777, MKPATHAT_MAKE|MKPATHAT_MKLAST*FLAG(t)))
-      perror_exit("-D '%s'", destname);
-    if (toys.optc == !FLAG(t)) return;
-  }
-
-  // Translate flags from install to cp
-  toys.optflags = cp_flag_F() + cp_flag_v()*FLAG(v)
-    + cp_flag_p()*(FLAG(p)|FLAG(o)|FLAG(g));
-
-  TT.callback = install_node;
-  cp_main();
 }
