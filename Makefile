@@ -1,6 +1,6 @@
 # Simple makefile wrapper, see "make help". Mostly calls various build scripts:
 
-# scripts/make.sh - compile toybox
+# scripts/make.sh - compile curio (the multicall binary, a fork of toybox)
 # scripts/install.sh - install toybox
 # scripts/genconfig.sh - create/modify .config file
 # scripts/test.sh - run tests against command(s)
@@ -10,14 +10,17 @@
 
 export CROSS_COMPILE CFLAGS OPTIMIZE LDOPTIMIZE CC HOSTCC V STRIP ASAN
 
-all: toybox
+all: curio
 
 export KCONFIG_CONFIG ?= .config
 
-toybox generated/unstripped/toybox: $(KCONFIG_CONFIG) *.[ch] lib/*.[ch] toys/*/*.c scripts/*.sh
+curio generated/unstripped/curio: $(KCONFIG_CONFIG) *.[ch] lib/*.[ch] toys/*/*.c scripts/*.sh
 	scripts/make.sh
 
-.PHONY: clean distclean baseline bloatcheck install install_flat \
+# curio: "make toybox" still works, for upstream scripts (mkroot, docs).
+toybox: curio
+
+.PHONY: toybox clean distclean baseline bloatcheck install install_flat \
 	uninstall uninstall_flat tests help change defconfig \
 	list list_example list_pending root run_root \
 	defconfig randconfig allyesconfig allnoconfig silentoldconfig \
@@ -60,19 +63,19 @@ android_defconfig:
 	KCONFIG_ALLCONFIG=scripts/android_miniconfig scripts/genconfig.sh -n
 
 # Development targets
-baseline: generated/unstripped/toybox
-	@cp generated/unstripped/toybox generated/unstripped/toybox_old
+baseline: generated/unstripped/curio
+	@cp generated/unstripped/curio generated/unstripped/curio_old
 
-bloatcheck: generated/unstripped/toybox_old generated/unstripped/toybox
-	@scripts/probes/bloatcheck generated/unstripped/toybox_old generated/unstripped/toybox
+bloatcheck: generated/unstripped/curio_old generated/unstripped/curio
+	@scripts/probes/bloatcheck generated/unstripped/curio_old generated/unstripped/curio
 
-install_flat: toybox
+install_flat: curio
 	scripts/install.sh --symlink --force
 
-install_airlock: toybox
+install_airlock: curio
 	scripts/install.sh --symlink --force --airlock
 
-install: toybox
+install: curio
 	scripts/install.sh --long --symlink --force
 
 uninstall_flat:
@@ -90,17 +93,17 @@ root_clean:
 
 clean::
 	@chmod -fR 700 generated 2>/dev/null || true
-	@rm -rf toybox generated change install .singleconfig*
+	@rm -rf curio toybox generated change install .singleconfig*
 	@rm -rf prereq prereq.mini toybox-prereq
 	@echo cleaned
 
 # If singlemake was in generated/ "make clean; make test_ls" wouldn't work.
 distclean: clean root_clean
-	@rm -f toybox* .config* .singlemake
+	@rm -f curio* toybox* .config* .singlemake
 	@echo removed .config
 
 tests: ASAN=1
-tests: toybox
+tests: curio
 	scripts/test.sh
 
 root:

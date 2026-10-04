@@ -9,16 +9,21 @@
 
 #undef NEWTOY
 #undef OLDTOY
-#define NEWTOY(name, opts, flags) {#name, name##_main, OPTSTR_##name, flags},
+// curio: CURIO_STR(name) expands macros first, so the "toybox" multiplexer
+// entry is listed under its curio name. (The #name form would not.)
+#define NEWTOY(name, opts, flags) \
+  {CURIO_STR(name), name##_main, OPTSTR_##name, flags},
 #define OLDTOY(name, oldname, flags) \
   {#name, oldname##_main, OPTSTR_##oldname, flags},
 // sticking "const" on this doesn't help because it's got function pointers
 // in its initializer. In theory static binaries should still be able to put
 // it in rodata, but neither gcc nor llvm is smart enough to do so, and
 // neither static PIE nor fdpic would benefit.
+#define toybox CURIO_ID  // only affects the multiplexer entry's name
 struct toy_list toy_list[] = {
 #include "generated/newtoys.h"
 };
+#undef toybox
 
 // global context for this command.
 
@@ -34,7 +39,12 @@ struct toy_list *toy_find(char *name)
   if (!CFG_TOYBOX || strchr(name, '/')) return 0;
 
   // Multiplexer name works as prefix, else skip first entry (it's out of order)
-  if (!toys.which && strstart(&name, toy_list->name)) return toy_list;
+  // curio: the upstream "toybox" name is accepted as an alias for the
+  // multiplexer, also as a subcommand ("curio toybox COMMAND", which runs
+  // with toys.which already set).
+  if (!toys.which ? (strstart(&name, toy_list->name)
+      || strstart(&name, CURIO_ALIAS)) : !strcmp(name, CURIO_ALIAS))
+    return toy_list;
   bottom = 1;
 
   // Binary search to find this command.
@@ -110,8 +120,8 @@ void show_help(int flags)
       ZHELP_LEN);
 
   if (flags&HELP_HEADER)
-    printf("Toybox %s"USE_TOYBOX(" multicall binary")"%s\n\n",
-      toybox_version, (CFG_TOYBOX && i) ? " (see toybox --help)"
+    printf("Curio %s"USE_TOYBOX(" multicall binary")"%s\n\n",
+      toybox_version, (CFG_TOYBOX && i) ? " (see "CURIO_NAME" --help)"
       : " (see https://landley.net/toybox)");
 
   for (;;) {
@@ -191,7 +201,7 @@ void check_help(char **arg)
     *toybuf = 0;
     if (flags&TOYFLAG_AUTOCONF)
       sprintf(toybuf, " (is not GNU %s 9.0)", toys.which->name);
-    xprintf("toybox %s%s\n", toybox_version, toybuf);
+    xprintf(CURIO_NAME" %s%s\n", toybox_version, toybuf);
     xexit();
   }
 }

@@ -105,12 +105,12 @@ skipnot()
 toyonly()
 {
   [ -z "$TEST_HOST" ] && IS_TOYBOX=toybox
-  : ${IS_TOYBOX:=$("$C" --version 2>/dev/null | grep -o toybox)} \
+  : ${IS_TOYBOX:=$("$C" --version 2>/dev/null | grep -oE 'toybox|curio')} \
     ${IS_TOYBOX:="$(basename $(readlink -f "$C"))"}
   # Ideally we'd just check for "toybox", but toybox sed lies to make autoconf
   # happy, so we have at least two things to check for.
   case "$IS_TOYBOX" in
-    toybox*) ;;
+    toybox*|curio*) ;;
     This\ is\ not\ GNU*) ;;
     *) [ $SKIP -eq 0 ] && ((++SKIP)) ;;
   esac

@@ -2,7 +2,7 @@
 
 # usage: PREFIX=/target/path scripts/install.sh [--options]
 
-# Install toybox binary produced by scripts/make.sh. Supported options are:
+# Install the curio binary (toybox fork) produced by scripts/make.sh. Supported options are:
 #
 # --symlink   - install symlinks instead of hardlinks
 # --force     - delete target if it already exists
@@ -46,21 +46,28 @@ COMMANDS="$("$UNSTRIPPED"/instlist $LONG_PATH)"
 
 echo "${UNINSTALL:-Install} commands..."
 
-# Copy toybox itself
+# Copy the multicall binary itself (curio; $OUTNAME comes from ./configure)
 
+BINNAME="${OUTNAME##*/}"
 if [ -z "$UNINSTALL" ]
 then
   mkdir -p "${PREFIX}/${LONG_PATH}" &&
-  rm -f "${PREFIX}/${LONG_PATH}/toybox" &&
-  cp toybox"${TARGET:+-$TARGET}" ${PREFIX}/${LONG_PATH} || exit 1
+  rm -f "${PREFIX}/${LONG_PATH}/$BINNAME" &&
+  cp "$OUTNAME" ${PREFIX}/${LONG_PATH} || exit 1
 else
-  rm -f "${PREFIX}/${LONG_PATH}/toybox" 2>/dev/null
+  rm -f "${PREFIX}/${LONG_PATH}/$BINNAME" "${PREFIX}/${LONG_PATH}/toybox" \
+    2>/dev/null
 fi
 cd "$PREFIX" || exit 1
 
-# Make links to toybox
+# Make links to the multicall binary
 
 EXIT=0
+
+# curio: also install "toybox" next to it, for upstream scripts that use that
+# name. It is a link in the same directory, of the same type as the others.
+[ -z "$UNINSTALL" ] &&
+  { ( cd "${LONG_PATH:-.}" && ln $FORCE $TYPE "$BINNAME" toybox ) || EXIT=1;}
 
 for i in $COMMANDS
 do
@@ -91,14 +98,14 @@ do
 
   # Create link
   [ -z "$UNINSTALL" ] &&
-    { ln $FORCE $TYPE ${DOTPATH}"toybox${TARGET:+-$TARGET}" $i || EXIT=1;} ||
+    { ln $FORCE $TYPE ${DOTPATH}"$BINNAME" $i || EXIT=1;} ||
     rm -f $i || EXIT=1
 done
 
 [ -z "$AIRLOCK" ] && exit $EXIT
 
 # --airlock creates a single directory you can point the $PATH to for cross
-# compiling, which contains just toybox and symlinks to toolchain binaries.
+# compiling, which contains just curio and symlinks to toolchain binaries.
 
 # This not only means you're building with a known set of tools (insulated from
 # variations in the host distro), but that everything else is NOT in your PATH

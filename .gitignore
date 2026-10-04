@@ -5,3 +5,5 @@ syntax: glob
 /generated/
 /toybox
 /toybox_unstripped
+/curio
+/curio_unstripped

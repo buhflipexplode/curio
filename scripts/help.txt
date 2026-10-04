@@ -1,4 +1,5 @@
-  toybox          - Build unified toybox with commands selected in .config
+  curio           - Build unified curio with commands selected in .config
+                    ("make toybox" is accepted as an alias.)
   defconfig       - Write .config with default answers (max sane config)
   allyesconfig    - New config where all options are accepted with yes
                     This may not actually compile, it's a starting point
@@ -20,7 +21,7 @@
   tests           - Run test suite against all compiled commands.
                     export TEST_HOST=1 to test host command, VERBOSE=all
                     to show all failures.
-  baseline        - Create toybox_old for use by bloatcheck.
+  baseline        - Create curio_old for use by bloatcheck.
   bloatcheck      - Report size differences between old and current versions
 
   clean           - Delete temporary files.
@@ -28,10 +29,10 @@
 
   install_airlock - Install toybox and host toolchain (plus $TOOLCHAIN if any)
                     into $PREFIX directory, providing $PATH for hermetic builds.
-  install_flat    - Install toybox into $PREFIX directory.
-  install         - Install toybox into subdirectories of $PREFIX.
-  uninstall_flat  - Remove toybox from $PREFIX directory.
-  uninstall       - Remove toybox from subdirectories of $PREFIX.
+  install_flat    - Install curio (plus a toybox link) into $PREFIX directory.
+  install         - Install curio into subdirectories of $PREFIX.
+  uninstall_flat  - Remove curio from $PREFIX directory.
+  uninstall       - Remove curio from subdirectories of $PREFIX.
 
   root            - Build/package root filesystem under root/ by calling
                     mkroot/mkroot.sh which is controlled by

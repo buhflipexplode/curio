@@ -18,7 +18,7 @@ config HELP
     -h	HTML output
 
     Show usage information for toybox commands.
-    Run "toybox" with no arguments for a list of available commands.
+    Run "curio" with no arguments for a list of available commands.
 */
 
 #define FOR_help

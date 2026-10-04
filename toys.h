@@ -132,6 +132,15 @@ extern struct toy_context {
 extern char **environ, toybuf[4096], libbuf[4096];
 extern const char *toybox_version;
 
+// curio: the multicall binary is named "curio", and still answers to its
+// upstream Toybox name. Change CURIO_ID (a bare identifier) to rename it.
+// See docs/curio.rst.
+#define CURIO_ID curio
+#define CURIO_NAME CURIO_STR(CURIO_ID)
+#define CURIO_STR(x) CURIO_STR_(x)
+#define CURIO_STR_(x) #x
+#define CURIO_ALIAS "toybox"
+
 #define FLAG(x) (!!(toys.optflags&FLAG_##x))  // Return 1 if flag set, 0 if not
 
 #define GLOBALS(...)
