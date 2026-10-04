@@ -179,6 +179,7 @@ void xsignal_flags(int signal, void *handler, int flags);
 void xsignal(int signal, void *handler);
 time_t xvali_date(struct tm *tm, char *str);
 void xparsedate(char *str, time_t *t, unsigned *nano, int endian);
+int parse_gnudate(char *str, time_t *t, unsigned *nano);
 char *xgetdelim(FILE *fp, int delim);
 char *xgetline(FILE *fp);
 time_t xmktime(struct tm *tm, int utc);
@@ -202,6 +203,7 @@ off_t lskip(int fd, off_t offset);
 #define MKPATHAT_VERBOSE 4
 int mkpathat(int atfd, char *dir, mode_t lastmode, int flags);
 int mkpath(char *dir);
+char *backup_name(char *dest, char *control, char *suffix);
 struct string_list **splitpath(char *path, struct string_list **list);
 char *readfd(int fd, char *ibuf, off_t *plen);
 char *readfileat(int dirfd, char *name, char *buf, off_t *len);

@@ -75,3 +75,18 @@ testing "-am" "TZ=utc touch -t 197101020304 walrus &&
     "68533560 68533560\n" "" ""
 
 rm walrus walrus2
+
+# GNU long options
+touch -d 2001-02-03 ref
+testing "--reference" "TZ=utc touch --reference=ref ref2 && stat -c %Y ref2" "981158400\n" "" ""
+testing "--date" "TZ=utc touch --date='2020-05-05 10:00' ref3 && stat -c %Y ref3" "1588672800\n" "" ""
+testing "--time=mtime" "TZ=utc touch --time=mtime -d 2000-01-01 ref4 && stat -c %Y ref4" "946684800\n" "" ""
+testing "--no-create" "touch --no-create nonexistent; ls nonexistent 2>/dev/null | wc -l" "0\n" "" ""
+testing "error text" "touch nodir/x 2>&1 | sed 's/^[^:]*: //'" "cannot touch 'nodir/x': No such file or directory\n" "" ""
+rm -f ref ref2 ref3 ref4
+
+# touch -d takes the same dates as date -d
+testing "-d relative" "touch -d '1 day ago' tdrel && stat -c %Y tdrel | awk '{print (\$1>1000000000)}'" "1\n" "" ""
+testing "-d textual" "TZ=utc touch -d 'Jan 2 2020' tdtext && stat -c %Y tdtext" "1577923200\n" "" ""
+testing "-d yesterday" "touch -d yesterday tdy && stat -c %Y tdy | awk '{print (\$1>1000000000)}'" "1\n" "" ""
+rm -f tdrel tdtext tdy

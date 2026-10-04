@@ -7,29 +7,35 @@
  * Note: setting a 2 year date is 50 years back/forward from today,
  * not posix's hardwired magic dates.
 
-USE_DATE(NEWTOY(date, ">1d:D:I(iso-8601):;r:s:u(utc)[!dr]", TOYFLAG_BIN))
+USE_DATE(NEWTOY(date, ">1(rfc-3339):f:(file)d:(date)D:I(iso-8601):;r:(reference)s:(set)u(utc)(universal)R(rfc-email)[!dr]", TOYFLAG_BIN))
 
 config DATE
   bool "date"
   default y
   help
-    usage: date [-u] [-I RES] [-r FILE] [-d DATE] [+DISPLAY_FORMAT] [-D SET_FORMAT] [SET]
+    usage: date [-uR] [-I RES] [-r FILE] [-d DATE] [-f FILE] [+DISPLAY_FORMAT] [-D SET_FORMAT] [SET]
 
     Set/get the current date/time. With no SET shows the current date.
 
     -d	Show DATE instead of current time (convert date format)
     -D	+FORMAT for SET or -d (instead of MMDDhhmm[[CC]YY][.ss])
+    -f	Show the date of each line of FILE (as -d)
     -I RES	ISO 8601 with RESolution d=date/h=hours/m=minutes/s=seconds/n=ns
+    -R	RFC 5322 format (--rfc-email)
     -r	Use modification time of FILE instead of current date
+    --rfc-3339=date|seconds|ns	RFC 3339 format
     -s DATE	Set the system clock to DATE.
     -u	Use UTC instead of current timezone
 
     Supported input formats:
 
-    MMDDhhmm[[CC]YY][.ss]     POSIX
+    MMDDhhmm[[CC]YY][.ss]     POSIX (not with -d)
     @UNIXTIME[.FRACTION]      seconds since midnight 1970-01-01
     YYYY-MM-DD [hh:mm[:ss]]   ISO 8601
     hh:mm[:ss]                24-hour time today
+    Jan 2 2020, 2 Jan 2020    month names, also 01/02/2020 and 20200102
+    now yesterday tomorrow noon midnight, weekday names (Mon, next monday)
+    +1 day, 3 weeks ago, next month   relative to the rest of the string
 
     All input formats can be followed by fractional seconds, and/or a UTC
     offset such as -0800.
@@ -60,15 +66,16 @@ config DATE
 #include "toys.h"
 
 GLOBALS(
-  char *s, *r, *I, *D, *d;
+  char *s, *r, *I, *D, *d, *f, *rfc3339;
 
   unsigned nano;
 )
 
 // Handles any leading `TZ="blah" ` in the input string.
-static void parse_date(char *str, time_t *t)
+static void parse_date(char *str, time_t *t, int gnu)
 {
   char *new_tz = NULL, *old_tz QUIET, *s = str;
+  int i = 0;
 
   if (!strncmp(str, "TZ=\"", 4)) {
     // Extract the time zone and skip any whitespace.
@@ -83,7 +90,8 @@ static void parse_date(char *str, time_t *t)
     tzset();
   }
   time(t);
-  xparsedate(str, t, &TT.nano, 1);
+  if (gnu && (i = parse_gnudate(str, t, &TT.nano))==-2) xvali_date(0, str);
+  if (!gnu || i) xparsedate(str, t, &TT.nano, 1);
   if (new_tz) {
     if (old_tz) setenv("TZ", old_tz, 1);
     else unsetenv("TZ");
@@ -104,6 +112,7 @@ static void puts_time(char *fmt, struct tm *tm)
       if (*++s == 'N') n = 9;
       else if (isdigit(*s) && s[1] == 'N') n = *s++-'0';
       else if (*s == ':' && s[1] == 'z') s++, n++;
+      else if (*s == 'q') n = 0;
       else continue;
     }
 
@@ -120,6 +129,8 @@ static void puts_time(char *fmt, struct tm *tm)
     if (*s == 'N') {
       sprintf(out, "%09u", TT.nano);
       out[n] = 0;
+    } else if (*s == 'q') {
+      sprintf(out, "%d", tm->tm_mon/3+1);
     } else if (*s == 'z') {
       strftime(out, 10, "%z", tm);
       memmove(out+4, out+3, strlen(out+3)+1);
@@ -151,13 +162,51 @@ void date_main(void)
     tzset();
   }
 
+  if (FLAG(R)) format_string = xstrdup("%a, %d %b %Y %H:%M:%S %z");
+  if (TT.rfc3339) {
+    char *rfc[] = {"%F", "%F %T%:z", "%F %T.%N%:z"};
+    int i = stridx("dsn", *TT.rfc3339);
+
+    if (i<0 || (TT.rfc3339[1] && strcmp(TT.rfc3339, i==0 ? "date" :
+      i==1 ? "seconds" : "ns"))) error_exit("invalid argument '%s' for '--rfc-3339'", TT.rfc3339);
+    format_string = xstrdup(rfc[i]);
+  }
+
+  if (toys.optc && *toys.optargs[0] == '+') {
+    format_string = toys.optargs[0]+1;
+    setdate = 0;
+  }
+
+  // -f FILE: show each line as with -d
+  if (TT.f) {
+    FILE *fp = !strcmp(TT.f, "-") ? stdin : xfopen(TT.f, "r");
+    char *line = 0;
+    size_t len = 0;
+
+    while (getline(&line, &len, fp)>0) {
+      line[strcspn(line, "\n")] = 0;
+      if (!*line) continue;
+      parse_date(line, &t, 1);
+      puts_time(xstrdup(format_string), localtime(&t));
+    }
+    free(line);
+    if (fp != stdin) fclose(fp);
+    if (FLAG(u)) {
+      if (tz) setenv("TZ", tz, 1);
+      else unsetenv("TZ");
+      tzset();
+    }
+
+    return;
+  }
+
   if (TT.d) {
     if (TT.D) {
       struct tm tm = {};
       char *s = strptime(TT.d, TT.D+(*TT.D=='+'), &tm);
 
       t = (s && !*s) ? xvali_date(&tm, s) : xvali_date(0, TT.d);
-    } else parse_date(TT.d, &t);
+    } else parse_date(TT.d, &t, 1);
   } else {
     struct timespec ts;
     struct stat st;
@@ -186,7 +235,7 @@ void date_main(void)
   else {
     struct timeval tv;
 
-    parse_date(setdate, &t);
+    parse_date(setdate, &t, FLAG(s));
     tv.tv_sec = t;
     tv.tv_usec = TT.nano/1000;
     if (settimeofday(&tv, NULL) < 0) perror_msg("cannot set date");

@@ -7,7 +7,7 @@
  * -f is ignored for BSD/macOS compatibility. busybox/coreutils also support
  * this, but only coreutils documents it in --help output.
 
-USE_TOUCH(NEWTOY(touch, "<1acd:fmr:t:h[!dtr]", TOYFLAG_BIN))
+USE_TOUCH(NEWTOY(touch, "<1(time):a(access)c(no-create)d:(date)fm(modify)r:(reference)t:h(no-dereference)[!dtr]", TOYFLAG_BIN))
 
 config TOUCH
   bool "touch"
@@ -24,13 +24,15 @@ config TOUCH
     -d	Set time to DATE (in YYYY-MM-DDThh:mm:SS[.frac][tz] format)
     -t	Set time to TIME (in [[CC]YY]MMDDhhmm[.ss][frac] format)
     -r	Set time same as reference FILE
+    --time=WORD	atime, access or use change the access time only (-a), mtime
+    	or modify the modification time only (-m)
 */
 
 #define FOR_touch
 #include "toys.h"
 
 GLOBALS(
-  char *t, *r, *d;
+  char *t, *r, *d, *time;
 )
 
 void touch_main(void)
@@ -46,7 +48,10 @@ void touch_main(void)
     time_t t = time(0);
     unsigned nano;
 
-    xparsedate(TT.t ? TT.t : TT.d, &t, &nano, 0);
+    int i = TT.t ? -1 : parse_gnudate(TT.d, &t, &nano);
+
+    if (i==-2) xvali_date(0, TT.d);
+    if (i) xparsedate(TT.t ? TT.t : TT.d, &t, &nano, 0);
     ts->tv_sec = t;
     ts->tv_nsec = nano;
   }
@@ -58,6 +63,14 @@ void touch_main(void)
     xstat(TT.r, &st);
     ts[0] = st.st_atim;
     ts[1] = st.st_mtim;
+  }
+
+  if (TT.time) {
+    if (!strcmp(TT.time, "atime") || !strcmp(TT.time, "access")
+      || !strcmp(TT.time, "use")) toys.optflags |= FLAG_a;
+    else if (!strcmp(TT.time, "mtime") || !strcmp(TT.time, "modify"))
+      toys.optflags |= FLAG_m;
+    else error_exit("invalid argument '%s' for '--time'", TT.time);
   }
 
   // Which time(s) should we actually change?
@@ -78,6 +91,6 @@ void touch_main(void)
         continue;
       }
     }
-    perror_msg("'%s'", s);
+    perror_msg("cannot touch '%s'", s);
   }
 }

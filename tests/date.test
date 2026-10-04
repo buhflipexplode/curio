@@ -100,3 +100,38 @@ testing "round trip" 'TZ=$tz date -d "$(TZ=$tz date -d @1598476818)"' \
 
 toyonly testcmd "-D with -d" "-uD '%s' -d '1234567890'" \
   "Fri Feb 13 23:31:30 UTC 2009\n" "" ""
+
+# GNU style relative and textual dates (-d)
+testing "relative month rolls over" "date -u -d '2020-01-31 +1 month' +%F" "2020-03-02\n" "" ""
+testing "relative day" "date -u -d '2020-03-01 -1 day' +%F" "2020-02-29\n" "" ""
+testing "ago" "date -u -d '2020-01-10 3 days ago' +%F" "2020-01-07\n" "" ""
+testing "next month" "date -u -d '2020-01-31 next month' +%F" "2020-03-02\n" "" ""
+testing "weeks" "date -u -d '2020-01-01 2 weeks' +%F" "2020-01-15\n" "" ""
+testing "year and days" "date -u -d '2020-01-01 -1 year 2 days' +%F" "2019-01-03\n" "" ""
+testing "yesterday keeps time" "date -u -d yesterday +%s | awk '{print (\$1>1700000000)}'" "1\n" "" ""
+testing "tomorrow 00:00" "date -u -d 'tomorrow 00:00' +%T" "00:00:00\n" "" ""
+testing "now" "date -d now +%s | awk '{print (\$1>1700000000)}'" "1\n" "" ""
+testing "weekday" "date -u -d 'last monday' +%a" "Mon\n" "" ""
+testing "next weekday" "date -u -d '2020-01-01 friday' +%F" "2020-01-03\n" "" ""
+testing "month name" "date -u -d 'Jan 2 2020' +%F" "2020-01-02\n" "" ""
+testing "month name and PM" "date -u -d 'January 2, 2020 3:04 PM' '+%F %T'" "2020-01-02 15:04:00\n" "" ""
+testing "day first" "date -u -d '2 Jan 2020' +%F" "2020-01-02\n" "" ""
+testing "rfc 2822" "date -u -d 'Thu, 02 Jan 2020 03:04:05 +0000' +%s" "1577934245\n" "" ""
+testing "rfc 2822 zone" "date -u -d 'Thu, 02 Jan 2020 03:04:05 +0100' +%s" "1577930645\n" "" ""
+testing "slashes" "date -u -d '01/02/2020' +%F" "2020-01-02\n" "" ""
+testing "slashes 2 digit year" "date -u -d '1/2/20' +%F" "2020-01-02\n" "" ""
+testing "compact" "date -u -d 20200102 +%F" "2020-01-02\n" "" ""
+testing "iso with Z" "date -u -d 2020-05-05T10:00:00Z +%s" "1588672800\n" "" ""
+testing "named zone" "date -u -d '2020-05-05 10:00 EST' '+%F %T'" "2020-05-05 15:00:00\n" "" ""
+testing "noon" "date -u -d '2020-01-01 noon' +%T" "12:00:00\n" "" ""
+testing "nonexistent day" "date -u -d 2021-02-29 2>&1 | sed 's/^[^:]*: //'" "invalid date '2021-02-29'\n" "" ""
+testing "invalid text" "date -d 'garbage in' 2>&1 | sed 's/^[^:]*: //'" "invalid date 'garbage in'\n" "" ""
+testing "kernel timestamp" "date -u -d 'Thu Jan  1 00:00:00 UTC 1970' +%s" "0\n" "" ""
+testing "%q" "date -u -d @0 +%q" "1\n" "" ""
+testing "-R" "date -u -d @0 -R" "Thu, 01 Jan 1970 00:00:00 +0000\n" "" ""
+testing "--rfc-3339" "date -u -d @0 --rfc-3339=seconds" "1970-01-01 00:00:00+00:00\n" "" ""
+testing "--date and --universal" "date --universal --date=@0 '+%F %T'" "1970-01-01 00:00:00\n" "" ""
+printf '@0\n@86400\n' > dates
+testing "-f" "date -u -f dates +%F" "1970-01-01\n1970-01-02\n" "" ""
+testing "--reference" "touch -d @86400 dateref; date -u --reference=dateref +%F" "1970-01-02\n" "" ""
+rm -f dates dateref

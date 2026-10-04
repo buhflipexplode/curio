@@ -166,7 +166,7 @@ off_t lskip(int fd, off_t offset)
 // flags:
 // MKPATHAT_MKLAST  make last dir (with mode lastmode, else skips last part)
 // MKPATHAT_MAKE    make leading dirs (it's ok if they already exist)
-// MKPATHAT_VERBOSE Print what got created to stderr
+// MKPATHAT_VERBOSE Print what got created to stdout
 // returns 0 = path ok, 1 = error
 int mkpathat(int atfd, char *dir, mode_t lastmode, int flags)
 {
@@ -205,7 +205,7 @@ int mkpathat(int atfd, char *dir, mode_t lastmode, int flags)
     if (mkdirat(atfd, dir, mode)) {
       if (!(flags&MKPATHAT_MAKE) || errno != EEXIST) return 1;
     } else if (flags&MKPATHAT_VERBOSE)
-      fprintf(stderr, "%s: created directory '%s'\n", toys.which->name, dir);
+      printf("%s: created directory '%s'\n", toys.which->name, dir);
 
     if (!(*s = save)) break;
   }
@@ -217,6 +217,54 @@ int mkpathat(int atfd, char *dir, mode_t lastmode, int flags)
 int mkpath(char *dir)
 {
   return mkpathat(AT_FDCWD, dir, 0, MKPATHAT_MAKE);
+}
+
+// Name for the backup of an existing dest, or 0 if backups are off. control
+// is the --backup argument (none, numbered, existing, simple or the short
+// names off, t, nil, never) and suffix the -S argument, either may be NULL
+// to use $VERSION_CONTROL and $SIMPLE_BACKUP_SUFFIX.
+char *backup_name(char *dest, char *control, char *suffix)
+{
+  char *dir = xstrdup(dest), *base, *s;
+  int numbered = 0, len, max = 0;
+  DIR *dp;
+  struct dirent *de;
+
+  if (!control) control = getenv("VERSION_CONTROL");
+  if (!suffix) suffix = getenv("SIMPLE_BACKUP_SUFFIX");
+  if (!suffix || !*suffix) suffix = "~";
+  if (!control || !*control) control = "existing";
+  if (!strcmp(control, "none") || !strcmp(control, "off")) {
+    free(dir);
+
+    return 0;
+  }
+  if (!strcmp(control, "numbered") || !strcmp(control, "t")) numbered = 2;
+  else if (!strcmp(control, "existing") || !strcmp(control, "nil")) numbered = 1;
+  else if (strcmp(control, "simple") && strcmp(control, "never"))
+    error_exit("invalid backup type '%s'", control);
+
+  // Find the highest numbered backup of this name
+  if ((s = strrchr(dir, '/'))) *s++ = 0, base = s, s = dir;
+  else base = dir, s = ".";
+  len = strlen(base);
+  if (numbered && (dp = opendir(*s ? s : "/"))) {
+    while ((de = readdir(dp))) {
+      long n;
+      char *end;
+
+      if (strncmp(de->d_name, base, len) || strncmp(de->d_name+len, ".~", 2))
+        continue;
+      n = strtol(de->d_name+len+2, &end, 10);
+      if (end>de->d_name+len+2 && !strcmp(end, "~") && n>max) max = n;
+    }
+    closedir(dp);
+  }
+  free(dir);
+
+  if (numbered==2 || (numbered && max)) return xmprintf("%s.~%d~", dest, max+1);
+
+  return xmprintf("%s%s", dest, suffix);
 }
 
 // Split a path into linked list of components, tracking head and tail of list.

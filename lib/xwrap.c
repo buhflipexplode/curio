@@ -1011,7 +1011,7 @@ time_t xvali_date(struct tm *tm, char *str)
      && (unsigned)tm->tm_hour<=23 && tm->tm_mday && (unsigned)tm->tm_mday<=31
      && (unsigned)tm->tm_mon<=11 && (t = mktime(tm)) != -1) return t;
 
-  error_exit("bad date %s", str);
+  error_exit("invalid date '%s'", str);
 }
 
 // Parse date string (relative to current *t). Sets time_t and nanoseconds.
