@@ -30,3 +30,7 @@ testing "--tmpdir doesn't need argument" \
 testing "--tmpdir can have argument" \
   "TMPDIR= mktemp -u helloXXX --tmpdir=abc | grep -q '^abc/hello...\$' && echo yes" \
   "yes\n" "" ""
+
+testing "--suffix" "mktemp --suffix=.txt ./helloXXXXXX | grep -q '^\./hello......\.txt\$' && echo yes; rm -f hello*" "yes\n" "" ""
+testing "--suffix directory" "d=\$(mktemp -d --suffix=.dd ./helloXXXXXX); [ -d \$d ] && echo \$d | grep -q '\.dd\$' && echo yes; rmdir \$d" "yes\n" "" ""
+testing "too few X" "mktemp ./tmp.XX 2>&1 | sed 's/^[^:]*: //'" "too few X's in template './tmp.XX'\n" "" ""

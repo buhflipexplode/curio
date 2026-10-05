@@ -6,13 +6,14 @@
  *
  * Deviations from posix: -cfv
 
-USE_CHMOD(NEWTOY(chmod, "<2?cvfR[-cvf]", TOYFLAG_BIN))
+USE_CHMOD(NEWTOY(chmod, "<1?(reference):c(changes)v(verbose)f(silent)(quiet)R(recursive)HLP[-cvf]", TOYFLAG_BIN))
 
 config CHMOD
   bool "chmod"
   default y
   help
-    usage: chmod [-R] MODE FILE...
+    usage: chmod [-RHLP] [-cfv] MODE FILE...
+    	chmod [-RHLP] [-cfv] --reference=RFILE FILE...
 
     Change permission mode of listed file[s] to be readable, writeable, and/or
     executable to the current user, the file's group, or other (everyone else).
@@ -21,6 +22,10 @@ config CHMOD
     -c	Print changes
     -f	Don't print errors
     -R	Recursive
+    -H	With -R follow symlinks given on the command line
+    -L	With -R follow all symlinks
+    -P	With -R never follow symlinks (default)
+    --reference	Use the mode of RFILE instead of MODE
     -v	Verbose
 
     MODE can be octal or (comma-separated) stanzas of [ugoa][+-=][rwxstXugo]
@@ -45,7 +50,7 @@ config CHMOD
 #include "toys.h"
 
 GLOBALS(
-  char *mode;
+  char *reference, *mode;
 )
 
 static int do_chmod(struct dirtree *try)
@@ -77,13 +82,23 @@ static int do_chmod(struct dirtree *try)
     wfchmodat(dirtree_parentfd(try), try->name, mode);
   }
 
-  return FLAG(R)*DIRTREE_RECURSE;
+  return FLAG(R)*(DIRTREE_RECURSE|DIRTREE_SYMFOLLOW*FLAG(L));
 }
 
 void chmod_main(void)
 {
-  TT.mode = *toys.optargs;
-  char **file;
+  char **file = toys.optargs+1;
+
+  if (TT.reference) {
+    struct stat st;
+
+    xstat(TT.reference, &st);
+    TT.mode = xmprintf("%o", st.st_mode&07777);
+    file--;
+  } else {
+    if (toys.optc<2) help_exit("Needs 2 arguments");
+    TT.mode = *toys.optargs;
+  }
 
   // -f means discard stderr, so replace it with the read end of a pipe
   if (FLAG(f)) {
@@ -93,5 +108,6 @@ void chmod_main(void)
     dup2(*pp, 2);
   }
 
-  for (file = toys.optargs+1; *file; file++) dirtree_read(*file, do_chmod);
+  for (; *file; file++)
+    dirtree_flagread(*file, DIRTREE_SYMFOLLOW*(FLAG(H)|FLAG(L)), do_chmod);
 }

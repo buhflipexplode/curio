@@ -88,3 +88,14 @@ testing "ln -r" \
   "ln -sr circular/three/../three/four one/two/five && cat one/two/five" \
   "hello\n" "" ""
 rm -rf one three circular
+
+# -b, -S, -P, -L, -v and GNU messages
+echo hello > lntarget
+testing "-b" "ln -s lntarget lnb; ln -sfb lntarget lnb; ls lnb*" "lnb\nlnb~\n" "" ""
+testing "-b -S" "ln -sb -S .bak lntarget lnb; ls lnb*" "lnb\nlnb.bak\nlnb~\n" "" ""
+rm -f lnb*
+testing "-P" "ln -s lntarget lns; ln -P lns lnp; [ -L lnp ] && echo symlink" "symlink\n" "" ""
+testing "-L" "ln -L lns lnl; [ -L lnl ] || echo resolved" "resolved\n" "" ""
+testing "-v on stdout" "ln -sv lntarget lnv 2>/dev/null" "'lnv' -> 'lntarget'\n" "" ""
+testing "exists message" "ln -s lntarget lnv 2>&1 | sed 's/^[^:]*: //'" "failed to create symbolic link 'lnv': File exists\n" "" ""
+rm -f lns lnp lnl lnv lntarget

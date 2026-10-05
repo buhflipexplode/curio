@@ -4,18 +4,22 @@
  *
  * See http://opengroup.org/onlinepubs/9699919799/utilities/ln.html
 
-USE_LN(NEWTOY(ln, "<1rt:Tvnfs", TOYFLAG_BIN))
+USE_LN(NEWTOY(ln, "<1r(relative)t:(target-directory)T(no-target-directory)v(verbose)n(no-dereference)f(force)s(symbolic)PLbS:", TOYFLAG_BIN))
 
 config LN
   bool "ln"
   default y
   help
-    usage: ln [-fnrsTv] [-t DIR] [FROM...] TO
+    usage: ln [-bfLnPrsTv] [-S SUFFIX] [-t DIR] [FROM...] TO
 
     Create a link between FROM and TO.
     One/two/many arguments work like "mv" or "cp".
 
+    -b	Back up an existing TO (with ~ or the -S suffix) instead of removing it
     -f	Force the creation of the link, even if TO already exists
+    -L	Hard link to the target of a symlink FROM
+    -P	Hard link to the symlink FROM itself (default)
+    -S	Backup suffix (default ~)
     -n	Symlink at TO treated as file
     -r	Create relative symlink from -> to
     -s	Create a symbolic link
@@ -28,13 +32,13 @@ config LN
 #include "toys.h"
 
 GLOBALS(
-  char *t;
+  char *S, *t;
 )
 
 void ln_main(void)
 {
   char *dest = TT.t ? TT.t : toys.optargs[--toys.optc], *new;
-  struct stat buf;
+  struct stat buf, buf2;
   int i, rc;
 
   if (FLAG(T) && toys.optc>1) help_exit("Max 2 arguments");
@@ -72,6 +76,12 @@ void ln_main(void)
     // a temp version and renaming it over the old one, so we can retain the
     // old file in cases we can't replace it (such as hardlink between mounts).
     oldnew = new;
+    if (FLAG(b) && !lstat(new, &buf2)) {
+      char *bak = xmprintf("%s%s", new, TT.S ? : "~");
+
+      if (rename(new, bak)) perror_msg("cannot backup '%s'", new);
+      free(bak);
+    }
     if (FLAG(f)) {
       new = xmprintf("%s_XXXXXX", new);
       rc = mkstemp(new);
@@ -81,7 +91,8 @@ void ln_main(void)
       }
     }
 
-    rc = FLAG(s) ? symlink(try, new) : link(try, new);
+    rc = FLAG(s) ? symlink(try, new)
+      : linkat(AT_FDCWD, try, AT_FDCWD, new, AT_SYMLINK_FOLLOW*FLAG(L));
     if (FLAG(f)) {
       if (!rc) {
         int temp;
@@ -94,9 +105,10 @@ void ln_main(void)
       free(new);
       new = oldnew;
     }
-    if (rc) perror_msg("cannot create %s link from '%s' to '%s'",
-                       FLAG(s) ? "symbolic" : "hard", try, new);
-    else if (FLAG(v)) fprintf(stderr, "'%s' -> '%s'\n", new, try);
+    if (rc) {
+      if (FLAG(s)) perror_msg("failed to create symbolic link '%s'", new);
+      else perror_msg("failed to create hard link '%s' => '%s'", new, try);
+    } else if (FLAG(v)) printf("'%s' -> '%s'\n", new, try);
 
     if (try != toys.optargs[i]) free(try);
     if (new != dest) free(new);

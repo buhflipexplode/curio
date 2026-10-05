@@ -41,3 +41,8 @@ testing ":"       "chown $USR:$GRP $F && chown : $F $OUT" \
     "$USR $GRP\n" "" ""
 
 rm -rf testdir
+
+touch chownf
+testing "--from no match" "chown --from=nobody 0:0 chownf; stat -c %u:%g chownf" "$(id -u):$(id -g)\n" "" ""
+testing "-v retained" "chown -v \$(id -u) chownf | sed 's/retained as .*/retained as X/'" "ownership of 'chownf' retained as X\n" "" ""
+rm -f chownf

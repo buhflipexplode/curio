@@ -57,3 +57,9 @@ testing "-p one/two/three/" \
 #chmod 000 one/two/three one/two one
 #testing "-p one/two/three" \
 #	"rmdir -p one/two/three && [ ! -e one ] && echo yes" "yes\n" "" ""
+
+mkdir rmdv
+testing "-v" "rmdir -v rmdv" "rmdir: removing directory, 'rmdv'\n" "" ""
+mkdir rmdv; touch rmdv/f
+testing "message" "rmdir rmdv 2>&1 | sed 's/^[^:]*: //'" "failed to remove 'rmdv': Directory not empty\n" "" ""
+rm -rf rmdv

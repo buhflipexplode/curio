@@ -8,7 +8,7 @@
  * 32 bit du -b maxes out at 4 gigs (instead of 2 terabytes via *512 trick)
  * because dirtree->extra is a long.
 
-USE_DU(NEWTOY(du, "d#<0=-1hmlcaHkKLsxb[-HL][-kKmh]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_DU(NEWTOY(du, "d#<0=-1(max-depth)h(human-readable)m(megabytes)l(count-links)c(total)a(all)H(dereference-args)k(kilobytes)KL(dereference)s(summarize)x(one-file-system)b(bytes)[-HL][-kKmh]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config DU
   bool "du"

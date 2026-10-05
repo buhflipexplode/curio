@@ -2,20 +2,21 @@
  * Copyright 2012 <warior.linux@gmail.com>
  * Copyright 2013 <anand.sinha85@gmail.com>
 
-USE_STAT(NEWTOY(stat, "<1c:(format)fLt", TOYFLAG_BIN))
+USE_STAT(NEWTOY(stat, "<1(cached):(printf):c:(format)f(file-system)L(dereference)t(terse)", TOYFLAG_BIN))
 
 config STAT
   bool "stat"
   default y
   help
-    usage: stat [-tfL] [-c FORMAT] FILE...
+    usage: stat [-tfL] [-c FORMAT] [--printf=FORMAT] FILE...
 
     Display status of files or filesystems.
 
     -c	Output specified FORMAT string instead of default
+    --printf	Like -c, but interpret \n \t \NNN... escapes and add no newline
     -f	Display filesystem status instead of file status
     -L	Follow symlinks
-    -t	terse (-c "%n %s %b %f %u %g %D %i %h %t %T %X %Y %Z %o")
+    -t	terse (-c "%n %s %b %f %u %g %D %i %h %t %T %X %Y %Z %W %o")
     	      (with -f = -c "%n %i %l %t %s %S %b %f %a %c %d")
 
     The valid format escape sequences for files:
@@ -28,7 +29,7 @@ config STAT
     %t  Devtype major (hex) |%T  Devtype minor (hex)|%u  User ID
     %U  User name           |%x  Access time        |%X  Access unix time
     %y  Modification time   |%Y  Mod unix time      |%z  Creation time
-    %Z  Creation unix time
+    %Z  Change unix time    |%W  Birth unix time (0)
 
     The valid format escape sequences for filesystems:
     %a  Available blocks    |%b  Total blocks       |%c  Total inodes
@@ -41,7 +42,7 @@ config STAT
 #include "toys.h"
 
 GLOBALS(
-  char *c;
+  char *c, *printf, *cached;
 
   union {
     struct stat st;
@@ -92,8 +93,8 @@ static void print_stat(char type)
   else if (type == 'D') out('x', stat->st_dev);
   else if (type == 'f') out('x', stat->st_mode);
   else if (type == 'F') {
-    char *t = "character device\0directory\0block device\0" \
-              "regular file\0symbolic link\0socket\0FIFO (named pipe)";
+    char *t = "character special file\0directory\0block special file\0" \
+              "regular file\0symbolic link\0socket\0fifo";
     int i, filetype = stat->st_mode & S_IFMT;
 
     for (i = 1; filetype != (i*8192) && i < 7; i++) t += strlen(t)+1;
@@ -114,11 +115,12 @@ static void print_stat(char type)
     }
     llist_traverse(mt, free);
   } else if (type == 'N') {
-    printf("%s", TT.file);
+    printf("'%s'", TT.file);
     if (S_ISLNK(stat->st_mode))
       if (readlink0(TT.file, toybuf, sizeof(toybuf)))
         printf(" -> '%s'", toybuf);
-  } else if (type == 'o') out('u', stat->st_blksize);
+  } else if (type == 'W') out('u', 0);
+  else if (type == 'o') out('u', stat->st_blksize);
   else if (type == 's') out('u', stat->st_size);
   else if (type == 't') out('x', dev_major(stat->st_rdev));
   else if (type == 'T') out('x', dev_minor(stat->st_rdev));
@@ -155,6 +157,39 @@ static void print_statfs(char type) {
   else strout("?");
 }
 
+// Interpret backslash escapes for --printf (in a new string)
+static char *unescape_format(char *in)
+{
+  char *out = xmalloc(strlen(in)+1), *to = out;
+
+  while (*in) {
+    if (*in != '\\' || !in[1]) *to++ = *in++;
+    else {
+      in++;
+      if (*in>='0' && *in<='7') {
+        int i, val = 0;
+
+        for (i = 0; i<3 && *in>='0' && *in<='7'; i++) val = val*8+*in++-'0';
+        *to++ = val;
+      } else if (*in=='x' && isxdigit(in[1])) {
+        int i, val = 0;
+
+        for (in++, i = 0; i<2 && isxdigit(*in); i++, in++)
+          val = val*16+(isdigit(*in) ? *in-'0' : (*in|32)-'a'+10);
+        *to++ = val;
+      } else {
+        int c = unescape(*in);
+
+        *to++ = c ? c : *in;
+        in++;
+      }
+    }
+  }
+  *to = 0;
+
+  return out;
+}
+
 void stat_main(void)
 {
   int i;
@@ -162,18 +197,19 @@ void stat_main(void)
 
   if (FLAG(t)) format = FLAG(f)
     ? "%n %i %l %t %s %S %b %f %a %c %d"
-    : "%n %s %b %f %u %g %D %i %h %t %T %X %Y %Z %o";
+    : "%n %s %b %f %u %g %D %i %h %t %T %X %Y %Z %W %o";
   else format = FLAG(f)
     ? "  File: \"%n\"\n    ID: %i Namelen: %l    Type: %T\n"
       "Block Size: %s    Fundamental block size: %S\n"
       "Blocks: Total: %b\tFree: %f\tAvailable: %a\n"
       "Inodes: Total: %c\tFree: %d"
-    : "  File: %N\n  Size: %s\t Blocks: %b\t IO Blocks: %B\t %F\n"
-      "Device: %Dh/%dd\t Inode: %i\t Links: %h\t Device type: %t,%T\n"
-      "Access: (%04a/%A)\tUid: (%5u/%8U)\tGid: (%5g/%8G)\n"
+    : "  File: %N\n  Size: %-10s\tBlocks: %-10b IO Block: %-6o %F\n"
+      "Device: %Dh/%dd\tInode: %-10i  Links: %-5h Device type: %t,%T\n"
+      "Access: (%04a/%A)  Uid: (%5u/%8U)   Gid: (%5g/%8G)\n"
       "Access: %x\nModify: %y\nChange: %z";
 
   if (FLAG(c)) format = TT.c;
+  if (TT.printf) format = unescape_format(TT.printf);
 
   // loop through files listed on command line
   for (i = 0; toys.optargs[i]; i++) {
@@ -182,7 +218,8 @@ void stat_main(void)
     TT.file = toys.optargs[i];
     if (FLAG(f) && !statfs(TT.file, (void *)&TT.stat));
     else if (FLAG(f) || (FLAG(L) ? stat : lstat)(TT.file, (void *)&TT.stat)) {
-      perror_msg("'%s'", TT.file);
+      if (FLAG(f)) perror_msg("cannot read file system information for '%s'", TT.file);
+      else perror_msg("cannot statx '%s'", TT.file);
       continue;
     }
 
@@ -199,6 +236,6 @@ void stat_main(void)
         else print_stat(*f);
       }
     }
-    xputc('\n');
+    if (!TT.printf) xputc('\n');
   }
 }

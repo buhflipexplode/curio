@@ -2,8 +2,8 @@
  *
  * Copyright 2007 Rob Landley <rob@landley.net>
 
-USE_READLINK(NEWTOY(readlink, "<1vnf(canonicalize)emqz[-mef][-qv]", TOYFLAG_USR|TOYFLAG_BIN))
-USE_REALPATH(NEWTOY(realpath, "<1(relative-base):R(relative-to):s(no-symlinks)LPemqz[-Ps][-LP][-me]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_READLINK(NEWTOY(readlink, "<1v(verbose)n(no-newline)f(canonicalize)e(canonicalize-existing)m(canonicalize-missing)q(quiet)(silent)z(zero)[-mef][-qv]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_REALPATH(NEWTOY(realpath, "<1(relative-base):R(relative-to):s(no-symlinks)(strip)L(logical)P(physical)e(canonicalize-existing)m(canonicalize-missing)q(quiet)z(zero)[-Ps][-LP][-me]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config READLINK
   bool "readlink"
@@ -57,6 +57,10 @@ static char *resolve(char *arg)
   int flags = FLAG(e) ? ABS_FILE : FLAG(m) ? 0 : ABS_PATH;
   char *s, *ss = 0, *dd = 0;
 
+  if (!*arg && !FLAG(m)) {
+    if (!FLAG(q)) error_msg("'': No such file or directory");
+    return 0;
+  }
   if (FLAG(s)) flags |= ABS_KEEP;
   else if (FLAG(L)) arg = dd = xabspath(arg, ABS_KEEP);
   if (!(s = xabspath(arg, flags)) && !FLAG(q)) perror_msg_raw(arg);

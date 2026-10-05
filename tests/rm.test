@@ -66,3 +66,16 @@ testing "-f <readonly_filesystem>/<missing_file>" \
   "rm -rf mnt_point && mkdir -p mnt_point &&
   mount -t tmpfs -o ro none ./mnt_point && rm -f mnt_point/missing_file &&
   echo yes; umount ./mnt_point; rm -rf mnt_point" "yes\n" "" ""
+
+# -d, -v and messages as the GNU rm
+mkdir rmd; touch rmf
+testing "-d empty dir" "rm -d rmd && ls rmd 2>&1 | wc -l" "1\n" "" ""
+mkdir rmd; touch rmd/x
+testing "-d nonempty" "rm -d rmd 2>&1 | sed 's/^[^:]*: //'" "cannot remove 'rmd': Directory not empty\n" "" ""
+testing "-v" "rm -v rmf" "removed 'rmf'\n" "" ""
+testing "-rv" "rm -rv rmd | sort" "removed 'rmd/x'\nremoved directory 'rmd'\n" "" ""
+testing "missing" "rm nonexistent 2>&1 | sed 's/^[^:]*: //'" "cannot remove 'nonexistent': No such file or directory\n" "" ""
+testing "directory" "mkdir rmd; rm rmd 2>&1 | sed 's/^[^:]*: //'; rmdir rmd" "cannot remove 'rmd': Is a directory\n" "" ""
+testing "preserve root" "rm -rf / 2>&1 | head -n 1 | sed 's/^[^:]*: //'" "it is dangerous to operate recursively on '/'\n" "" ""
+testing "-I one file" "touch rmf; rm -I rmf && ls rmf 2>&1 | wc -l" "1\n" "" ""
+testing "--one-file-system" "mkdir -p rmo/a; rm -r --one-file-system rmo; ls rmo 2>&1 | wc -l" "1\n" "" ""

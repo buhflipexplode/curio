@@ -76,3 +76,7 @@ testing "continue after fail" \
 	"mkdir -m 777 one two three 2>/dev/null || stat -c %a three" \
 	"777\n" "" ""
 rm -rf one two three
+
+testing "--mode" "mkdir --mode=711 mkm; stat -c %a mkm; rmdir mkm" "711\n" "" ""
+testing "-v on stdout" "mkdir -v mkv 2>/dev/null; rmdir mkv" "mkdir: created directory 'mkv'\n" "" ""
+testing "exists message" "mkdir mkv; mkdir mkv 2>&1 | sed 's/^[^:]*: //'; rmdir mkv" "cannot create directory 'mkv': File exists\n" "" ""

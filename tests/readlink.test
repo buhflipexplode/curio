@@ -75,3 +75,5 @@ ln -s link2 link1
 testing "follow recursive2" "readlink -f link1 || echo yes" \
 	"yes\n" "" ""
 rm link1 link2
+
+testing "--canonicalize-existing" "readlink --canonicalize-existing notfound 2>/dev/null || echo yes" "yes\n" "" ""

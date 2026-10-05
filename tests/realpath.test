@@ -64,3 +64,6 @@ ln -s ../two/.. one/two/ichi
 testcmd '-es' '-es one/two/ichi/two/ichi/two' "$PWD/one/two/ichi/two/ichi/two\n" '' ''
 
 rm -rf file one uno dos
+
+testing "--canonicalize-missing" "realpath --canonicalize-missing nodir/x | sed \"s|\$PWD|.|\"" "./nodir/x\n" "" ""
+testing "empty argument" "realpath '' 2>&1 | sed 's/^[^:]*: //'" "'': No such file or directory\n" "" ""

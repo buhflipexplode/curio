@@ -137,3 +137,9 @@ mode of 'one' retained as 0744 (rwxr--r--)\n" "" ""
 
 # Removing test files for cleanup purpose
 rm -rf dir file
+
+touch chmodref chmodtarget; chmod 640 chmodref
+testing "--reference" "chmod --reference=chmodref chmodtarget; stat -c %a chmodtarget" "640\n" "" ""
+mkdir chmoddir; ln -s chmoddir chmodlink; touch chmoddir/f; chmod 644 chmoddir/f
+testing "-RH follows command line link" "chmod -RH 600 chmodlink; stat -c %a chmoddir/f" "600\n" "" ""
+rm -rf chmodref chmodtarget chmoddir chmodlink

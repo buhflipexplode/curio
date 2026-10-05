@@ -16,3 +16,13 @@ TZ=utc testcmd "%X" "-c %X file" "946688461\n" "" ""
 TZ=utc touch -mt 200002020202.02 file
 TZ=utc testcmd "%y" "-c %y file" "2000-02-02 02:02:02.000000000 +0000\n" "" ""
 TZ=utc testcmd "%Y" "-c %Y file" "949456922\n" "" ""
+
+echo hello > statfile; ln -s statfile statlink
+testing "--printf" "stat --printf='%s\\n%n\\n' statfile" "6\nstatfile\n" "" ""
+testing "--printf no newline" "stat --printf=%s statfile" "6" "" ""
+testing "%N" "stat -c %N statfile statlink" "'statfile'\n'statlink' -> 'statfile'\n" "" ""
+testing "--dereference" "stat --dereference -c %F statlink" "regular file\n" "" ""
+testing "%F of fifo" "mkfifo statfifo; stat -c %F statfifo" "fifo\n" "" ""
+testing "terse has 16 fields" "stat -t statfile | wc -w" "16\n" "" ""
+testing "--file-system" "stat --file-system -c %n statfile" "statfile\n" "" ""
+rm -f statfile statlink statfifo
