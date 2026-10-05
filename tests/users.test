@@ -1,0 +1,20 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+# a utmp file with two logins of one user and one of another, and a dead entry
+# (struct utmpx is 384 bytes on 64 bit glibc: type, pid, line, id, user, host)
+mkutmp() {
+  local type=$1 user=$2
+  printf "\\x$(printf %02x $type)\\x00\\x00\\x00" ; printf '\x01\x00\x00\x00'
+  printf '%-32s' tty1 | tr ' ' '\0'; printf '%-4s' 1 | tr ' ' '\0'
+  printf '%-32s' "$user" | tr ' ' '\0'; head -c 256 /dev/zero
+  head -c 52 /dev/zero
+}
+{ mkutmp 7 zed; mkutmp 7 amy; mkutmp 7 zed; mkutmp 8 gone; } > utmp.test
+testing "sorted names" "users utmp.test" "amy zed zed\n" "" ""
+testing "no logins" "users /dev/null" "" "" ""
+rm -f utmp.test
