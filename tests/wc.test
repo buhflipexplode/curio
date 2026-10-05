@@ -51,3 +51,16 @@ NOSPACE=1 testcmd '-Lm incoherence' '-Lm' '2 0\n' '' '\x01\n'
 # 25 wide chars, also testing field order
 NOSPACE=1 testcmd '-cmlLw wide' '-cmlLw' '0 1 25 75 50\n' '' \
   "$(<"$FILES"/utf8/japan.txt)"
+
+# column width: the digits of the total size, none for one column of one file
+printf 'one two\nthree\n' > wcin
+testing "width of one file" "wc wcin" " 2  3 14 wcin\n" "" ""
+testing "one column, one file" "wc -l wcin" "2 wcin\n" "" ""
+testing "several files" "wc -l wcin wcin" " 2 wcin\n 2 wcin\n 4 total\n" "" ""
+testing "stdin is 7 wide" "wc < wcin" "      2       3      14\n" "" ""
+testing "long options" "wc --lines --words wcin" " 2  3 wcin\n" "" ""
+testing "--total=only" "wc --total=only -l wcin wcin" "4\n" "" ""
+testing "--total=never" "wc --total=never -l wcin wcin" " 2 wcin\n 2 wcin\n" "" ""
+printf 'wcin\0wcin\0' > wclist
+testing "--files0-from" "wc -l --files0-from=wclist" " 2 wcin\n 2 wcin\n 4 total\n" "" ""
+rm -f wcin wclist

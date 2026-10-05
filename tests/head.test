@@ -34,3 +34,13 @@ testcmd "-c 3 -n 1" "-c 3 -n 1" "one\n" "" "one\ntwo"
 testcmd "-n 1 -c 3" "-n 1 -c 3" "one" "" "one\ntwo"
 testing "unget" 'while read i; do echo =$i; head -n 1; done < input' \
   '=one\ntwo\n=three\nfour\n=five\n' 'one\ntwo\nthree\nfour\nfive\n' ''
+
+# negative counts and -z
+printf 'one\ntwo\nthree\nfour\n' > headin
+testing "-n -N" "head -n -1 headin" "one\ntwo\nthree\n" "" ""
+testing "-n -N too many" "head -n -9 headin" "" "" ""
+testing "-n -N several files" "head -n -3 headin headin" "==> headin <==\none\n\n==> headin <==\none\n" "" ""
+testing "-n -N last line without newline" "printf 'a\nb' | head -n -1" "a\n" "" ""
+testing "-c -N" "head -c -5 headin" "one\ntwo\nthree\n" "" ""
+testing "-z" "printf 'a\0b\0c\0' | head -z -n 2 | tr '\0' ' '" "a b " "" ""
+rm -f headin

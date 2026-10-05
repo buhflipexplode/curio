@@ -6,13 +6,13 @@
  *
  * Deviations from posix: -f waits for pipe/fifo on stdin (nonblock?).
 
-USE_TAIL(NEWTOY(tail, "?fFs:c(bytes)-n(lines)-[-cn][-fF]", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_LINEBUF))
+USE_TAIL(NEWTOY(tail, "?fFs:c(bytes)-n(lines)-qvz(zero-terminated)[-cn][-fF]", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_LINEBUF))
 
 config TAIL
   bool "tail"
   default y
   help
-    usage: tail [-n|c NUMBER] [-f|F] [-s SECONDS] [FILE...]
+    usage: tail [-n|c NUMBER] [-fFqvz] [-s SECONDS] [FILE...]
 
     Copy last lines from files to stdout. If no files listed, copy from
     stdin. Filename "-" is a synonym for stdin.
@@ -21,6 +21,9 @@ config TAIL
     -c	Output the last NUMBER bytes, +NUMBER counts from start
     -f	Follow FILE(s) by descriptor, waiting for more data to be appended
     -F	Follow FILE(s) by filename, waiting for more data, and retrying
+    -q	Never show a header with the file name (--quiet, --silent)
+    -v	Always show the header (--verbose)
+    -z	Lines end with NUL, not newline (--zero-terminated)
     -s	Used with -F, sleep SECONDS between retries (default 1)
 */
 
@@ -31,7 +34,8 @@ GLOBALS(
   long n, c;
   char *s;
 
-  int file_no, last_fd, ss;
+  int file_no, last_fd, ss, plus0;
+  char delim;
   struct xnotify *not;
   struct {
     char *path;
@@ -113,7 +117,7 @@ static int try_lseek(int fd, long bytes, long lines)
       if (!flag) flag++;
 
       // Start outputting data right after newline
-      else if (list->data[offset] == '\n' && !++lines) {
+      else if (list->data[offset] == TT.delim && !++lines) {
         offset++;
         list->data += offset;
         list->len -= offset;
@@ -208,9 +212,14 @@ static void do_tail(int fd, char *name)
     }
   }
 
-  if (TT.file_no++) xputc('\n');
+  // -n 0 shows nothing (+0 is the whole file)
+  if (FLAG(n) && !TT.n && !TT.plus0) return;
+
+  if (TT.file_no++ && ((toys.optc > 1 && !FLAG(q)) || FLAG(v))) xputc('\n');
   TT.last_fd = fd;
-  if (toys.optc > 1) xprintf("==> %s <==\n", name);
+  if ((toys.optc > 1 && !FLAG(q)) || FLAG(v))
+    xprintf("==> %s <==\n", name);
+
 
   // Are we measuring from the end of the file?
 
@@ -247,7 +256,7 @@ static void do_tail(int fd, char *name)
         // works even if file doesn't end with a newline
         for (count=0; count<len; count++) {
           if (linepop) lines++;
-          linepop = try[count] == '\n';
+          linepop = try[count] == TT.delim;
 
           if (lines > 0) {
             char c;
@@ -256,7 +265,7 @@ static void do_tail(int fd, char *name)
               c = *list->data;
               if (!--(list->len)) free(dlist_pop(&list));
               else list->data++;
-            } while (c != '\n');
+            } while (c != TT.delim);
             lines--;
           }
         }
@@ -275,7 +284,7 @@ static void do_tail(int fd, char *name)
     if (len<1) break;
     while (bytes > 1 || lines > 1) {
       bytes--;
-      if (toybuf[offset++] == '\n') lines--;
+      if (toybuf[offset++] == TT.delim) lines--;
       if (offset >= len) break;
     }
     if (offset<len) xwrite(1, toybuf+offset, len-offset);
@@ -284,7 +293,18 @@ static void do_tail(int fd, char *name)
 
 void tail_main(void)
 {
-  char **args = toys.optargs;
+  char **args = toys.optargs, **av;
+
+  TT.delim = FLAG(z) ? 0 : '\n';
+
+  // -n 0 prints nothing, but -n +0 is the whole file
+  for (av = toys.argv+1; *av; av++)
+    if ((!strcmp(*av, "-n") || !strncmp(*av, "--lines", 7)) && !TT.n) {
+      char *v = av[1] ? av[1] : "", *eq = strchr(*av, '=');
+
+      if (eq) v = eq+1;
+      if (*v == '+') TT.plus0 = 1;
+    } else if (!strncmp(*av, "-n+", 3)) TT.plus0 = 1;
 
   if (!FLAG(n) && !FLAG(c)) {
     char *arg = *args;

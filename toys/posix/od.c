@@ -127,12 +127,12 @@ static void od_outline(void)
 {
   char buf[128], *abases[] = {"", "%07lld", "%07llo", "%06llx"};
   struct odtype *types = (struct odtype *)toybuf;
-  int i, j, len, pad;
+  int i, j, len, pad = 0, padsize = 1;
 
   if (TT.leftover<TT.w) memset(TT.buf+TT.leftover, 0, TT.w-TT.leftover);
 
   // Handle duplciate lines as *
-  if (!FLAG(v) && TT.j != TT.pos && TT.leftover
+  if (!FLAG(v) && TT.j != TT.pos && TT.leftover==TT.w
     && !smemcmp(TT.bufs[0], TT.bufs[1], TT.w))
   {
     if (!TT.star) {
@@ -156,15 +156,13 @@ static void od_outline(void)
   TT.leftover = 0;
   if (TT.star) return;
 
-  // Find largest "pad" of the output types.
-  for (i = pad = 0; i<TT.types; i++) {
+  // Find the widest output type: width of one element per byte consumed
+  // (a 2 byte element of width 5 is 2.5 per byte), as pad over padsize.
+  for (i = 0; i<TT.types; i++) {
     int bytes = 0;
 
-    // If more than one byte of input consumed, average rounding up.
     j = od_out_t(types+i, buf, &bytes);
-    j = (j+bytes-1)/bytes;
-
-    if (j > pad) pad = j;
+    if (j*padsize > pad*bytes) pad = j, padsize = bytes;
   }
 
   // For each output type, print one line
@@ -174,7 +172,7 @@ static void od_outline(void)
 
       // pad for as many bytes as were consumed, and indent non-numbered lines
       od_out_t(types+i, buf, &bytes);
-      xprintf("%*s", pad*(bytes-j) + 7*(!!i)*!j, buf);
+      xprintf("%*s", (pad*(bytes-j)+padsize-1)/padsize + 7*(!!i)*!j*!!TT.address_idx, buf);
       j = bytes;
     }
     xputc('\n');

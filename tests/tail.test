@@ -79,3 +79,12 @@ sleep .2; truncate -s 0 walrus; sleep .2; echo potato >> walrus; sleep .2;
 echo hello >> walrus; sleep .2; rm walrus; sleep .2; echo done > walrus;
   sleep .5; kill %1" "hello\npotato\nhello\ndone\n" "" ""
 rm -f walrus
+
+# -q -v -z -n 0
+printf 'a\nb\nc\n' > tailin
+testing "-q" "tail -q -n 1 tailin tailin" "c\nc\n" "" ""
+testing "-v" "tail -v -n 1 tailin" "==> tailin <==\nc\n" "" ""
+testing "-z" "printf 'a\0b\0c\0' | tail -z -n 2 | tr '\0' ' '" "b c " "" ""
+testing "-n 0" "tail -n 0 tailin; echo \$?" "0\n" "" ""
+testing "-n +0" "tail -n +0 tailin" "a\nb\nc\n" "" ""
+rm -f tailin

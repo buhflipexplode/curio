@@ -27,3 +27,7 @@ testing "no trailing newline" "tac -" "defabc\n" "" "abc\ndef"
 # 
 
 rm file1 file2
+testing "-s" "printf 'a,b,c' | tac -s,; echo" "cb,a,\n" "" ""
+testing "-b" "printf 'a,b,c' | tac -b -s,; echo" ",c,ba\n" "" ""
+testing "-r" "printf 'a1b2c' | tac -r -s '[0-9]'; echo" "cb2a1\n" "" ""
+testing "default" "printf 'a\nb\nc' | tac; echo" "cb\na\n\n" "" ""

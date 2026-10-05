@@ -4,7 +4,7 @@
  *
  * See http://opengroup.org/onlinepubs/9699919799/utilities/wc.html
 
-USE_WC(NEWTOY(wc, "Lcmwl", TOYFLAG_USR|TOYFLAG_BIN))
+USE_WC(NEWTOY(wc, "(total):(files0-from):L(max-line-length)c(bytes)m(chars)w(words)l(lines)", TOYFLAG_USR|TOYFLAG_BIN))
 
 config WC
   bool "wc"
@@ -19,42 +19,39 @@ config WC
     -w	Show words
     -c	Show bytes
     -m	Show characters
+    --files0-from=FILE  Read NUL separated file names from FILE ("-": stdin)
+    --total=WHEN        Show the total: auto, always, only or never
 
     By default outputs lines, words, bytes, and filename for each
     argument (or from stdin if none). Displays only either bytes
-    or characters.
+    or characters. The numbers are as wide as the digits of the total size of
+    the files (7 for standard input and other files that aren't regular).
 */
 
 #define FOR_wc
 #include "toys.h"
 
 GLOBALS(
+  char *files0_from, *total;
+
   unsigned long totals[5];
+  int width, only;
 )
 
 static void show_lengths(unsigned long *lengths, char *name)
 {
-  int i, space = 0, first = 1;
-
-  // POSIX says there should never be leading spaces, but accepts that
-  // traditional implementations use 7 spaces, unless only one file (or
-  // just stdin) is being counted, when there should be no leading spaces,
-  // *except* for the case where we're going to output multiple numbers.
-  // And, yes, folks have test scripts that rely on all this nonsense :-(
-  // Note: sufficiently modern versions of coreutils wc will use the smallest
-  // column width necessary to have all columns be equal width rather than 0.
-  if (!(!toys.optc && !(toys.optflags & (toys.optflags-1))) && toys.optc!=1)
-    space = 7;
+  int i, space = TT.width, first = 1, only = TT.only && lengths != TT.totals;
 
   for (i = 0; i<ARRAY_LEN(TT.totals); i++) {
-    if (toys.optflags&(1<<i)) {
+    if (toys.optflags&(1<<i) && !only) {
       printf(" %*ld"+first, space, lengths[i]);
       first = 0;
     }
     if (i==4) TT.totals[i] = maxof(TT.totals[i], lengths[i]);
     else TT.totals[i] += lengths[i];
   }
-  if (*toys.optargs) printf(" %s", name);
+  if (only) return;
+  if (name && (*toys.optargs || TT.files0_from)) printf(" %s", name);
   xputc('\n');
 }
 
@@ -121,9 +118,73 @@ show:
   show_lengths(lengths, name);
 }
 
+// Field width: with one column and one file none, otherwise the digits of the
+// sum of the sizes of the files (7 if standard input or not a regular file).
+static void get_width(char **names)
+{
+  unsigned long long total = 0;
+  int i, n = 0, columns = 0;
+
+  for (i = 0; i<5; i++) if (toys.optflags&(1<<i)) columns++;
+  TT.width = 1;
+  if (columns==1 && (!names || !names[0] || !names[1])) return;
+  if (!names || !*names) {
+    TT.width = 7;
+
+    return;
+  }
+  for (; *names; names++) {
+    struct stat st;
+
+    if (!strcmp(*names, "-")) {
+      TT.width = 7;
+
+      return;
+    }
+    if (stat(*names, &st)) continue;
+    if (!S_ISREG(st.st_mode)) {
+      TT.width = 7;
+
+      return;
+    }
+    total += st.st_size;
+  }
+  for (n = 1; total >= 10; total /= 10) n++;
+  TT.width = n;
+}
+
 void wc_main(void)
 {
+  char **names = toys.optargs, *total = TT.total ? : "auto";
+  int count;
+
   if (!toys.optflags) toys.optflags = FLAG_l|FLAG_w|FLAG_c;
-  loopfiles(toys.optargs, do_wc);
-  if (toys.optc>1) show_lengths(TT.totals, "total");
+  if (TT.files0_from) {
+    FILE *fp = strcmp(TT.files0_from, "-") ? xfopen(TT.files0_from, "r") : stdin;
+    char *list = 0;
+    size_t len = 0;
+    ssize_t got;
+    int n = 0;
+
+    names = 0;
+    while ((got = getdelim(&list, &len, 0, fp))>0) {
+      names = xrealloc(names, (n+2)*sizeof(char *));
+      names[n++] = xstrdup(list);
+      names[n] = 0;
+    }
+    free(list);
+    if (fp != stdin) fclose(fp);
+    if (!names) names = xzalloc(sizeof(char *));
+  }
+  if (strcmp(total, "auto") && strcmp(total, "always") && strcmp(total, "only")
+    && strcmp(total, "never")) error_exit("invalid argument '%s' for '--total'", total);
+  get_width(names);
+  if (!strcmp(total, "only")) TT.width = 1;
+  for (count = 0; names[count]; count++);
+  if (!count && !TT.files0_from) count = 1;
+  TT.only = !strcmp(total, "only");
+
+  loopfiles(names, do_wc);
+  if (!strcmp(total, "always") || !strcmp(total, "only")
+    || (!strcmp(total, "auto") && count>1)) show_lengths(TT.totals, TT.only ? 0 : "total");
 }

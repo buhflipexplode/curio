@@ -11,3 +11,8 @@ testing "-t" "tr -t 1234 567" "5674" "" "1234"
 testing "-t one arg" "tr -t 1234" "1234" "" "1234"
 
 testing "no pathological flushing" "seq 10000000 | tr 1 2 > /dev/null" "" "" ""
+
+testing "[c*]" "echo abc | tr 'abc' '[x*]'" "xxx\n" "" ""
+testing "[c*n]" "echo abc | tr 'abc' '[x*2]y'" "xxy\n" "" ""
+testing "[c*] in the middle" "echo abcd | tr 'abcd' 'x[y*]z'" "xyyz\n" "" ""
+testing "reversed range" "echo abc | tr 'c-a' x 2>&1 | sed 's/^[^:]*: //'" "range-endpoints of 'c-a' are in reverse collating sequence order\n" "" ""

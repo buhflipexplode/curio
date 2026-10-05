@@ -9,7 +9,7 @@ USE_TR(NEWTOY(tr, "^<1>2Ccstd[+cC]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config TR
   bool "tr"
-  default n
+  default y
   help
     usage: tr [-cdst] SET1 [SET2]
 
@@ -19,6 +19,10 @@ config TR
     -d     Delete input characters coded SET1
     -s     Squeeze multiple output characters of SET2 into one character
     -t     Truncate SET1 to length of SET2
+
+    A set may contain ranges (a-z), classes ([:alpha:]), [=c=], escapes, and
+    in SET2 [c*N] (N copies of c, N is octal with a leading 0) or [c*] (copies
+    of c to make SET2 as long as SET1).
 */
 
 #define FOR_tr
@@ -34,6 +38,10 @@ enum {
   class_lower,class_upper,class_space,class_blank,
   class_punct,class_cntrl,class_xdigit,class_invalid
 };
+
+// Position and character of a [c*] fill in the set being expanded (or -1)
+static int fillpos = -1;
+static char fillch;
 
 static void map_translation(char *set1 , char *set2)
 {
@@ -129,10 +137,30 @@ static char *expand_set(char *arg, int *len, size_t until)
       if (!arg[2]) goto save;
       j = *arg;
       k = arg[2];
-      if (j > k) perror_exit("reverse colating order");
+      if (j > k)
+        error_exit("range-endpoints of '%c-%c' are in reverse collating sequence order", j, k);
       while (j <= k) set[i++] = j++;
       arg += 3;
       continue;
+    }
+    // [c*N] repeats c N times, [c*] fills out the set
+    if (*arg == '[' && arg[1] && arg[2] == '*' && strchr(arg+3, ']')) {
+      char *end = strchr(arg+3, ']'), *e;
+      long n = strtol(arg+3, &e, arg[3]=='0' ? 8 : 10);
+
+      if (end == arg+3 || (e == end && !n)) {
+        fillpos = i;
+        fillch = arg[1];
+        arg = end+1;
+        continue;
+      } else if (e == end) {
+        while (n-- > 0) {
+          if (i >= size) set = xrealloc(set, size += 256);
+          set[i++] = arg[1];
+        }
+        arg = end+1;
+        continue;
+      }
     }
     if (*arg == '[' && arg[1] == ':') {
 
@@ -230,6 +258,16 @@ void tr_main(void)
   if (toys.optargs[1]) {
     if (!*toys.optargs[1]) error_exit("set2 can't be empty string");
     set2 = expand_set(toys.optargs[1], &TT.len2, -1);
+    if (fillpos >= 0) {
+      int extra = TT.len1-TT.len2;
+
+      if (extra > 0) {
+        set2 = xrealloc(set2, TT.len2+extra+1);
+        memmove(set2+fillpos+extra, set2+fillpos, TT.len2-fillpos);
+        memset(set2+fillpos, fillch, extra);
+        TT.len2 += extra;
+      }
+    }
   }
   map_translation(set1, set2);
 

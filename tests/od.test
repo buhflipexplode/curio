@@ -1,0 +1,17 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+# Field widths as in other od implementations: one space before each field
+testing "default" "printf abc | od" "0000000 061141 000143\n0000003\n" "" ""
+testing "-x" "printf abcd | od -An -x" " 6261 6463\n" "" ""
+testing "-t u2" "printf abcd | od -An -t u2" " 25185 25699\n" "" ""
+testing "-t x8" "printf abcdefgh | od -An -t x8" " 6867666564636261\n" "" ""
+testing "-t x1 -t c" "printf ab | od -An -t x1 -t c" "  61  62\n   a   b\n" "" ""
+testing "-A x" "printf abc | od -A x" "000000 061141 000143\n000003\n" "" ""
+testing "* for repeated lines, then the short last line" \
+  "head -c 100 /dev/zero | od" \
+  "0000000 000000 000000 000000 000000 000000 000000 000000 000000\n*\n0000140 000000 000000\n0000144\n" "" ""
