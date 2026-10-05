@@ -259,6 +259,22 @@ skip:
   return ret;
 }
 
+// Directory title for -R: the command line argument exactly as typed
+// (including any trailing slash), subdirectories appended with a slash.
+
+static char *title_path(struct dirtree *node)
+{
+  char *parent, *path;
+
+  if (!node->parent) return xstrdup("");
+  if (!*(parent = title_path(node->parent))) return xstrdup(node->name);
+  path = xmprintf("%s%s%s", parent, parent[strlen(parent)-1]=='/' ? "" : "/",
+    node->name);
+  free(parent);
+
+  return path;
+}
+
 // callback from dirtree_recurse() determining how to handle this entry.
 
 static int filter(struct dirtree *new)
@@ -388,7 +404,7 @@ static void listfiles(int dirfd, struct dirtree *indir)
 
   // Label directory if not top of tree, or if -R
   if (indir->parent && (TT.singledir!=indir || FLAG(R))) {
-    char *path = dirtree_path(indir, 0);
+    char *path = title_path(indir);
 
     if (TT.nl_title++) xputc('\n');
     xprintf("%s:\n", path);

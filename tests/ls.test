@@ -102,3 +102,11 @@ TZ=utc testcmd '-otu' '-otu --full-time . | sed -n "s/.*:\([0-9]*\).*/\1/p"' \
 toyonly testcmd '' '--sort=reverse' 'zzz\nxxx\nx\ndir\ncde.def\nbcd.ghi\nabc.jkl\nabc\nAbc\n' '' ''
 toyonly testcmd '' '--sort=nocase,time' 'abc\nAbc\nabc.jkl\nbcd.ghi\ncde.def\ndir\nx\nxxx\nzzz\n' '' ''
 SKIP=0
+
+# -R titles use the directory names as given on the command line
+mkdir -p lsr/sub
+touch lsr/sub/f
+testing "-R trailing slash" "ls -R lsr/" "lsr/:\nsub\n\nlsr/sub:\nf\n" "" ""
+testing "-R no trailing slash" "ls -R lsr" "lsr:\nsub\n\nlsr/sub:\nf\n" "" ""
+testing "-R double slash" "ls -R lsr//sub/" "lsr//sub/:\nf\n" "" ""
+rm -rf lsr

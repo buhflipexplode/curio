@@ -29,3 +29,21 @@ testing "> /dev/full" \
         "failed\n" "" "zero\n"
 
 rm file1 file2
+
+# -e, -t and -A imply -v, as in other implementations
+testing "-e implies -v" "cat -e" 'a\t^A$\n' "" 'a\t\001\n'
+testing "-t implies -v" "cat -t" 'a^I^A\n' "" 'a\t\001\n'
+testing "-A" "cat -A" 'a^I^A^?M-^A$\n' "" 'a\t\001\x7f\x81\n'
+testing "-E" "cat -E" 'a\t\001$\n' "" 'a\t\001\n'
+testing "-T" "cat -T" 'a^I\001\n' "" 'a\t\001\n'
+testing "-v keeps tab and newline" "cat -v" 'a\t^A\n' "" 'a\t\001\n'
+testing "-v meta tab" "cat -v" 'M-^IM-^J\n' "" '\x89\x8a\n'
+testing "-n" "cat -n" '     1\ta\n     2\t\n     3\tb\n' "" 'a\n\nb\n'
+testing "-b" "cat -b" '     1\ta\n\n     2\tb\n' "" 'a\n\nb\n'
+testing "-bn" "cat -bn" '     1\ta\n\n     2\tb\n' "" 'a\n\nb\n'
+testing "-s" "cat -s" 'a\n\nb\n' "" 'a\n\n\n\nb\n'
+testing "-ns" "cat -ns" '     1\ta\n     2\t\n     3\tb\n' "" 'a\n\n\n\nb\n'
+echo one > file1; printf 'two' > file2; echo three > file3
+testing "-n continues over files" "cat -n file1 file2 file3" '     1\tone\n     2\ttwothree\n' "" ""
+testing "long options" "cat --show-all --number-nonblank --squeeze-blank" '     1\ta$\n$\n     2\tb$\n' "" 'a\n\n\n\nb\n'
+rm -f file1 file2 file3

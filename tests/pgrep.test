@@ -45,3 +45,13 @@ testing "return failure" "pgrep almost-certainly-not || echo failure" \
 
 #Clean-up
 kill -9 $proc
+
+# long names and -i
+ln -s "$(which sleep)" pgrepsl
+(./pgrepsl 5 & echo $! > pgrep.pid)
+sleep 0.2; ID=$(cat pgrep.pid)
+testing "--exact --list-name" "pgrep --exact --list-name pgrepsl" "$ID pgrepsl\n" "" ""
+testing "--count" "pgrep --count -x pgrepsl" "1\n" "" ""
+testing "-i" "pgrep -i -x PGREPSL" "$ID\n" "" ""
+testing "--delimiter" "pgrep --delimiter=: -x pgrepsl" "$ID:\n" "" ""
+kill $ID; rm -f pgrepsl pgrep.pid

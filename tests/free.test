@@ -1,0 +1,20 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+# The layout of procps free: buff/cache and available columns
+testing "header" "free | head -n 1" \
+  "               total        used        free      shared  buff/cache   available\n" "" ""
+testing "rows" "free | awk '{print \$1}' | tr '\n' ' '" "total Mem: Swap: " "" ""
+testing "Mem has 6 values" "free | awk 'NR==2{print NF}'" "7\n" "" ""
+testing "-w" "free -w | head -n 1 | tr -s ' '" " total used free shared buffers cache available\n" "" ""
+testing "-t" "free -t | tail -n 1 | awk '{print \$1}'" "Total:\n" "" ""
+testing "-l" "free -l | awk 'NR==3||NR==4{print \$1}' | tr '\n' ' '" "Low: High: " "" ""
+testing "-s -c" "free -s 0.1 -c 2 | grep -c '^Mem'" "2\n" "" ""
+testing "-h" "free -h | awk 'NR==2{print (\$2 ~ /[0-9][KMGT]i\$/)}'" "1\n" "" ""
+testing "--si -h" "free --si -h | awk 'NR==2{print (\$2 ~ /[0-9][KMGT]\$/)}'" "1\n" "" ""
+testing "--mebi" "free --mebi | awk 'NR==2{print (\$2>1)}'" "1\n" "" ""
+testing "-b is bytes" "free -b | awk 'NR==2{print (\$2 > 1000000)}'" "1\n" "" ""

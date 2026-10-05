@@ -9,3 +9,22 @@ ln -s "$(which sleep)" xiphoid
 ID=$(cat pid.txt)
 NOSPACE=1 testing "" "ps -o pid $ID" "PID\n$ID\n" "" ""
 kill "$ID"
+
+# BSD style letters, -o lists, procps titles
+ln -s "$(which sleep)" xiphoid2
+(./xiphoid2 5 & echo $! > pid.txt)
+ID=$(cat pid.txt)
+NOSPACE=1 testing "bsd h" "ps h -o pid -p $ID" "$ID\n" "" ""
+NOSPACE=1 testing "bsd h comma list" "ps h -o pid,comm -p $ID" "${ID}xiphoid2\n" "" ""
+NOSPACE=1 testing "-o space list" "ps -o 'pid comm' -p $ID" "PIDCOMMAND\n${ID}xiphoid2\n" "" ""
+NOSPACE=1 testing "bsd axo" "ps axo pid,args | grep -c '^ *$ID xiphoid2 5\$'" "1\n" "" ""
+NOSPACE=1 testing "bsd aux header" "ps aux | head -n 1" "USERPID%CPU%MEMVSZRSSTTYSTATSTARTTIMECOMMAND\n" "" ""
+NOSPACE=1 testing "bsd aux row" "ps aux | grep -c ' $ID .*xiphoid2 5\$'" "1\n" "" ""
+NOSPACE=1 testing "-o titles" "ps -o pid=,tty=,etime=,pcpu=,sid=,nlwp= -p $ID | wc -l" "1\n" "" ""
+NOSPACE=1 testing "-o title names" "ps -o sid,pgid,lstart,start,nlwp,pmem,lwp -p $ID | head -n 1" "SIDPGIDSTARTEDSTARTEDNLWP%MEMLWP\n" "" ""
+NOSPACE=1 testing "-o label" "ps -o pid=ID,comm=NAME -p $ID | head -n 1" "IDNAME\n" "" ""
+NOSPACE=1 testing "no headers" "ps --no-headers -o pid -p $ID" "$ID\n" "" ""
+NOSPACE=1 testing "-C" "ps -C xiphoid2 -o pid=" "$ID\n" "" ""
+NOSPACE=1 testing "-q" "ps -q $ID -o pid=" "$ID\n" "" ""
+NOSPACE=1 testing "last header column has no padding" "ps -o pid,stat -p $ID | head -n 1 | tr -d '\n' | tail -c 1" "T" "" ""
+kill "$ID"

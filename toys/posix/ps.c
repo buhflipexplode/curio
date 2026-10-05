@@ -45,26 +45,32 @@
  * TODO: pgrep -f only searches the amount of cmdline that fits in toybuf.
  * TODO: pgrep qemu-system-i386 never matches because one char too long
 
-USE_PS(NEWTOY(ps, "k(sort)*P(ppid)*aAdeflMno*O*p(pid)*s*t*Tu*U*g*G*wZ[!ol][+Ae][!oO]", TOYFLAG_BIN))
+USE_PS(NEWTOY(ps, "C*q*k(sort)*P(ppid)*aAdeflMno*O*p(pid)*s(sid)*t(tty)*Tu(user)*U(User)*g(group)*G(Group)*wZh(no-headers)(no-header)xcH(forest)Lmj[!ol][+Ae][!oO]", TOYFLAG_BIN))
 // stayroot because iotop needs root to read other process' proc/$$/io
 // TOP and IOTOP have a large common option block used for common processing,
 // the default values are different but the flags are in the same order.
 USE_TOP(NEWTOY(top, ">0O*h" "Hk*o*p*u*s#<1d%<100=3000m#n#<1bq[!oO]", TOYFLAG_USR|TOYFLAG_BIN))
 USE_IOTOP(NEWTOY(iotop, ">0AaKO" "Hk*o*p*u*s#<1=7d%<100=3000m#n#<1bq", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_STAYROOT))
-USE_PGREP(NEWTOY(pgrep, "acld:u*U*t*s*P*g*G*fnovxL:[-no]", TOYFLAG_USR|TOYFLAG_BIN))
-USE_PKILL(NEWTOY(pkill,    "?Vu*U*t*s*P*g*G*fnovxl:[-no]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_PGREP(NEWTOY(pgrep, "a(list-full)c(count)l(list-name)d:(delimiter)u*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)L:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_PKILL(NEWTOY(pkill,    "?Vu*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)l:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config PS
   bool "ps"
   default y
   help
-    usage: ps [-AadefLlnwZ] [-gG GROUP,] [-k FIELD,] [-o FIELD,] [-p PID,] [-t TTY,] [-uU USER,]
+    usage: ps [-AadefHhjLlmnwxZ] [-C CMD,] [-gG GROUP,] [-k FIELD,] [-o FIELD,] [-p PID,] [-t TTY,] [-uU USER,]
+    	ps [aAcefhjlnuwx] [o FIELD,] [p PID,]
 
-    List processes.
+    List processes. Arguments without a dash are BSD style letters: a (all
+    with a terminal), x (without a terminal; with no a, only your own),
+    u (user format), l (long), j (jobs), c (command name only), h (no header),
+    n (numeric), w (wide), e and f are accepted and ignored; o and p take the
+    next argument.
 
     Which processes to show (-gGuUpPt selections may be comma separated lists):
 
     -A  All					-a  Has terminal not session leader
+    -C  Command names (kernel thread name)	-q  PIDs (same as -p)
     -d  All but session leaders		-e  Synonym for -A
     -g  In GROUPs				-G  In real GROUPs (before sgid)
     -p  PIDs (--pid)			-P  Parent PIDs (--ppid)
@@ -74,6 +80,9 @@ config PS
 
     Output modifiers:
 
+    -h  No header line (--no-headers)	-H  Accepted (--forest), no indentation
+    -j  Jobs format (PID,PGID,SID,TTY,TIME,CMD)
+    -L  Show threads (like -T)		-m  Accepted and ignored
     -k  Sort FIELDs (-FIELD to reverse)	-M  Measure/pad future field widths
     -n  Show numeric USER and GROUP		-w  Wide output (don't truncate fields)
 
@@ -82,6 +91,8 @@ config PS
     -f  Full listing (-o USER:12=UID,PID,PPID,C,STIME,TTY,TIME,ARGS=CMD)
     -l  Long listing (-o F,S,UID,PID,PPID,C,PRI,NI,ADDR,SZ,WCHAN,TTY,TIME,CMD)
     -o  Output FIELDs instead of defaults, each with optional :size and =title
+        (the list may be comma or space separated; COMM, ARGS, TTY, ETIME,
+        PCPU, PMEM, SID, LWP, NLWP, START, LSTART use procps names and titles)
     -O  Add FIELDS to defaults
     -Z  Include LABEL
 
@@ -142,7 +153,7 @@ config PGREP
   bool "pgrep"
   default y
   help
-    usage: pgrep [-aclfnovx] [-d DELIM] [-L SIGNAL] [PATTERN] [-G GID,] [-g PGRP,] [-P PPID,] [-s SID,] [-t TERM,] [-U UID,] [-u EUID,]
+    usage: pgrep [-aciflnovx] [-d DELIM] [-L SIGNAL] [PATTERN] [-G GID,] [-g PGRP,] [-P PPID,] [-s SID,] [-t TERM,] [-U UID,] [-u EUID,]
 
     Search for process(es). PATTERN is an extended regular expression checked
     against command names.
@@ -153,6 +164,7 @@ config PGREP
     -L	Send SIGNAL instead of printing name
     -l	Show command name
     -f	Check full command line for PATTERN
+    -i	Ignore case in PATTERN (--ignore-case)
     -G	Match real Group ID(s)
     -g	Match Process Group(s) (0 is current user)
     -n	Newest match only
@@ -169,7 +181,7 @@ config PKILL
   bool "pkill"
   default y
   help
-    usage: pkill [-fnovx] [-SIGNAL|-l SIGNAL] [PATTERN] [-G GID,] [-g PGRP,] [-P PPID,] [-s SID,] [-t TERM,] [-U UID,] [-u EUID,]
+    usage: pkill [-finovx] [-SIGNAL|-l SIGNAL] [PATTERN] [-G GID,] [-g PGRP,] [-P PPID,] [-s SID,] [-t TERM,] [-U UID,] [-u EUID,]
 
     -l	Send SIGNAL (default SIGTERM)
     -V	Verbose
@@ -193,7 +205,7 @@ config PKILL
 GLOBALS(
   union {
     struct {
-      struct arg_list *G, *g, *U, *u, *t, *s, *p, *O, *o, *P, *k;
+      struct arg_list *G, *g, *U, *u, *t, *s, *p, *O, *o, *P, *k, *q, *C;
     } ps;
     struct {
       long n, m, d, s;
@@ -219,7 +231,8 @@ GLOBALS(
   dev_t tty;
   void *fields, *kfields;
   long long ticks, bits, time;
-  int kcount, forcek, sortpos, pidlen;
+  int kcount, forcek, sortpos, pidlen, gnuo, bsdtty, ncmds;
+  char **cmds;
   int (*match_process)(long long *slot);
   void (*show_process)(void *tb);
 )
@@ -342,6 +355,9 @@ struct typography {
   {"CPU", "Which processor running on", 3, SLOT_taskcpu},
   {"TID", "Thread ID", 5, SLOT_tid},
   {"TCNT", "Thread count", 4, SLOT_tcount},
+  {"SID", "Session ID", 5, SLOT_sid},
+  {"TPGID", "Foreground process group of the terminal", 5, SLOT_ttypgrp},
+  {"NLWP", "Number of threads in the process", 4, SLOT_numthreads},
   {"BIT", "32 or 64", 3, SLOT_bits},
 
   // String fields (-1 is procpid->str, rest are str+offset[1-slot])
@@ -390,6 +406,8 @@ struct typography {
 
   // Misc (special cases)
   {"STIME", "Start time (ISO 8601)", 5, SLOT_starttime},
+  {"START", "Start time (HH:MM, MonDD or year)", 5, SLOT_starttime},
+  {"LSTART", "Start time (weekday month day time year)", -24, SLOT_starttime},
   {"F", "Flags 1=FORKNOEXEC 4=SUPERPRIV", 1, XX|SLOT_flags},
   {"S", "Process state:\n"
    "\t  R (running) S (sleeping) D (device I/O) T (stopped)  t (trace stop)\n"
@@ -495,6 +513,9 @@ static int ps_match_process(long long *slot)
   if (i>0) return 1;
   // If we had selections and didn't match them, don't display
   if (!i) return 0;
+
+  // BSD "ps a": every process with a terminal, session leaders included
+  if (TT.bsdtty) return !!slot[SLOT_ttynr];
 
   // Filter implicit categories for other display types
   if ((FLAG(a)||FLAG(d)) && slot[SLOT_sid]==*slot) return 0;
@@ -634,6 +655,12 @@ static char *string_field(struct procpid *tb, struct ofields *field)
     out = out+strlen(out)-3-abs(field->len);
     if (out<buf) out = buf;
 
+  } else if (which==PS_START || which==PS_LSTART) {
+    time_t now = time(0), t = now-slot[SLOT_uptime]+slot[SLOT_starttime]/TT.ticks;
+
+    strftime(out, 260, which==PS_LSTART ? "%a %b %e %T %Y"
+      : now-t<86400 ? (strcmp(field->title, "STARTED") ? "%H:%M" : "%T") : now-t<365*86400 ? "%b%d" : "%Y",
+      localtime(&t));
   } else if (which==PS_PCY) sprintf(out, "%.2s", tb->pcy);
   else if (CFG_TOYBOX_DEBUG) error_exit("bad which %d", which);
 
@@ -821,8 +848,12 @@ static int get_ps(struct dirtree *new)
   // If we were updating thread parent with its own task info, we're done.
   if (slot != tb->slot) return 0;
 
-  // We now know enough to skip processes we don't care about.
-  if (TT.match_process && !TT.match_process(slot)) return 0;
+  // We now know enough to skip processes we don't care about. ps -C selects
+  // by command name in addition to the other selections.
+  if (TT.ncmds && TT.match_process==ps_match_process) {
+    for (i = 0; i<TT.ncmds && strcmp(TT.cmds[i], tb->str); i++);
+    if (i==TT.ncmds && shared_match_process(slot)<=0) return 0;
+  } else if (TT.match_process && !TT.match_process(slot)) return 0;
 
   // /proc data is generated as it's read, so for maximum accuracy on slow
   // systems (or ps | more) we re-fetch uptime as we fetch each /proc line.
@@ -1108,7 +1139,7 @@ static char *parse_ko(void *data, char *type, int length)
   field = xzalloc(sizeof(struct ofields)+(length+1)*!!title);
   if (title) {
     memcpy(field->title = (char *)(field+1), title, length);
-    field->title[field->len = length] = 0;
+    field->title[length] = 0;
   }
 
   if (width) {
@@ -1128,19 +1159,40 @@ static char *parse_ko(void *data, char *type, int length)
       if (!j) s = typos[i].name;
       // posix requires alternate names for some fields
       else if (-1==(k = stridx((char []){PS_NI, PS_SCH, PS_ELAPSED, PS__CPU,
-        PS_VSZ, PS_USER, 0}, i))) continue;
+        PS_VSZ, PS_USER, PS_TID, PS__MEM, PS_TTY, PS_START, 0}, i))) continue;
       else
-        s = ((char *[]){"NICE", "SCHED", "ETIME", "PCPU", "VSIZE", "UNAME"})[k];
+        s = ((char *[]){"NICE", "SCHED", "ETIME", "PCPU", "VSIZE", "UNAME",
+          "LWP", "PMEM", "TT", "START_TIME"})[k];
 
       if (!strncasecmp(type, s, end-type) && strlen(s)==end-type) break;
     }
     if (j!=2) break;
   }
   if (i==ARRAY_LEN(typos)) return type;
+
+  // ps -o uses the procps meaning and title of some names: COMM is the
+  // thread name, COMMAND and ARGS the command line, TTY is titled TT.
+  if (TT.gnuo) {
+    char *t = 0;
+
+    if (field->which==PS_COMM) field->which = PS_CMD, t = "COMMAND";
+    else if (field->which==PS_COMMAND || field->which==PS_ARGS
+             || field->which==PS_CMDLINE) field->which = PS_ARGS, t = "COMMAND";
+    else if (field->which==PS_CMD) field->which = PS_ARGS, t = "CMD";
+    else if (field->which==PS_TTY) t = "TT";
+    else if (field->which==PS_TID && !strncasecmp(type, "LWP", 3)) t = "LWP";
+    else if (field->which==PS_LSTART) t = "STARTED";
+    else if (field->which==PS_START && strncasecmp(type, "START_TIME", 10))
+      t = "STARTED";
+    if (!field->title) field->title = t;
+  }
   if (!field->title) field->title = typos[field->which].name;
-  k = i<2 ? TT.pidlen : typos[field->which].width;
-  if (!field->len) field->len = k;
-  else if (k<0) field->len *= -1;
+  k = field->which<2 ? TT.pidlen : typos[field->which].width;
+  if (!field->len) {
+    field->len = k;
+    // A title longer than the field widens it
+    if (strlen(field->title)>abs(k)) field->len = k<0 ? -strlen(field->title) : strlen(field->title);
+  } else if (k<0) field->len *= -1;
   dlist_add_nomalloc(data, (void *)field);
 
   return 0;
@@ -1299,6 +1351,55 @@ static struct procpid **collate(int count, struct dirtree *dt)
   return tbsort;
 }
 
+// ps -o accepts FIELD lists separated by commas or spaces, convert in place
+// (titles after = may contain spaces, those lists are left alone).
+static void space_list(struct arg_list *arg)
+{
+  for (; arg; arg = arg->next) {
+    char *from = arg->arg, *to = from;
+    int sep = 1;
+
+    if (strchr(from, '=')) continue;
+    for (; *from; from++) {
+      if (*from==' ' || *from=='\t' || *from==',') {
+        if (!sep++) *to++ = ',';
+      } else {
+        sep = 0;
+        *to++ = *from;
+      }
+    }
+    if (sep && to>arg->arg) to--;
+    *to = 0;
+  }
+}
+
+// Append a copy of str to an option argument list
+static void arg_append(struct arg_list **list, char *str)
+{
+  struct arg_list *al = xzalloc(sizeof(struct arg_list)), **pp = list;
+
+  al->arg = xstrdup(str);
+  while (*pp) pp = &(*pp)->next;
+  *pp = al;
+}
+
+// Add a numeric id to a -u/-p style selection
+static void add_selection(struct ps_ptr_len *pl, long id)
+{
+  if (!(15&pl->len)) pl->ptr = xrealloc(pl->ptr, sizeof(long)*(pl->len+16));
+  ((long *)pl->ptr)[pl->len++] = id;
+}
+
+// Header line without trailing blanks (the last column is left justified)
+static void show_header(void)
+{
+  char *end;
+
+  if (FLAG(h)) return;
+  for (end = toybuf+strlen(toybuf); end>toybuf && end[-1]==' '; ) *--end = 0;
+  printf("%.*s\n", TT.width, toybuf);
+}
+
 // parse command line arguments (ala -k -o) with a comma separated FIELD list
 static void default_ko(char *s, void *fields, char *err, struct arg_list *arg)
 {
@@ -1333,10 +1434,12 @@ void ps_main(void)
 {
   char **arg;
   struct dirtree *dt;
-  char *not_o;
-  int i;
+  char *not_o, bsd_fmt = 0;
+  int i, bsd = 0, bsd_a = 0, bsd_x = 0, bsd_c = 0;
 
   common_setup();
+
+  if (FLAG(L)) toys.optflags |= FLAG_T;
 
   // If we can't query terminal size pad to 80 but do -w
   TT.width = 80;
@@ -1355,12 +1458,64 @@ void ps_main(void)
   comma_args(TT.ps.k, &TT.kfields, "bad -k", parse_ko);
   dlist_terminate(TT.kfields);
 
-  // It's undocumented, but traditionally extra arguments are extra -p args
-  for (arg = toys.optargs; *arg; arg++)
-    if (parse_rest(&TT.pp, *arg, strlen(*arg))) error_exit("bad %s", *arg);
+  // Extra arguments are extra -p args, or BSD style letters (ps aux, ps axo
+  // pid,comm). BSD letters change the default format and process selection.
+  for (arg = toys.optargs; *arg; arg++) {
+    char *s = *arg;
+
+    if (isdigit(*s) || *s==',') {
+      if (parse_rest(&TT.pp, s, strlen(s))) error_exit("bad %s", s);
+      continue;
+    }
+    for (; *s; s++) {
+      if (*s=='a') bsd_a++;
+      else if (*s=='x') bsd_x++;
+      else if (*s=='u') bsd_fmt = 'u';
+      else if (*s=='l') bsd_fmt = 'l';
+      else if (*s=='j') bsd_fmt = 'j';
+      else if (*s=='c') bsd_c++;
+      else if (*s=='h') toys.optflags |= FLAG_h;
+      else if (*s=='n') toys.optflags |= FLAG_n;
+      else if (*s=='w') toys.optflags |= FLAG_w;
+      else if (*s=='A') toys.optflags |= FLAG_A;
+      else if (strchr("efrTmHL", *s)) continue;
+      else if (strchr("oOp", *s)) {
+        if (!*++arg) error_exit("bad %s", s-1);
+        if (*s=='p') {
+          if (parse_rest(&TT.pp, *arg, strlen(*arg))) error_exit("bad %s",*arg);
+        } else arg_append(*s=='o' ? &TT.ps.o : &TT.ps.O, *arg);
+        break;
+      } else error_exit("bad %s", *arg);
+    }
+    bsd++;
+  }
+  if (bsd_a && bsd_x) toys.optflags |= FLAG_A;
+  else if (bsd_a) TT.bsdtty = 1, toys.optflags |= FLAG_A;
+  else if (bsd_x) add_selection(&TT.uu, geteuid());
+
+  // -C selects by command name
+  if (TT.ps.C) {
+    struct arg_list *al;
+    char *tok;
+
+    for (al = TT.ps.C; al; al = al->next)
+      for (tok = strtok(al->arg, ","); tok; tok = strtok(0, ",")) {
+        TT.cmds = xrealloc(TT.cmds, (TT.ncmds+1)*sizeof(char *));
+        TT.cmds[TT.ncmds++] = tok;
+      }
+  }
+  comma_args(TT.ps.q, &TT.pp, "bad -q", parse_rest);
+  space_list(TT.ps.o);
+  space_list(TT.ps.O);
 
   // Figure out which fields to display
   not_o = "%sTTY,TIME,CMD";
+  if (bsd_fmt=='u')
+    not_o = "USER,%s%%CPU,%%MEM,VSZ,RSS,TTY,STAT,START,TIME,ARGS=COMMAND";
+  if (bsd_fmt=='l') not_o = "F,UID,%sPPID,PRI,NI,VSZ,RSS,WCHAN,STAT,TTY,TIME,ARGS=COMMAND";
+  if (bsd_fmt=='j') not_o = "PPID,%sPGID,SID,TTY,TPGID,STAT,UID,TIME,ARGS=COMMAND";
+  if (!bsd_fmt && bsd) not_o = "%sTTY,STAT,TIME,ARGS=COMMAND";
+  if (FLAG(j)) not_o = "%sPGID,SID,TTY,TIME,CMD";
   if (FLAG(f))
     sprintf(not_o = toybuf+128,
       "USER:12=UID,%%sPPID,%s,STIME,TTY,TIME,ARGS=CMD", FLAG(T) ? "TCNT" :"C");
@@ -1372,14 +1527,25 @@ void ps_main(void)
 
   // Init TT.fields. This only uses toybuf if TT.ps.o is NULL
   if (FLAG(Z)) default_ko("LABEL", &TT.fields, 0, 0);
+  TT.gnuo = !!TT.ps.o;
   default_ko(toybuf, &TT.fields, "bad -o", TT.ps.o);
 
+  TT.gnuo = 1;
   if (TT.ps.O) {
     if (TT.fields) TT.fields = ((struct ofields *)TT.fields)->prev;
     comma_args(TT.ps.O, &TT.fields, "bad -O", parse_ko);
     if (TT.fields) TT.fields = ((struct ofields *)TT.fields)->next;
   }
+  TT.gnuo = 0;
   dlist_terminate(TT.fields);
+
+  // BSD "ps c" shows the command name without arguments
+  if (bsd_c) {
+    struct ofields *field;
+
+    for (field = TT.fields; field; field = field->next)
+      if (field->which==PS_ARGS) field->which = PS_CMD;
+  }
 
   // -f and -n change the meaning of some fields
   if (FLAG(f)||FLAG(n)) {
@@ -1395,8 +1561,7 @@ void ps_main(void)
   // Calculate seen fields bit array, and if we aren't deferring printing
   // print headers now (for low memory/nommu systems).
   TT.bits = get_headers(TT.fields, toybuf, sizeof(toybuf));
-  if (!FLAG(M) && toybuf[strspn(toybuf, " ")])
-    printf("%.*s\n", TT.width, toybuf);
+  if (!FLAG(M) && toybuf[strspn(toybuf, " ")]) show_header();
   if (!(FLAG(k)||FLAG(M))) TT.show_process = show_ps;
   TT.match_process = ps_match_process;
   dt = dirtree_flagread("/proc", DIRTREE_SHUTUP|DIRTREE_PROC,
@@ -1419,7 +1584,7 @@ void ps_main(void)
 
       // Now that we've recalculated field widths, re-pad headers again
       get_headers(TT.fields, toybuf, sizeof(toybuf));
-      printf("%.*s\n", TT.width, toybuf);
+      show_header();
     }
 
     if (FLAG(k)) qsort(tbsort, TT.kcount, sizeof(void *), (void *)ksort);
@@ -1971,7 +2136,7 @@ void pgrep_main(void)
   if (FLAG(f)|FLAG(a)) TT.bits |= _PS_CMDLINE;
   for (arg = toys.optargs; *arg; arg++) {
     reg = xmalloc(sizeof(struct regex_list));
-    xregcomp(&reg->reg, *arg, REG_EXTENDED);
+    xregcomp(&reg->reg, *arg, REG_EXTENDED|(FLAG(i) ? REG_ICASE : 0));
     reg->next = TT.pgrep.regexes;
     TT.pgrep.regexes = reg;
   }
