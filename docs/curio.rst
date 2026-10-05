@@ -59,6 +59,148 @@ Test suite
 to ``toybox`` when it decides whether a host command is the multicall
 binary.
 
+Build configuration
+===================
+
+``make defconfig`` gives the configuration used for Curve Linux. It differs
+from Toybox's in these defaults (the ``default`` line of the ``config`` block
+of each applet):
+
+* On: ``expr``, ``tr``, ``csplit``, ``stty`` (all in ``toys/pending``).
+* Off, because the Curve Linux image takes them from other packages:
+  ``grep``, ``egrep``, ``fgrep``, ``find``, ``xargs``, ``sort`` (FreeBSD
+  programs of chimerautils), ``awk`` (FreeBSD awk), and ``tar``, ``cmp``,
+  ``patch``, ``gunzip``, ``zcat``, ``bzcat``, ``bunzip2``, ``cpio``.
+* Off, because they use ``crypt()``: ``su``, ``passwd``, ``login``,
+  ``sulogin``, ``mkpasswd``, ``chsh``. With them off the binary does not link
+  ``libcrypt``; ``readelf -d curio`` lists ``libc`` and ``libm`` only.
+
+Everything can still be switched with ``make menuconfig``-style editing of
+``.config`` (``scripts/genconfig.sh``); the sources of the applets are
+unchanged.
+
+Behaviour changes for GNU compatibility
+=======================================
+
+The changes below make curio follow what the GNU programs print, as seen from
+running them, so that build systems and test suites written against GNU
+programs work. Each has tests in ``tests/``. Messages go to standard error as
+before; where a message text differs from before, it follows the GNU text.
+
+``cat``
+    ``-e``, ``-t`` and ``-A`` imply ``-v``, as ``-vE``, ``-vT`` and ``-vET``.
+    Added ``-E``, ``-T``, ``-n``, ``-b``, ``-s`` and the long options.
+
+``ls``
+    ``-R`` titles are the directory names as typed (``ls -R lib/`` prints
+    ``lib/:``) and subdirectories are appended with one slash.
+
+``ps``
+    BSD style letters without a dash (``a x u l j c h n w``; ``o`` and ``p``
+    take the next argument), so ``ps aux``, ``ps axo pid,comm`` and
+    ``ps h -o pid -p 1`` work. ``-o`` takes comma or space separated lists
+    and a ``=title`` no longer narrows the column. With ``-o`` the names
+    ``comm``, ``args``, ``command``, ``cmd``, ``tty`` have the procps meaning
+    and header (``COMMAND``, ``TT``). New fields ``sid``, ``tpgid``, ``nlwp``,
+    ``lwp``, ``pmem``, ``start``, ``lstart``, ``start_time``. New options
+    ``-C``, ``-q``, ``-j``, ``-L`` (as ``-T``), ``-h``/``--no-headers``, ``-H``
+    and ``-m`` (accepted, no indentation or grouping is done). Header lines
+    have no trailing blanks.
+
+``expr``
+    The result of ``A : RE | B : RE`` was freed too early and printed garbage;
+    fixed. Added ``match``, ``substr``, ``index``, ``length``, ``+ TOKEN``,
+    ``--``. Integers have up to 38 digits (128 bit) instead of wrapping at 64
+    bits; beyond that the error is ``integer overflow``. The messages of
+    syntax errors follow GNU. ``|`` of two false values is ``0``.
+
+``install``
+    Now in ``toys/posix/install.c``, no longer part of ``cp.c``. The mode of
+    ``-m`` and the default 755 do not depend on the umask and include setuid,
+    setgid and sticky bits. Added ``-b``/``--backup[=CONTROL]``, ``-S``,
+    ``-T``, ``-t``/``--target-directory``, ``-C``, ``--owner``, ``--group``,
+    ``--strip-program`` and the other long names. An existing destination is
+    removed and recreated, so a program that is running can be replaced.
+
+``date``, ``touch -d``
+    ``date -d`` and ``touch -d`` read the dates GNU date reads: ``now``,
+    ``yesterday``, ``tomorrow``, ``noon``, ``+1 month``, ``3 days ago``,
+    ``next friday``, ``Jan 2 2020``, ``January 2, 2020 3:04 PM``,
+    ``Thu, 02 Jan 2020 03:04:05 +0000``, ``01/02/2020``, ``20200102``, zone
+    names and offsets (``lib/getdate.c``). A date that doesn't exist
+    (``2021-02-29``) is an error instead of rolling over. The older
+    ``MMDDhhmm[[CC]YY]`` forms still work. Added ``-f``/``--file``, ``-R``,
+    ``--rfc-3339``, ``--reference``, ``--universal`` and ``%q``.
+
+``sed``
+    ``first~step``, ``addr,~N``, ``0,/re/``, ``/re/I`` and ``/re/M``; the
+    ``s`` flags ``e``, ``M`` and ``N`` combined with ``g``; ``\U \L \u \l \E``;
+    ``\xHH \oNNN \dNNN \cX`` and ``\b`` (a word boundary in a regex); the
+    commands ``R``, ``W``, ``z``, ``F``, ``e`` and ``v``; ``l N`` and
+    ``-l N`` (default 70, as GNU); ``#n`` as the first line; ``-i'pre_*'``;
+    ``--follow-symlinks``; ``--sandbox``; ``w /dev/stdout`` and
+    ``/dev/stderr``; status 2 for a missing input file; ``y`` with UTF-8
+    characters; the long options ``--in-place``, ``--quiet``, ``--silent``,
+    ``--expression``, ``--file``, ``--regexp-extended``, ``--separate``,
+    ``--null-data``, ``--line-length``, and ``-u``, ``-b``, ``--posix`` and
+    ``--debug`` accepted without effect.
+
+``head``, ``tail``, ``tac``, ``wc``, ``od``, ``tr``
+    ``head -n -N`` and ``-c -N`` (all but the last N), ``-z``; ``tail -q``,
+    ``-v``, ``-z``, and ``-n 0`` prints nothing; ``tac -s``, ``-b``, ``-r``;
+    ``wc`` pads its numbers to the digits of the total size of the files
+    (7 for standard input) with no padding for one file and one column, and
+    has ``--files0-from``, ``--total`` and the long names; ``od`` puts one
+    space before each field and prints the short last line after ``*``;
+    ``tr`` accepts ``[c*N]`` and ``[c*]`` in the second set.
+
+GNU long options and messages
+    ``rm`` (``-d``, ``-I``, ``--one-file-system``, ``--no-preserve-root``,
+    GNU ``-v`` text), ``mkdir`` and ``rmdir`` (``-v`` on standard output),
+    ``ln`` (``-b``, ``-S``, ``-P``, ``-L``, long names), ``cp`` and ``mv``
+    (``-b``, ``-S``, ``--backup``, ``--target-directory``,
+    ``--no-preserve``, ``--attributes-only``, ``--reflink``, ``--sparse``,
+    ``-a`` keeps hard links, ``mv -v`` prints ``renamed``), ``stat``
+    (``--printf``, ``--dereference``, ``--file-system``, ``--terse``,
+    quoted ``%N``, ``%W``, GNU file type names), ``touch`` (``--reference``,
+    ``--date``, ``--time``, ...), ``mktemp`` (``--suffix``), ``readlink`` and
+    ``realpath`` (``--canonicalize-existing``, ``--canonicalize-missing``,
+    ...), ``chmod`` (``--reference``, ``-H``, ``-L``, ``-P``, long names),
+    ``chown`` and ``chgrp`` (``--from``, ``-c``, GNU ``-v`` text), ``du``
+    (long names of the existing options). Error messages of these programs
+    start with the GNU words (``cannot remove``, ``cannot stat``, ...).
+
+``free``
+    Prints the layout of procps ``free``: ``buff/cache`` and ``available``
+    columns, KiB by default, ``-b -k -m -g -h --si -w -t -l -s -c`` and the
+    long unit names (``--kilo``, ``--mebi``, ...). ``used`` is ``total`` minus
+    ``available``.
+
+``pgrep``, ``pkill``
+    ``-i`` and the long names of the existing options (``--count``,
+    ``--list-name``, ``--delimiter``, ``--exact``, ``--full``, ``--newest``,
+    ``--oldest``, ``--inverse``, ...).
+
+New applets
+    ``users`` (names of the users in the utmp file, sorted, one line).
+
+Known differences from GNU
+==========================
+
+* curio always uses a UTF-8 character type (Toybox's choice), so
+  ``wc -m``, ``cut -c``, ``sed`` and ``expr length`` count characters also
+  with ``LC_ALL=C``; GNU counts bytes there.
+* Toybox resets ``SIGPIPE`` to the default in every applet.
+* ``sed --debug`` and ``--posix`` do nothing.
+* Not done (see the Phase 3 plan): GNU options of ``ls`` (``--time-style``,
+  ``-v``, ``-Q``, ``-I``), ``du`` (``-B``, ``--exclude``, ``--time``...) and
+  ``df`` (``-T``, ``-B``, ``--output``), the checksum programs' ``--tag``,
+  ``--quiet`` and ``-z``, ``cut -s``/``-n``, ``uniq``, ``seq``, ``timeout -k``
+  and the other small items of the Phase 3 conformance batch, the remaining
+  options of the process tools (``pgrep -F``, ``killall``, ``uptime``,
+  ``vmstat``, ``top``, ``w``, ``watch``, ``pmap``, ``pwdx``, ``sysctl``), and
+  the new applets ``pstree`` and ``fuser``.
+
 Unchanged
 =========
 
