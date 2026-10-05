@@ -8,7 +8,7 @@ USE_CMP(NEWTOY(cmp, "<1>4ls(silent)(quiet)n#<1[!ls]", TOYFLAG_USR|TOYFLAG_BIN|TO
 
 config CMP
   bool "cmp"
-  default y
+  default n
   help
     usage: cmp [-ls] [-n LEN] FILE1 [FILE2 [SKIP1 [SKIP2]]]
 

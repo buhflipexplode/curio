@@ -31,7 +31,7 @@ config GZIP
 
 config GUNZIP
   bool "gunzip"
-  default y
+  default n
   help
     usage: gunzip [-cfkt] [FILE...]
 
@@ -46,7 +46,7 @@ config GUNZIP
 
 config ZCAT
   bool "zcat"
-  default y
+  default n
   help
     usage: zcat [-f] [FILE...]
 

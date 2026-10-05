@@ -10,7 +10,7 @@ USE_CSPLIT(NEWTOY(csplit, "<2skf:n#", TOYFLAG_USR|TOYFLAG_BIN))
 
 config CSPLIT
   bool "csplit"
-  default n
+  default y
   help
     usage: csplit [-ks] [-f PREFIX] [-n INTEGER] file arg...
 

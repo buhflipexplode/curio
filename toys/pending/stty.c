@@ -8,7 +8,7 @@ USE_STTY(NEWTOY(stty, "?aF:g[!ag]", TOYFLAG_BIN))
 
 config STTY
   bool "stty"
-  default n
+  default y
   help
     usage: stty [-ag] [-F device] SETTING...
 

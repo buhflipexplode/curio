@@ -24,7 +24,7 @@ USE_TAR(NEWTOY(tar, "&(one-file-system)(no-ignore-case)(ignore-case)(no-anchored
 
 config TAR
   bool "tar"
-  default y
+  default n
   help
     usage: tar [-cxt] [-fvohmjkOS] [-XTCf NAME] [--selinux] [FILE...]
 

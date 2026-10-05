@@ -13,7 +13,7 @@ USE_XARGS(NEWTOY(xargs, "^(process-slot-var):a:E:P#<0(null)=1optr(no-run-if-empt
 
 config XARGS
   bool "xargs"
-  default y
+  default n
   help
     usage: xargs [-0Pprt] [-snE STR] [-a FILE] COMMAND...
 

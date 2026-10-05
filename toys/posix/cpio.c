@@ -23,7 +23,7 @@ USE_CPIO(NEWTOY(cpio, "(ignore-devno)(renumber-inodes)(quiet)(no-preserve-owner)
 
 config CPIO
   bool "cpio"
-  default y
+  default n
   help
     usage: cpio -{o|t|i|p DEST} [-dLtuv] [--verbose] [-F FILE] [-R [USER][:GROUP] [--no-preserve-owner]
 

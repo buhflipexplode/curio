@@ -16,7 +16,7 @@ USE_BUNZIP2(NEWTOY(bunzip2, "cftkv", TOYFLAG_USR|TOYFLAG_BIN))
 
 config BUNZIP2
   bool "bunzip2"
-  default y
+  default n
   help
     usage: bunzip2 [-cftkv] [FILE...]
 
@@ -31,7 +31,7 @@ config BUNZIP2
 
 config BZCAT
   bool "bzcat"
-  default y
+  default n
   help
     usage: bzcat [FILE...]
 

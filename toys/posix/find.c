@@ -13,7 +13,7 @@ USE_FIND(NEWTOY(find, "?^HL[-HL]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config FIND
   bool "find"
-  default y
+  default n
   help
     usage: find [-HL] [DIR...] [<options>]
 

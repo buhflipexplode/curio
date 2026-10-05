@@ -13,7 +13,7 @@ USE_FGREP(OLDTOY(fgrep, grep, TOYFLAG_BIN|TOYFLAG_ARGFAIL(2)|TOYFLAG_LINEBUF|TOY
 
 config GREP
   bool "grep"
-  default y
+  default n
   help
     usage: grep [-abcEFHhIiLlnoqrsvwxZz] [-ABC NUM] [-m MAX] [-e REGEX]... [-MS PATTERN]... [-f REGFILE]... [FILE]...
 
@@ -48,12 +48,12 @@ config GREP
 
 config EGREP
   bool
-  default y
+  default n
   depends on GREP
 
 config FGREP
   bool
-  default y
+  default n
   depends on GREP
 */
 

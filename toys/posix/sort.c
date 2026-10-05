@@ -11,7 +11,7 @@ USE_SORT(NEWTOY(sort, USE_TOYBOX_FLOAT("g")"S:T:m" "o:k*t:" "xVbMCcszdfirun", TO
 
 config SORT
   bool "sort"
-  default y
+  default n
   help
     usage: sort [-bCcdf!giMnrsuxVz] [FILE...] [-k#[,#[x]] [-t X]] [-o FILE]
 
