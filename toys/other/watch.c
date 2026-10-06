@@ -2,36 +2,77 @@
  *
  * Copyright 2013 Sandeep Sharma <sandeep.jack2756@gmail.com>
  * Copyright 2013 Kyungwan Han <asura321@gmail.com>
+ * SPDX-License-Identifier: 0BSD
  *
  * No standard. See http://man7.org/linux/man-pages/man1/watch.1.html
  *
  * TODO: trailing combining characters
 
-USE_WATCH(NEWTOY(watch, "^<1n%<100=2000tebx", TOYFLAG_USR|TOYFLAG_BIN))
+USE_WATCH(NEWTOY(watch, 0, TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_NOHELP))
 
 config WATCH
   bool "watch"
   default y
   help
-    usage: watch [-tebx] [-n SEC] COMMAND...
+    usage: watch [-bcCdegprtwx] [-n SEC] [-q CYCLES] COMMAND...
 
     Run COMMAND every -n seconds, showing output that fits terminal, q to quit.
 
     -n	Number of seconds between repeats (default 2.0)
     -t	Don't print header
     -e	Exit on error
+    -g	Exit when the output changes
+    -q	Exit when the output has not changed for CYCLES runs
     -b	Beep on command error
     -x	Exec command directly (without "sh -c")
+    -c -C -d -p -r -s -w	Accepted (colors and differences are not shown)
 */
 
 #define FOR_watch
 #include "toys.h"
+#include <getopt.h>
 
 GLOBALS(
   int n;
 
   pid_t pid, oldpid;
 )
+
+static struct {
+  int b, c, C, d, e, g, p, r, t, w, x, q;
+  char *s;
+} W;
+
+static const char *usage_text =
+"\nUsage:\n"
+" watch [options] command\n"
+"\n"
+"Options:\n"
+"  -b, --beep             beep if command has a non-zero exit\n"
+"  -c, --color            interpret ANSI color and style sequences\n"
+"  -C, --no-color         do not interpret ANSI color and style sequences\n"
+"  -d, --differences[=<permanent>]\n"
+"                         highlight changes between updates\n"
+"  -e, --errexit          exit if command has a non-zero exit\n"
+"  -g, --chgexit          exit when output from command changes\n"
+"  -q, --equexit <cycles>\n"
+"                         exit when output from command does not change\n"
+"  -n, --interval <secs>  seconds to wait between updates\n"
+"  -p, --precise          -n includes command running time\n"
+"  -r, --no-rerun         do not rerun program on window resize\n"
+"  -s, --shotsdir         directory to store screenshots\n"
+"  -t, --no-title         turn off header\n"
+"  -w, --no-wrap          turn off line wrapping\n"
+"  -x, --exec             pass command to exec instead of \"sh -c\"\n"
+"\n"
+" -h, --help     display this help and exit\n"
+" -v, --version  output version information and exit\n"
+"\n"
+"For more details see watch(1).\n";
+
+static char *out_buf, *last_buf;
+static size_t out_len, last_len;
+static int same_cycles;
 
 // When a child process exits, stop tracking them. Handle errors for -be
 static void watch_child(int sig)
@@ -41,8 +82,8 @@ static void watch_child(int sig)
 
   status = WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status)+127;
   if (status) {
-    if (FLAG(b)) putchar('\a');
-    if (FLAG(e)) {
+    if (W.b) putchar('\a');
+    if (W.e) {
       printf("Exit status %d\r\n", status);
       tty_reset();
       _exit(status);
@@ -70,7 +111,71 @@ void watch_main(void)
   unsigned width, height, i, cmdlen, len, xx QUIET, yy QUIET, active QUIET;
   struct pollfd pfd[2];
   pid_t pid = 0;
-  int fds[2], cc;
+  int fds[2], cc, c;
+  char **args;
+  static struct option lopts[] = {
+    {"beep", 0, 0, 'b'}, {"color", 0, 0, 'c'}, {"no-color", 0, 0, 'C'},
+    {"differences", 2, 0, 'd'}, {"errexit", 0, 0, 'e'}, {"chgexit", 0, 0, 'g'},
+    {"equexit", 1, 0, 'q'}, {"interval", 1, 0, 'n'}, {"precise", 0, 0, 'p'},
+    {"no-rerun", 0, 0, 'r'}, {"shotsdir", 1, 0, 's'}, {"no-title", 0, 0, 't'},
+    {"no-wrap", 0, 0, 'w'}, {"exec", 0, 0, 'x'}, {"help", 0, 0, 'h'},
+    {"version", 0, 0, 'v'}, {0, 0, 0, 0}
+  };
+
+  TT.n = 2000;
+  optind = 1;
+  while ((c = getopt_long(toys.optc+1, toys.argv, "+bcCd::egq:n:pr:s:twxhv",
+                          lopts, 0)) != -1) {
+    switch (c) {
+      case 'b': W.b = 1; break;
+      case 'c': W.c = 1; break;
+      case 'C': W.C = 1; break;
+      case 'd': W.d = 1; break;
+      case 'e': W.e = 1; break;
+      case 'g': W.g = 1; break;
+      case 'p': W.p = 1; break;
+      case 'r': W.r = 1; break;
+      case 's': W.s = optarg; break;
+      case 't': W.t = 1; break;
+      case 'w': W.w = 1; break;
+      case 'x': W.x = 1; break;
+      case 'q': case 'n': {
+        char *e;
+        double v = strtod(optarg, &e);
+
+        if (*e || e == optarg || v < 0) {
+          fprintf(stderr, "watch: failed to parse argument: '%s': Invalid argument\n", optarg);
+          toys.exitval = 1;
+          return;
+        }
+        if (c == 'q') W.q = v;
+        else {
+          TT.n = v*1000;
+          if (TT.n < 100) TT.n = 100;
+        }
+        break;
+      }
+      case 'h': fputs(usage_text, stdout); return;
+      case 'v': xputs("watch from curio"); return;
+      default:
+        fputs(usage_text, stderr);
+        toys.exitval = 1;
+        return;
+    }
+  }
+  args = toys.argv+optind;
+  if (!*args) {
+    fputs(usage_text, stderr);
+    toys.exitval = 1;
+    return;
+  }
+  toys.optargs = args;
+  if (!isatty(0)) {
+    // (the reference program cannot read keys without a terminal either)
+    fprintf(stderr, "watch: getchar(): Inappropriate ioctl for device\n");
+    toys.exitval = 1;
+    return;
+  }
 
   // Assemble header line in cmd, cmdlen, and cmdv
   for (i = TT.n%1000, len = i ? 3 : 1; i && !(i%10); i /= 10) len--;
@@ -99,7 +204,7 @@ void watch_main(void)
       start_redraw(&width, &height);
 
       // redraw the header
-      if (!FLAG(t)) {
+      if (!W.t) {
         time_t t = time(0);
         int pad, ctimelen;
 
@@ -126,7 +231,7 @@ void watch_main(void)
 
       // Spawn child process
       fds[0] = fds[1] = -1;
-      TT.pid = xpopen_both(FLAG(x) ? toys.optargs : cmdv, fds);
+      TT.pid = xpopen_both(W.x ? toys.optargs : cmdv, fds);
       pfd[1].fd = fds[1];
       active = 1;
     }
@@ -143,8 +248,35 @@ void watch_main(void)
     }
     if (pfd[0].revents&POLLHUP) xexit();
     if (active) {
-      if (pfd[1].revents&POLLIN) len = read(fds[1], toybuf, sizeof(toybuf)-1);
-      if (pfd[1].revents&POLLHUP) active = 0;
+      if (pfd[1].revents&POLLIN) {
+        len = read(fds[1], toybuf, sizeof(toybuf)-1);
+        if (len>0 && (W.g || W.q)) {
+          out_buf = xrealloc(out_buf, out_len+len);
+          memcpy(out_buf+out_len, toybuf, len);
+          out_len += len;
+        }
+      }
+      if (pfd[1].revents&POLLHUP) {
+        active = 0;
+        if (W.g || W.q) {
+          if (last_buf && (out_len != last_len ||
+                           memcmp(out_buf, last_buf, out_len))) {
+            same_cycles = 0;
+            if (W.g) {
+              tty_reset();
+              xexit();
+            }
+          } else if (last_buf && ++same_cycles >= W.q && W.q) {
+            tty_reset();
+            xexit();
+          }
+          free(last_buf);
+          last_buf = out_buf;
+          last_len = out_len;
+          out_buf = 0;
+          out_len = 0;
+        }
+      }
     }
 
     // Measure output, trim to available display area. Escape low ascii so

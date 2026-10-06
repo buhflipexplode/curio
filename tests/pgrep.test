@@ -53,5 +53,21 @@ sleep 0.2; ID=$(cat pgrep.pid)
 testing "--exact --list-name" "pgrep --exact --list-name pgrepsl" "$ID pgrepsl\n" "" ""
 testing "--count" "pgrep --count -x pgrepsl" "1\n" "" ""
 testing "-i" "pgrep -i -x PGREPSL" "$ID\n" "" ""
-testing "--delimiter" "pgrep --delimiter=: -x pgrepsl" "$ID:\n" "" ""
+testing "--delimiter" "pgrep --delimiter=: -x pgrepsl" "$ID\n" "" ""
 kill $ID; rm -f pgrepsl pgrep.pid
+
+# -F, -r, -v and the delimiter between entries
+ln -s "$(which sleep)" pgrepsl
+(./pgrepsl 6 & echo $! > pgrep.pid)
+(./pgrepsl 7 & echo $! > pgrep.pid2)
+sleep 0.2; ID=$(cat pgrep.pid); ID2=$(cat pgrep.pid2)
+testing "-F" "pgrep -F pgrep.pid" "$ID\n" "" ""
+testing "--pidfile" "pgrep --pidfile pgrep.pid -l" "$ID pgrepsl\n" "" ""
+testing "-r state" "pgrep -r S -x pgrepsl | wc -l" "2\n" "" ""
+testing "-r no match" "pgrep -r R -x pgrepsl; echo rc=\$?" "rc=1\n" "" ""
+testing "-d between entries" "pgrep -d, -x pgrepsl" "$ID,$ID2\n" "" ""
+testing "-v with a pattern" "pgrep -v -x pgrepsl | grep -c '^$ID\$'" "0\n" "" ""
+testing "-v without selectors lists the others" "pgrep -v -x nosuchname | grep -c '^1\$'" "1\n" "" ""
+testing "-g" "pgrep -g \$(ps -o pgid= -p $ID | tr -d ' ') -x pgrepsl | wc -l" "2\n" "" ""
+testing "no criteria" "pgrep 2>&1; echo rc=\$?" "pgrep: no matching criteria specified\nTry \`pgrep --help' for more information.\nrc=2\n" "" ""
+kill $ID $ID2; rm -f pgrepsl pgrep.pid pgrep.pid2

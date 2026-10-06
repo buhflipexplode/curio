@@ -19,3 +19,24 @@ testing "long name" "killall -w $tst && echo killed ; sleep 0.1; \
   pgrep -l $tst || echo really" "killed\nreally\n" "" ""
 
 rm -f toybox.killall.test.script toybox.test
+
+# options and messages
+ln -s "$(which sleep)" killalltest
+(./killalltest 9 & echo $! > killall.pid)
+sleep 0.2; ID=$(cat killall.pid)
+testing "-0 -v" "killall -v -0 killalltest 2>&1 | sed 's/($ID)/(PID)/'" "Killed killalltest(PID) with signal 0\n" "" ""
+testing "-I" "killall -0 -I KILLALLTEST; echo rc=\$?" "rc=0\n" "" ""
+testing "-r" "killall -0 -r '^killall.*st\$'; echo rc=\$?" "rc=0\n" "" ""
+testing "-e" "killall -0 -e killalltest; echo rc=\$?" "rc=0\n" "" ""
+testing "-u" "killall -0 -u root killalltest; echo rc=\$?" "rc=0\n" "" ""
+testing "-u unknown" "killall -u no-such-user-x killalltest 2>&1; echo rc=\$?" "Cannot find user no-such-user-x\nrc=1\n" "" ""
+testing "-y" "killall -0 -y 1h killalltest; echo rc=\$?" "rc=0\n" "" ""
+testing "-o" "killall -0 -o 1h killalltest 2>&1; echo rc=\$?" "killalltest: no process found\nrc=1\n" "" ""
+testing "bad time" "killall -o 1x killalltest 2>&1 | head -1" "Invalid time format\n" "" ""
+testing "no process" "killall nosuchprocess-x 2>&1; echo rc=\$?" "nosuchprocess-x: no process found\nrc=1\n" "" ""
+testing "-q" "killall -q nosuchprocess-x; echo rc=\$?" "rc=1\n" "" ""
+testing "bad signal" "killall -s FOO killalltest 2>&1" "FOO: unknown signal; killall -l lists signals.\n" "" ""
+testing "-l" "killall -l | head -1" "HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM STKFLT\n" "" ""
+testing "no names" "killall 2>&1 | head -1; echo rc=\${PIPESTATUS[0]}" "Usage: killall [OPTION]... [--] NAME...\nrc=1\n" "" ""
+testing "-SIGNAL kills" "killall -KILL killalltest; sleep 0.2; killall -0 killalltest 2>&1" "killalltest: no process found\n" "" ""
+rm -f killalltest killall.pid

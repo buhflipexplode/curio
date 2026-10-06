@@ -1,0 +1,14 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+# (watch needs a terminal to run; the argument handling does not)
+testing "version" "watch -v | cut -c1-5" "watch\n" "" ""
+testing "no command" "watch 2>&1 </dev/null | sed -n 2p; echo rc=\${PIPESTATUS[0]}" "Usage:\nrc=1\n" "" ""
+testing "bad interval" "watch -n abc true 2>&1 </dev/null" "watch: failed to parse argument: 'abc': Invalid argument\n" "" ""
+testing "invalid option" "watch -z 2>&1 </dev/null | head -1" "watch: invalid option -- 'z'\n" "" ""
+testing "help" "watch -h | sed -n 2p" "Usage:\n" "" ""
+testing "no terminal" "watch -n 0.1 true 2>&1 </dev/null; echo rc=\$?" "watch: getchar(): Inappropriate ioctl for device\nrc=1\n" "" ""

@@ -1,0 +1,15 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+testing "header" "w | head -1 | grep -c 'up .*load average:'" "1\n" "" ""
+testing "column titles" "w | sed -n 2p" "USER     TTY       LOGIN@   IDLE   JCPU   PCPU  WHAT\n" "" ""
+testing "-h" "w -h | wc -l" "0\n" "" ""
+testing "-s" "w -s | sed -n 2p" "USER     TTY         IDLE WHAT\n" "" ""
+testing "-f" "w -f | sed -n 2p" "USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU  WHAT\n" "" ""
+testing "-s -f" "w -s -f | sed -n 2p" "USER     TTY      FROM               IDLE WHAT\n" "" ""
+testing "unknown user" "w nosuchuser-x | wc -l" "2\n" "" ""
+testing "invalid option" "w -x 2>&1 | head -1" "w: invalid option -- 'x'\n" "" ""

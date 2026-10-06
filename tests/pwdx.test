@@ -1,0 +1,14 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+testing "self" "pwdx \$\$ | sed 's/^[0-9]*/PID/' | sed \"s|\$PWD|.|\"" "PID: .\n" "" ""
+testing "two pids" "pwdx \$\$ 1 | wc -l" "2\n" "" ""
+testing "no such process" "pwdx 999999 2>&1; echo rc=\$?" "999999: No such process\nrc=1\n" "" ""
+testing "the error is on stderr" "pwdx 999999 2>/dev/null; echo rc=\$?" "rc=1\n" "" ""
+testing "invalid pid" "pwdx abc 2>&1; echo rc=\$?" "pwdx: invalid process id: abc\nrc=1\n" "" ""
+testing "no arguments" "pwdx 2>&1 | sed -n 2p; echo rc=\${PIPESTATUS[0]}" "Usage:\nrc=1\n" "" ""
+testing "invalid option" "pwdx -x 2>&1 | head -1" "pwdx: invalid option -- 'x'\n" "" ""

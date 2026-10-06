@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+testing "headers" "vmstat | head -2" "procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu\n" "" ""
+testing "fields" "vmstat | awk 'NR==3{print NF}'" "18\n" "" ""
+testing "-a" "vmstat -a | sed -n 2p" " r  b   swpd   free  inact active   si   so    bi    bo   in   cs us sy id wa st gu\n" "" ""
+testing "-w" "vmstat -w | sed -n 2p" "   r    b         swpd         free         buff        cache   si   so    bi    bo   in   cs  us  sy  id  wa  st  gu\n" "" ""
+testing "-t" "vmstat -t | awk 'NR==2{print \$NF}'" "UTC\n" "" ""
+testing "-S M" "vmstat -S M | awk 'NR==3{print (\$4 < 100000)}'" "1\n" "" ""
+testing "bad -S" "vmstat -S x 2>&1" "vmstat: -S requires k, K, m or M (default is KiB)\n" "" ""
+testing "delay and count" "vmstat 1 2 | wc -l" "4\n" "" ""
+testing "-n" "vmstat -n 1 2 | grep -c procs" "1\n" "" ""
+testing "-s" "vmstat -s | head -1 | awk '{print \$2, \$3, \$4}'" "K total memory\n" "" ""
+testing "-f" "vmstat -f | awk '{print \$2}'" "forks\n" "" ""
+testing "-d header" "vmstat -d | sed -n 2p" "       total merged sectors      ms  total merged sectors      ms    cur    sec\n" "" ""
+testing "-D" "vmstat -D | sed -n 1p | awk '{print \$2}'" "disks\n" "" ""
+testing "-p unknown" "vmstat -p nosuchdisk-x 2>&1" "vmstat: Disk/Partition nosuchdisk-x not found\n" "" ""
+testing "bad delay" "vmstat 0 2>&1" "vmstat: delay must be positive integer\n" "" ""
+testing "bad number" "vmstat x 2>&1" "vmstat: failed to parse argument: 'x'\n" "" ""

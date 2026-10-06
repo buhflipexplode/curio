@@ -49,10 +49,10 @@ USE_PS(NEWTOY(ps, "C*q*k(sort)*P(ppid)*aAdeflMno*O*p(pid)*s(sid)*t(tty)*Tu(user)
 // stayroot because iotop needs root to read other process' proc/$$/io
 // TOP and IOTOP have a large common option block used for common processing,
 // the default values are different but the flags are in the same order.
-USE_TOP(NEWTOY(top, ">0O*h" "Hk*o*p*u*s#<1d%<100=3000m#n#<1bq[!oO]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_TOP(NEWTOY(top, ">0cSiE:e:U*(filter-any-user)w#V1O*h" "Hk*o*p*u*s#<1d%<100=3000m#n#<1bq[!oO]", TOYFLAG_USR|TOYFLAG_BIN))
 USE_IOTOP(NEWTOY(iotop, ">0AaKO" "Hk*o*p*u*s#<1=7d%<100=3000m#n#<1bq", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_STAYROOT))
-USE_PGREP(NEWTOY(pgrep, "a(list-full)c(count)l(list-name)d:(delimiter)u*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)L:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
-USE_PKILL(NEWTOY(pkill,    "?Vu*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)l:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_PGREP(NEWTOY(pgrep, "F:(pidfile)r:(runstates)a(list-full)c(count)l(list-name)d:(delimiter)u*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)L:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_PKILL(NEWTOY(pkill,    "?F:(pidfile)r:(runstates)QRVd:(delimiter)u*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)l:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config PS
   bool "ps"
@@ -100,12 +100,12 @@ config TOP
   bool "top"
   default y
   help
-    usage: top [-Hhbq] [-k FIELD,] [-o FIELD,] [-s SORT] [-n NUMBER] [-m LINES] [-d SECONDS] [-p PID,] [-u USER,]
+    usage: top [-HhbqcSiV1] [-E SCALE] [-e SCALE] [-U USER,] [-w COLUMNS] [-k FIELD,] [-o FIELD,] [-s SORT] [-n NUMBER] [-m LINES] [-d SECONDS] [-p PID,] [-u USER,]
 
     Show process activity in real time.
 
     -H	Show threads
-    -h	Usage graphs instead of text
+    -h	(ignored)
     -k	Fallback sort FIELDS (default -S,-%CPU,-ETIME,-PID)
     -o	Show FIELDS (def PID,USER,PR,NI,VIRT,RES,SHR,S,%CPU,%MEM,TIME+,CMDLINE)
     -O	Add FIELDS (replacing PR,NI,VIRT,RES,SHR,S from default)
@@ -117,6 +117,12 @@ config TOP
     -p	Show these PIDs
     -u	Show these USERs
     -q	Quiet (no header lines)
+    -U	Show these real USERs
+    -w	Batch mode output width
+    -E -e	Memory scale of the summary and the tasks (k m g t p e)
+    -1	One line for all CPUs (default: one per CPU)
+    -c -S -i	Accepted for compatibility with other top programs
+    -V	Show the version
 
     Cursor UP/DOWN or LEFT/RIGHT to move list, SHIFT LEFT/RIGHT to change sort,
     space to force update, R to reverse sort, Q to exit.
@@ -210,11 +216,14 @@ GLOBALS(
     struct {
       long n, m, d, s;
       struct arg_list *u, *p, *o, *k, *O;
+      long w;
+      struct arg_list *U;
+      char *e, *E;
     } top;
     struct {
       char *L;
       struct arg_list *G, *g, *P, *s, *t, *U, *u;
-      char *d;
+      char *d, *r, *F;
 
       void *regexes, *snapshot;
       int signal;
@@ -484,8 +493,9 @@ static void help_help(void)
 // process match filter for top/ps/pgrep: Return 0 to discard, nonzero to keep
 static int shared_match_process(long long *slot)
 {
+  int pg = toys.which->name[0] == 'p' && toys.which->name[1] != 's';
   struct ps_ptr_len match[] = {
-    {&TT.gg, SLOT_gid}, {&TT.GG, SLOT_rgid}, {&TT.pp, SLOT_pid},
+    {&TT.gg, pg ? SLOT_pgrp : SLOT_gid}, {&TT.GG, SLOT_rgid}, {&TT.pp, SLOT_pid},
     {&TT.PP, SLOT_ppid}, {&TT.ss, SLOT_sid}, {&TT.tt, SLOT_ttynr},
     {&TT.uu, SLOT_uid}, {&TT.UU, SLOT_ruid}
   };
@@ -1663,34 +1673,6 @@ static void top_cursor_cleanup(void)
   xputsn("\e[?25h");
 }
 
-// Show a three color bar graph. spans: 0 total size, 1used, 2 nice, 3 sys
-static void bargraph(char *label, unsigned width, unsigned long span[4])
-{
-  char percent[16];
-  long long ll;
-  unsigned i, color, len;
-
-  if (!*span) ++*span;
-  i = ((span[1]+(unsigned long long)span[2]+span[3])*1000)/ *span;
-  len = sprintf(percent, "%u.%u", i/10, i%10);
-
-  printf("%s[", label);
-  for (ll = i = color = 0; i<width; i++) {
-    while (ll<1 && color<4) {
-      if (color++!=3) {
-        ll += span[color]*width;
-        if (ll<*span/2) continue;
-      }
-      // green, red, blue, grey
-      if (color==4) printf("\e[1;2;37m");
-      else printf("\e[%um", (char[]){32,34,31}[color-1]);
-      break;
-    }
-    if (color<4) ll -= *span;
-    printf("%c", width-i>len ? (color==4 ? ' ' : '|') : percent[len-(width-i)]);
-  }
-  printf("\e[0m]");
-}
 
 static void top_common(
   int (*filter)(long long *oslot, long long *nslot, int milis))
@@ -1701,8 +1683,7 @@ static void top_common(
     int count;
     long long whence;
   } plist[2], *plold, *plnew, old, new, mix;
-  char scratch[16], *pos, *cpufields[] = {"user", "nice", "sys", "idle",
-    "iow", "irq", "sirq", "host"};
+  char scratch[16], *pos;
   unsigned tock = 0;
   int i, lines, topoff = 0, done = 0;
 
@@ -1797,71 +1778,144 @@ static void top_common(
         // Display "top" header.
         if (*toys.which->name == 't') {
           struct ofields field;
-          char hr[4][32];
-          long long ll, up = 0;
-          long run[6];
-          int j, k, cpus = sysconf(_SC_NPROCESSORS_CONF);
 
 
-          // Count running, sleeping, stopped, zombie processes.
-          // The kernel has more states (and different sets in different
-          // versions), so we need to map them. (R)unning and (Z)ombie are
-          // easy enough, and since "stopped" is rare (just T and t as of
-          // Linux 4.20), we assume everything else is "sleeping".
+          // Summary lines in the procps layout: uptime and load, task
+          // states, per-CPU (or total) usage, memory and swap.
+          time_t tnow = time(0);
+          struct tm *ltm = localtime(&tnow);
+          long loadn = 0, nusers = 0, upsec = 0;
+          double l3[3] = {0, 0, 0};
+          unsigned long long cur[17][8];
+          static unsigned long long prevc[17][8];
+          int ncpu = 0, nr = 0, ns = 0, nd = 0, nt = 0, nz = 0;
+          char *st;
+          struct utmpx *ux;
+          FILE *cf;
+
           field.which = PS_S;
-          memset(run, 0, sizeof(run));
-          for (i = 0; i<mix.count; i++)
-            run[1+stridx("RTtZ", *string_field(mix.tb[i], &field))]++;
-          sprintf(toybuf,
-            "%ss: %d total, %3ld running, %3ld sleeping, %3ld stopped, "
-            "%3ld zombie", FLAG(H) ? "Thread" : "Task", mix.count, run[1],
-            run[0], run[2]+run[3], run[4]);
+          for (i = 0; i<mix.count; i++) {
+            switch (*string_field(mix.tb[i], &field)) {
+              case 'R': nr++; break;
+              case 'D': nd++; break;
+              case 'T': case 't': nt++; break;
+              case 'Z': nz++; break;
+              default: ns++;
+            }
+          }
+          if ((st = readfile("/proc/loadavg", toybuf+512, 200)))
+            sscanf(st, "%lf %lf %lf", l3, l3+1, l3+2);
+          if ((st = readfile("/proc/uptime", toybuf+512, 200))) upsec = atof(st);
+          setutxent();
+          while ((ux = getutxent())) if (ux->ut_type == USER_PROCESS) nusers++;
+          endutxent();
+          (void)loadn;
+          pos = toybuf+sprintf(toybuf, "top - %02d:%02d:%02d up ", ltm->tm_hour,
+                               ltm->tm_min, ltm->tm_sec);
+          if (upsec/86400) pos += sprintf(pos, "%ld day%s, ", upsec/86400,
+                                          upsec/86400 > 1 ? "s" : "");
+          if ((upsec/3600)%24) pos += sprintf(pos, "%2ld:%02ld", (upsec/3600)%24,
+                                              (upsec/60)%60);
+          else pos += sprintf(pos, "%ld min", (upsec/60)%60);
+          sprintf(pos, ",  %ld user%s,  load average: %.2f, %.2f, %.2f",
+                  nusers, nusers == 1 ? "" : "s", l3[0], l3[1], l3[2]);
+          lines = header_line(lines, 0);
+          sprintf(toybuf, "%ss: %d total, %d running, %d sleep, %d d-sleep, "
+                  "%d stopped, %d zombie", FLAG(H) ? "Thread" : "Task",
+                  mix.count, nr, ns, nd, nt, nz);
           lines = header_line(lines, 0);
 
-          if (readfile("/proc/meminfo", toybuf+256, sizeof(toybuf)-256)) {
-            for (i = 0; i<6; i++) {
-              j = i%3;
-              pos = strafter(toybuf+256, (char *[]){"MemTotal:","\nMemFree:",
-                    "\nBuffers:","\nSwapTotal:","\nSwapFree:","\nCached:"}[i]);
-              run[i] = pos ? atol(pos) : 0;
-              if (FLAG(h)) continue;
-              k = (*run>=10000000);
-              human_readable_long(hr[j+!!j], run[i]>>(10*k), 9, k+1, HR_NODOT);
-              if (j==1) human_readable_long(hr[1], (run[i-1]-run[i])>>(10*k),
-                8, k+1, HR_NODOT);
-              else if (j==2) {
-                sprintf(toybuf, " %s:%10s total,%10s used,%10s free,%10s %s",
-                  (i<3) ? " Mem" : "Swap", hr[0], hr[1], hr[2], hr[3],
-                  (i<3) ? "buffers" : "cached");
-                lines = header_line(lines, 0);
+          // CPU lines: per processor in pairs, or one total with -1
+          memset(cur, 0, sizeof(cur));
+          if ((cf = fopen("/proc/stat", "r"))) {
+            char ln[256];
+
+            while (fgets(ln, sizeof(ln), cf)) {
+              int idx = -1;
+              unsigned long long v[8] = {0};
+
+              if (!strncmp(ln, "cpu ", 4)) idx = 16;
+              else if (!strncmp(ln, "cpu", 3) && isdigit(ln[3])) {
+                idx = atoi(ln+3);
+                if (idx >= 16) continue;
+                if (idx+1 > ncpu) ncpu = idx+1;
+              } else continue;
+              sscanf(strchr(ln, ' ')+1, "%llu %llu %llu %llu %llu %llu %llu %llu",
+                     v, v+1, v+2, v+3, v+4, v+5, v+6, v+7);
+              memcpy(cur[idx], v, sizeof(v));
+            }
+            fclose(cf);
+          }
+          {
+            int one = FLAG(1), nrows = one ? 1 : ncpu, r;
+            int barw = one ? 53 : 12;
+            char cell[200];
+
+            for (r = 0; r<nrows; r++) {
+              int idx = one ? 16 : r;
+              unsigned long long d[8], tot = 0;
+              double usr, sys;
+              int k;
+
+              for (k = 0; k<8; k++) {
+                d[k] = cur[idx][k]-prevc[idx][k];
+                tot += d[k];
               }
+              if (!tot) tot = 1;
+              usr = 100.0*(d[0]+d[1])/tot;
+              sys = 100.0*(d[2]+d[5]+d[6])/tot;
+              if (one) sprintf(cell, "%%Cpu(s): %5.1f/%-5.1f %3d[%*s] ", usr, sys,
+                               (int)(usr+sys+0.5), barw, "");
+              else sprintf(cell, "%%Cpu%-3d: %5.1f/%-5.1f %3d[%*s] ", r, usr,
+                           sys, (int)(usr+sys+0.5), barw, "");
+              if (one || !(r&1)) strcpy(toybuf, cell);
+              else strcat(strcat(toybuf, "  "), cell);
+              if (one || (r&1) || r == nrows-1) lines = header_line(lines, 0);
             }
-            if (FLAG(h)) {
-              unsigned long swp[] = {run[3], 0, 0, run[3]-run[4]},
-                mem[] = {run[0], run[0]-run[1]-run[2]-run[5], run[2], run[5]};
+            memcpy(prevc, cur, sizeof(cur));
+          }
 
-              bargraph("Mem", 34, mem);
-              bargraph(" Swp", 34, swp);
-              xprintf("\r\n");
+          // Memory and swap, with the unit chosen like the summary scale
+          if (readfile("/proc/meminfo", toybuf+256, sizeof(toybuf)-256)) {
+            static char *keys[] = {"MemTotal:", "\nMemAvailable:", "\nSwapTotal:",
+              "\nSwapFree:"};
+            double v[4];
+            int shift = 20, one = FLAG(1);
+            char *unit = "GiB", mcell[120], scell[120];
+
+            for (i = 0; i<4; i++) {
+              pos = strafter(toybuf+256, keys[i]);
+              v[i] = pos ? atof(pos) : 0;
+            }
+            if (TT.top.E) {
+              int u = tolower(*TT.top.E);
+
+              shift = u == 'k' ? 0 : u == 'm' ? 10 : u == 'g' ? 20 :
+                u == 't' ? 30 : u == 'p' ? 40 : 50;
+              unit = (char *[]){"KiB", "MiB", "GiB", "TiB", "PiB", "EiB"}[shift/10];
+            } else if (v[0] < 1024*1024) {
+              shift = 10;
+              unit = "MiB";
+            }
+            sprintf(mcell, "%s Mem : %4.1f/%-5.1f    [%*s] ", unit,
+                    v[0] ? 100.0*(v[0]-v[1])/v[0] : 0.0,
+                    v[0]/(1<<shift), one ? 53 : 12, "");
+            sprintf(scell, "%s Swap: %4.1f/%-5.1f    [%*s] ", unit,
+                    v[2] ? 100.0*(v[2]-v[3])/v[2] : 0.0,
+                    v[2]/(1<<shift), one ? 53 : 12, "");
+            if (one) {
+              strcpy(toybuf, mcell);
+              lines = header_line(lines, 0);
+              strcpy(toybuf, scell);
+              lines = header_line(lines, 0);
+            } else {
+              strcpy(toybuf, mcell);
+              strcat(toybuf, "  ");
+              strcat(toybuf, scell);
+              lines = header_line(lines, 0);
             }
           }
-          pos = toybuf;
-          pos += sprintf(pos, "%d%%cpu", cpus*100);
-          j = 4+(cpus>10);
-
-          // If a processor goes idle it's powered down and its idle ticks don't
-          // advance, so calculate idle time as potential time - used.
-          if (mix.count) up = mix.tb[0]->slot[SLOT_upticks];
-          if (!up) up = 1;
-          now = up*cpus;
-          ll = stats[3] = stats[11] = 0;
-          for (i = 0; i<8; i++) ll += stats[i]-stats[i+8];
-          stats[3] = now - llabs(ll);
-
-          for (i = 0; i<8; i++) {
-            ll = (llabs(stats[i]-stats[i+8])*1000)/up;
-            pos += sprintf(pos, "% *lld%%%s", j, (ll+5)/10, cpufields[i]);
-          }
+          *toybuf = 0;
         // Display "iotop" header.
         } else {
           struct ofields *field;
@@ -1891,9 +1945,9 @@ static void top_common(
         get_headers(TT.fields, pos = toybuf, sizeof(toybuf));
         for (i = TT.scroll; *pos; i++) {
           while (isspace(*pos)) pos++;
-          if (pos!=toybuf && i==TT.sortpos) pos[-1] = '[';
+          if (!FLAG(b) && pos!=toybuf && i==TT.sortpos) pos[-1] = '[';
           while (*pos && !isspace(*pos)) pos++;
-          if (*pos && i==TT.sortpos) *pos++ = ']';
+          if (!FLAG(b) && *pos && i==TT.sortpos) *pos++ = ']';
         }
         if (FLAG(b)) while (isspace(*(pos-1))) --pos;
         *pos = 0;
@@ -1975,8 +2029,10 @@ static void top_setup(char *defo, char *defk)
   common_setup();
 
   // Are we doing "batch" output or interactive?
-  if (FLAG(b)) TT.width = TT.height = 99999;
-  else {
+  if (FLAG(b)) {
+    TT.width = TT.height = 99999;
+    if (TT.top.w > 0) TT.width = TT.top.w;
+  } else {
     // Grab starting time, make terminal raw, switch off cursor,
     // set signal handler to put terminal/cursor back to normal at exit.
     TT.time = millitime();
@@ -1984,6 +2040,7 @@ static void top_setup(char *defo, char *defk)
   }
 
   comma_args(TT.top.u, &TT.uu, "bad -u", parse_rest);
+  comma_args(TT.top.U, &TT.UU, "bad -U", parse_rest);
   comma_args(TT.top.p, &TT.pp, "bad -p", parse_rest);
   TT.match_process = shared_match_process;
 
@@ -1999,10 +2056,14 @@ static void top_setup(char *defo, char *defk)
 
 void top_main(void)
 {
-  sprintf(toybuf, "%cID,USER,%s%%CPU,%%MEM,TIME+,%s", FLAG(H) ? 'T' : 'P',
-    TT.top.O ? "" : "PR,NI,VIRT,RES,SHR,S,",
-    FLAG(H) ? "CMD:15=THREAD,NAME=PROCESS" : "ARGS");
-  if (!TT.top.s) TT.top.s = TT.top.O ? 3 : 9;
+  if (FLAG(V)) {
+    xputs("top from curio");
+    return;
+  }
+  sprintf(toybuf, "%cID,USER,%s%%CPU,%%MEM,TIME+,%s%s", FLAG(H) ? 'T' : 'P',
+    TT.top.O ? "" : "PR,NI,VIRT,RES,", TT.top.O ? "" : "S,",
+    FLAG(H) ? "CMD:15=THREAD,NAME=PROCESS" : "ARGS=COMMAND");
+  if (!TT.top.s) TT.top.s = TT.top.O ? 3 : 7;
   top_setup(toybuf, "-%CPU,-ETIME,-PID");
   if (TT.top.O) {
     struct ofields *field = TT.fields;
@@ -2054,7 +2115,9 @@ struct regex_list {
 
 static void do_pgk(struct procpid *tb)
 {
-  if (TT.pgrep.signal) {
+  int pk = toys.which->name[1] == 'k';
+
+  if (TT.pgrep.signal || pk) {
     if (kill(*tb->slot, TT.pgrep.signal)) {
       char *s = num_to_sig(TT.pgrep.signal);
 
@@ -2062,12 +2125,18 @@ static void do_pgk(struct procpid *tb)
       perror_msg("%s->%lld", s, *tb->slot);
     }
   }
-  if (!FLAG(c) && (!TT.pgrep.signal || TT.tty)) {
+  if (!FLAG(c) && ((!TT.pgrep.signal && !pk) || TT.tty)) {
+    static int printed;
+
+    if (TT.pgrep.d && printed++) printf("%s", TT.pgrep.d);
     printf("%lld", *tb->slot);
     if (FLAG(a)|FLAG(l)) printf(" %s", tb->str+tb->offset[4]*FLAG(a));
-    printf("%s", TT.pgrep.d ? TT.pgrep.d : "\n");
+    if (!TT.pgrep.d) printf("\n");
   }
 }
+
+static long long pgrep_sel_pid;
+static int pgrep_sel;
 
 static void match_pgrep(void *p)
 {
@@ -2078,15 +2147,27 @@ static void match_pgrep(void *p)
 
   // Never match ourselves.
   if (TT.pgrep.self == *tb->slot) return;
+  if (TT.pgrep.r) {
+    char *st = TT.pgrep.r;
 
-  if (TT.pgrep.regexes) {
-    for (reg = TT.pgrep.regexes; reg; reg = reg->next) {
-      if (regexec(&reg->reg, name, 1, &match, 0)) continue;
-      if (FLAG(x))
-        if (match.rm_so || match.rm_eo!=strlen(name)) continue;
-      break;
+    while (*st && (*st == ',' || *st != tb->state)) st++;
+    if (!*st) return;
+  }
+
+  {
+    // -v negates the selectors and the pattern together
+    int ok = pgrep_sel_pid == *tb->slot ? pgrep_sel != 0 : 1;
+
+    if (TT.pgrep.regexes) {
+      for (reg = TT.pgrep.regexes; reg; reg = reg->next) {
+        if (regexec(&reg->reg, name, 1, &match, 0)) continue;
+        if (FLAG(x))
+          if (match.rm_so || match.rm_eo!=strlen(name)) continue;
+        break;
+      }
+      if (!reg) ok = 0;
     }
-    if (!FLAG(v) == !reg) return;
+    if (!ok == !FLAG(v)) return;
   }
 
   // pgrep should return success if there's a match.
@@ -2098,7 +2179,7 @@ static void match_pgrep(void *p)
     long long ll = tb->slot[SLOT_starttime];
 
     if (FLAG(o)) ll *= -1;
-    if (TT.time && TT.time>ll) return;
+    if (TT.time && (FLAG(o) ? TT.time>=ll : TT.time>ll)) return;
     TT.time = ll;
     free(TT.pgrep.snapshot);
     TT.pgrep.snapshot = xmemdup(toybuf, (name+strlen(name)+1)-toybuf);
@@ -2107,7 +2188,13 @@ static void match_pgrep(void *p)
 
 static int pgrep_match_process(long long *slot)
 {
-  return !FLAG(v) == !!shared_match_process(slot);
+  int i = shared_match_process(slot);
+
+  // remember the selector result for match_pgrep (-1: none given)
+  pgrep_sel_pid = *slot;
+  pgrep_sel = i;
+
+  return 1;
 }
 
 void pgrep_main(void)
@@ -2118,7 +2205,7 @@ void pgrep_main(void)
   TT.pgrep.self = getpid();
 
   // No signal names start with "L", so no need for "L: " in optstr.
-  if (TT.pgrep.L && 1>(TT.pgrep.signal = sig_to_num(TT.pgrep.L)))
+  if (TT.pgrep.L && 0>(TT.pgrep.signal = sig_to_num(TT.pgrep.L)))
     error_exit("bad -L '%s'", TT.pgrep.L);
 
   comma_args(TT.pgrep.G, &TT.GG, "bad -G", parse_rest);
@@ -2129,9 +2216,28 @@ void pgrep_main(void)
   comma_args(TT.pgrep.U, &TT.UU, "bad -U", parse_rest);
   comma_args(TT.pgrep.u, &TT.uu, "bad -u", parse_rest);
 
+  if (TT.pgrep.F) {
+    char *text = readfile(TT.pgrep.F, 0, 0), *tok;
+    struct arg_list *al = 0, **tail = &al;
+
+    if (!text) perror_exit("%s", TT.pgrep.F);
+    if ((tok = strtok(text, " \t\r\n,"))) {
+      *tail = xzalloc(sizeof(**tail));
+      (*tail)->arg = xstrdup(tok);
+      tail = &(*tail)->next;
+    }
+    comma_args(al, &TT.pp, "bad -F", parse_rest);
+  }
+
   if ((toys.optflags&(FLAG_x|FLAG_f)) ||
       !(toys.optflags&(FLAG_G|FLAG_g|FLAG_P|FLAG_s|FLAG_t|FLAG_U|FLAG_u)))
-    if (!toys.optc) help_exit("No PATTERN");
+    if (!toys.optc && !TT.pgrep.F) {
+      fprintf(stderr, "%s: no matching criteria specified\n"
+        "Try `%s --help' for more information.\n", toys.which->name,
+        toys.which->name);
+      toys.exitval = 2;
+      xexit();
+    }
 
   if (FLAG(f)|FLAG(a)) TT.bits |= _PS_CMDLINE;
   for (arg = toys.optargs; *arg; arg++) {

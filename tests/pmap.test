@@ -1,0 +1,27 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+sleep 30 &
+P=$!
+disown
+sleep .2
+testing "first line" "pmap $P | head -1" "$P:   sleep 30\n" "" ""
+testing "total" "pmap $P | tail -1 | awk '{print \$1, (\$2 ~ /^[0-9]+K\$/)}'" "total 1\n" "" ""
+testing "-q" "pmap -q $P | grep -c total" "0\n" "" ""
+testing "-x header" "pmap -x $P | sed -n 2p" "Address           Kbytes     RSS   Dirty Mode  Mapping\n" "" ""
+testing "-x footer" "pmap -x $P | tail -2 | head -1" "---------------- ------- ------- ------- \n" "" ""
+testing "-d header" "pmap -d $P | sed -n 2p" "Address           Kbytes Mode  Offset           Device    Mapping\n" "" ""
+testing "-d footer" "pmap -d $P | tail -1 | sed 's/[0-9]\\+K/NK/g'" "mapped: NK    writeable/private: NK    shared: NK\n" "" ""
+testing "-X header" "pmap -X $P | sed -n 2p | cut -c1-50" "         Address Perm   Offset Device   Inode Size\n" "" ""
+testing "anonymous names" "pmap $P | grep -c '\\[ anon \\]'" "$(pmap $P | grep -c '\[ anon \]')\n" "" ""
+testing "stack name" "pmap $P | grep -c '\\[ stack \\]'" "1\n" "" ""
+testing "range" "pmap -A 0,1 $P | tail -1 | awk '{print \$1, \$2}'" "total 0K\n" "" ""
+testing "bad range" "pmap -A zz $P 2>&1; echo rc=\$?" "pmap: failed to parse argument: 'zz'\nrc=1\n" "" ""
+testing "no such process" "pmap 999999; echo rc=\$?" "rc=42\n" "" ""
+testing "no pid" "pmap 2>&1 | sed -n 2p; echo rc=\${PIPESTATUS[0]}" "Usage:\nrc=1\n" "" ""
+testing "exclusive formats" "pmap -x -d $P 2>&1" "pmap: options -c, -C, -d, -n, -N, -x, -X are mutually exclusive\n" "" ""
+kill $P

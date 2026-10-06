@@ -8,3 +8,8 @@ testing "uptime" "uptime | grep -q 'load average:' && echo t" "t\n" "" ""
 testing "uptime -s" \
         "uptime -s | grep -q '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]$' && echo t" \
         "t\n" "" ""
+testing "-p" "uptime -p | grep -c '^up '" "1\n" "" ""
+testing "-r" "uptime -r | awk '{print NF}'" "6\n" "" ""
+testing "--since" "uptime --since | awk '{print NF}'" "2\n" "" ""
+testing "bad argument" "uptime x 2>&1 | sed -n 2p; echo rc=\${PIPESTATUS[0]}" "Usage:\nrc=1\n" "" ""
+testing "users field" "uptime | grep -c '[0-9] users\\?,'" "1\n" "" ""

@@ -1,0 +1,31 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+testing "read" "sysctl kernel.ostype" "kernel.ostype = Linux\n" "" ""
+testing "-n" "sysctl -n kernel.ostype" "Linux\n" "" ""
+testing "-N" "sysctl -N kernel.ostype" "kernel.ostype\n" "" ""
+testing "slashes" "sysctl kernel/ostype" "kernel.ostype = Linux\n" "" ""
+testing "-b" "sysctl -b kernel.ostype | od -An -c | head -1" "   L   i   n   u   x\n" "" ""
+testing "two keys" "sysctl -n kernel.ostype kernel.osrelease | wc -l" "2\n" "" ""
+testing "directory" "sysctl kernel.pty | head -1" "kernel.pty.max = $(cat /proc/sys/kernel/pty/max)\n" "" ""
+testing "-a" "sysctl -a 2>/dev/null | grep -c '^kernel.ostype = '" "1\n" "" ""
+testing "-a --pattern" "sysctl -a --pattern ostype 2>/dev/null" "kernel.ostype = Linux\n" "" ""
+testing "unknown key" "sysctl nosuch.key 2>&1; echo rc=\$?" "sysctl: cannot stat /proc/sys/nosuch/key: No such file or directory\nrc=1\n" "" ""
+testing "-e" "sysctl -e nosuch.key kernel.ostype 2>&1; echo rc=\$?" "kernel.ostype = Linux\nrc=0\n" "" ""
+testing "-w without a value" "sysctl -w kernel.ostype 2>&1; echo rc=\$?" "sysctl: command line(0): invalid syntax, continuing...\nrc=1\n" "" ""
+testing "no variables" "sysctl -n 2>&1; echo rc=\$?" "sysctl: no variables specified\nTry \`sysctl --help' for more information.\nrc=1\n" "" ""
+testing "usage" "sysctl 2>&1 | sed -n 2p; echo rc=\${PIPESTATUS[0]}" "Usage:\nrc=1\n" "" ""
+testing "dry run" "sysctl --dry-run kernel.hostname=curiotest" "kernel.hostname = curiotest\n" "" ""
+printf 'kernel.nosuchkey=1\n' > sysctl.conf.tmp
+testing "-p file" "sysctl -p sysctl.conf.tmp 2>&1" "sysctl: cannot stat /proc/sys/kernel/nosuchkey: No such file or directory\n" "" ""
+printf '# comment\n; comment\n\n' > sysctl.conf.tmp
+testing "-p comments" "sysctl -p sysctl.conf.tmp; echo rc=\$?" "rc=0\n" "" ""
+printf 'novalue\n' > sysctl.conf.tmp
+testing "-p syntax" "sysctl -p sysctl.conf.tmp 2>&1" "sysctl: sysctl.conf.tmp(1): invalid syntax, continuing...\n" "" ""
+testing "-p missing" "sysctl -p /nonexistent 2>&1; echo rc=\$?" "sysctl: cannot open \"/nonexistent\": No such file or directory\nrc=1\n" "" ""
+rm -f sysctl.conf.tmp
+testing "-V" "sysctl -V | cut -c1-6" "sysctl\n" "" ""
