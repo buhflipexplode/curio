@@ -1,0 +1,49 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+# the process ids go to stdout, the names and access letters to stderr
+echo hi > fu.file; mkdir -p fu.dir
+sleep 61 < fu.file &
+R=$!
+(cd fu.dir; exec sleep 62) &
+C=$!
+sh -c 'exec sleep 63 > fu.file' &
+W=$!
+disown -a
+sleep .3
+pad() { printf '%6d' "$@"; }
+
+testing "pids on stdout" "fuser fu.file 2>/dev/null" "$(pad $R $W)" "" ""
+testing "names on stderr" "fuser fu.file 2>&1 >/dev/null | sed 's|^.*/fu.file:|NAME:|;s/ *$//'" \
+  "NAME:\n" "" ""
+testing "cwd letter" "fuser fu.dir 2>&1 >/dev/null | sed 's|^.*/fu.dir:|NAME:|;s/ *\$//'" \
+  "NAME:c\n" "" ""
+testing "-v" "fuser -v fu.file 2>&1 | tr -s ' ' | sed 's/ [0-9][0-9]* / /;s|^/.*/fu.file:|NAME:|'" \
+  " USER PID ACCESS COMMAND\nNAME:\n root f.... sleep\n root F.... sleep\n" "" ""
+testing "-u" "fuser -u fu.file 2>&1 | sed 's/ *[0-9][0-9]*//g;s|/.*/fu.file:|F:|'" "F:(root)(root)\n" "" ""
+testing "-a unused" "fuser -a /etc/hostname-none 2>&1; echo rc=\$?" \
+  "Specified filename /etc/hostname-none does not exist.\n/etc/hostname-none:\nrc=1\n" "" ""
+testing "unused is rc 1" "fuser /etc/passwd; echo rc=\$?" "rc=1\n" "" ""
+testing "-s" "fuser -s fu.file; echo rc=\$?" "rc=0\n" "" ""
+testing "-a and -s" "fuser -as fu.file 2>&1 | head -1; echo rc=\${PIPESTATUS[0]}" \
+  "all option cannot be used with silent option.\nrc=1\n" "" ""
+testing "no names" "fuser 2>&1 | head -1" "No process specification given\n" "" ""
+testing "invalid option" "fuser -x 2>&1 | head -1" "fuser: Invalid option x\n" "" ""
+testing "-l" "fuser -l | head -1" "HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM STKFLT\n" "" ""
+testing "-m" "fuser -m fu.dir 2>/dev/null | grep -c \"^ *$C\$\" " "0\n" "" ""
+testing "-m includes the process" "fuser -m fu.dir 2>/dev/null | tr -s ' ' '\n' | grep -c \"^$C\$\"" "1\n" "" ""
+testing "-M not a mount point" "fuser -M fu.file 2>&1 | sed 's|^.*/fu.file|F|'; echo rc=\${PIPESTATUS[0]}" \
+  "F is not a mountpoint.\nrc=1\n" "" ""
+testing "-w with -k kills writers only" "fuser -kw -TERM fu.file >/dev/null 2>&1; sleep .3; fuser fu.file 2>/dev/null | tr -d ' '; echo" "$R\n" "" ""
+testing "-k default signal" "fuser -k fu.dir >/dev/null 2>&1; sleep .3; kill -0 $C 2>&1 | grep -c 'No such'" "1\n" "" ""
+testing "-ki answers no" "echo n | fuser -ki fu.file >/dev/null 2>&1; echo rc=\$?; kill -0 $R && echo alive" "rc=1\nalive\n" "" ""
+testing "-ki answers yes" "echo y | fuser -ki fu.file >/dev/null 2>&1; echo rc=\$?" "rc=0\n" "" ""
+testing "tcp none" "fuser -n tcp 9 ; echo rc=\$?" "rc=1\n" "" ""
+testing "tcp spec -a" "fuser -a 9/tcp 2>&1; echo rc=\$?" "9/tcp:\nrc=1\n" "" ""
+
+kill $R $C $W 2>/dev/null
+rm -rf fu.file fu.dir

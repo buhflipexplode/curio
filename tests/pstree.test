@@ -1,0 +1,42 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+# A small tree: P (sleep 50) has children sleep 51 x2, and a shell with one
+# sleep 52 child; the process names are all "sleep" or "sh".
+sh -c 'sleep 51 & sleep 51 & sh -c "sleep 52; true" & exec sleep 50' &
+P=$!
+disown -a
+sleep .3
+
+testing "default compacts" "pstree \$P" "sleep-+-sh---sleep\n      \`-2*[sleep]\n" "" ""
+testing "-c" "pstree -c \$P" "sleep-+-sh---sleep\n      |-sleep\n      \`-sleep\n" "" ""
+testing "-A" "pstree -A \$P" "sleep-+-sh---sleep\n      \`-2*[sleep]\n" "" ""
+testing "-U" "pstree -U \$P" "sleep─┬─sh───sleep\n      └─2*[sleep]\n" "" ""
+testing "-p" "pstree -p \$P | sed 's/[0-9][0-9]*/N/g' | tr -s ' '" \
+  "sleep(N)-+-sh(N)---sleep(N)\n |-sleep(N)\n \`-sleep(N)\n" "" ""
+testing "-a" "pstree -a \$P | sed 's/[0-9][0-9]*/N/g'" \
+  "sleep N\n  |-sh -c sleep N; true\n  |   \`-sleep N\n  |-sleep N\n  \`-sleep N\n" "" ""
+testing "-ap" "pstree -ap \$P | sed 's/[0-9][0-9]*/N/g'" \
+  "sleep,N N\n  |-sh,N -c sleep N; true\n  |   \`-sleep,N N\n  |-sleep,N N\n  \`-sleep,N N\n" "" ""
+testing "-n" "pstree -n \$P | head -1" "sleep-+-2*[sleep]\n" "" ""
+testing "no such pid" "pstree 999999; echo rc=\$?" "rc=0\n" "" ""
+testing "no such user" "pstree no-such-user-x 2>&1; echo rc=\$?" \
+  "No such user name: no-such-user-x\nrc=1\n" "" ""
+testing "bad option" "pstree -x 2>&1 | head -1; echo rc=\${PIPESTATUS[0]}" \
+  "pstree: invalid option -- 'x'\nrc=1\n" "" ""
+testing "-s" "pstree -s \$P | head -1 | grep -c 'sleep-+-'" "1\n" "" ""
+testing "-g shows the group" \
+  "pstree -g \$P | head -1 | grep -c '^sleep([0-9]*)-+-'" "1\n" "" ""
+testing "-l" "pstree -l \$P | head -1" "sleep-+-sh---sleep\n" "" ""
+testing "-T" "pstree -T \$P | head -1" "sleep-+-sh---sleep\n" "" ""
+testing "-Z" "pstree -Z \$P | head -1" "sleep(\`')\n" "" ""
+testing "user argument" "pstree root | head -1 | grep -c ." "1\n" "" ""
+testing "COLUMNS cuts args" \
+  "COLUMNS=20 pstree -a \$P | head -2 | tail -1" "  |-sh -c...\n" "" ""
+
+kill $P 2>/dev/null; pkill -P $P 2>/dev/null
+pkill -f 'sleep 5[0-3]' 2>/dev/null
