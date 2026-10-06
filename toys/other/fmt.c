@@ -1,93 +1,388 @@
 /* fmt.c - Text formatter
  *
  * Copyright 2017 The Android Open Source Project
+ * SPDX-License-Identifier: 0BSD
  *
  * No standard.
  *
- * Only counts space and tab for indent level (eats other low ascii chars,
- * treats all UTF8 chars as non-whitespace), preserves indentation but squashes
- * together runs of whitespace. No header/footer logic, no end-of-sentence
- * double-space, preserves initial tab/space mix when indenting new lines.
+ * Phase 3: rewritten to follow fmt(1) as GNU provides it (-w -g -u -s -c
+ * -t -p -NUMBER, sentence spacing, paragraphs ended by an indentation
+ * change). The line breaking minimises the squared distance of each line
+ * to a goal width (93% of the width); the constants were fitted to the
+ * reference program's output, not taken from its source.
 
-USE_FMT(NEWTOY(fmt, "w#<0=75", TOYFLAG_USR|TOYFLAG_BIN))
+USE_FMT(NEWTOY(fmt, 0, TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_NOHELP))
 
 config FMT
   bool "fmt"
   default y
   help
-    usage: fmt [-w WIDTH] [FILE...]
+    usage: fmt [-cstu] [-w WIDTH] [-g GOAL] [-p PREFIX] [-WIDTH] [FILE...]
 
     Reformat input to wordwrap at a given line length, preserving existing
-    indentation level, writing to stdout.
+    indentation level, writing to stdout. Paragraphs end at blank lines and
+    where the indentation changes.
 
-    -w WIDTH	Maximum characters per line (default 75)
+    -c	Crown margin: keep the indent of the first two lines
+    -g	Goal width (default 93% of the width)
+    -p	Only reformat lines that start with PREFIX
+    -s	Split long lines but do not join short ones
+    -t	Tagged paragraphs (first line indented differently)
+    -u	Uniform spacing: one space between words, two after sentences
+    -w	Maximum width (default 75), also -WIDTH
 */
 
 #define FOR_fmt
 #include "toys.h"
+#include <getopt.h>
+#include <wchar.h>
 
-GLOBALS(
-  long width;
+static struct {
+  long width, goal;
+  int c, s, t, u;
+  char *prefix;
+  // current paragraph
+  char **words, **gaps;   // gap[i] is the space that followed word i in its line
+  int *wlen, *eol;        // eol: word ended its input line
+  int nw, cap;
+  char *indent1, *indent2;
+  int indent_count, have_indent;
+  int err;
+} F;
 
-  int level, pos;
-)
-
-static void newline(void)
+static int strwidth_(char *s, int len)
 {
-  if (TT.pos) xputc('\n');
-  TT.pos = 0;
+  int w = 0;
+  wchar_t wc;
+  int i = 0, n;
+
+  while (i < len) {
+    n = mbtowc(&wc, s+i, len-i);
+    if (n < 1) {
+      w++;
+      i++;
+      continue;
+    }
+    i += n;
+    n = wcwidth(wc);
+    w += n < 0 ? 0 : n;
+  }
+
+  return w;
 }
 
-// Process lines of input, with (0,0) flush between files
-static void fmt_line(char **pline, long len)
+// width of an indent (tabs go to the next multiple of 8)
+static int indent_width(char *s)
 {
-  char *line;
-  int idx, indent, count;
+  int w = 0;
 
-  // Flush line on EOF
-  if (!pline) return newline();
+  for (; *s; s++) w = *s == '\t' ? (w|7)+1 : w+1;
 
-  // Measure indentation
-  for (line = *pline, idx = count = 0; isspace(line[idx]); idx++) {
-    if (line[idx]=='\t') count += 8-(count&7);
-    else if (line[idx]==' ') count++;
+  return w;
+}
+
+// indentation written as tabs and spaces, the way the reference does
+static void put_indent(char *s)
+{
+  int w = indent_width(s);
+
+  while (w >= 8) {
+    xputc('\t');
+    w -= 8;
   }
-  indent = idx;
+  while (w-- > 0) xputc(' ');
+}
 
-  // Blank lines (even with same indentation) flush line
-  if (idx==len) {
-    xputc('\n');
-    TT.level = 0;
+static int sentence_end(char *w)
+{
+  int len = strlen(w);
 
-    return newline();
+  while (len && strchr("\")]'", w[len-1])) len--;
+
+  return len && strchr(".?!", w[len-1]);
+}
+
+static void add_word(char *start, int len, char *gap, int eol)
+{
+  if (F.nw == F.cap) {
+    F.cap = F.cap ? F.cap*2 : 64;
+    F.words = xrealloc(F.words, F.cap*sizeof(char *));
+    F.gaps = xrealloc(F.gaps, F.cap*sizeof(char *));
+    F.wlen = xrealloc(F.wlen, F.cap*sizeof(int));
+    F.eol = xrealloc(F.eol, F.cap*sizeof(int));
+  }
+  F.words[F.nw] = xstrndup(start, len);
+  F.wlen[F.nw] = strwidth_(start, len);
+  F.gaps[F.nw] = xstrdup(gap);
+  F.eol[F.nw++] = eol;
+}
+
+// the space printed after word i when it stays on a line with word i+1
+static char *gap_after(int i)
+{
+  static char one[] = " ", two[] = "  ";
+
+  if (F.eol[i]) {
+    // line join
+    return F.s ? one : sentence_end(F.words[i]) ? two : one;
+  }
+  if (F.u) {
+    int gaplen = strlen(F.gaps[i]);
+
+    return sentence_end(F.words[i]) && gaplen > 1 ? two : one;
   }
 
-  // Did indentation change?
-  if (count!=TT.level) newline();
-  TT.level = count;
+  return F.gaps[i];
+}
 
-  // Loop through words
-  while (idx<len) {
-    char *word = line+idx;
+static long cost(long len, int last, int words)
+{
+  long goal = F.goal, d = goal-len;
 
-    // Measure this word (unicode width) and end
-    while (idx<len && !isspace(line[idx])) idx++;
-    line[idx++] = 0;
-    count = utf8len(word);
-    if (TT.pos+count+!!TT.pos>=TT.width) newline();
+  // a last line of one word (a widow) is avoided
+  if (last) return words < 2 ? 200 : 0;
 
-    // When indenting a new line, preserve tab/space mixture of input
-    if (!TT.pos) {
-      TT.pos = TT.level;
-      if (indent) printf("%.*s", indent, line);
-    } else count++;
-    printf(" %s"+!(TT.pos!=TT.level), word);
-    TT.pos += count;
-    while (isspace(line[idx])) idx++;
+  return d*d;
+}
+
+static void flush_paragraph(void)
+{
+  int i, j, n = F.nw;
+  long *best, w1, w2, maxlen = F.width-1;
+  int *from;
+  char *i1 = F.indent1 ? : "", *i2 = F.indent2 ? : i1;
+
+  if (!n) return;
+  w1 = indent_width(i1);
+  w2 = indent_width(i2);
+  best = xmalloc((n+1)*sizeof(long));
+  from = xmalloc((n+1)*sizeof(int));
+  best[0] = 0;
+  if (F.s) {
+    // split only: fill every line as far as it goes
+    long len = w1;
+
+    from[0] = 0;
+    for (i = 1; i<=n; i++) {
+      long add = F.wlen[i-1]+(i-1 > from[i-1] ? strlen(gap_after(i-2)) : 0);
+
+      from[i] = from[i-1];
+      if (len+add > maxlen && i-1 > from[i-1]) {
+        from[i] = i-1;
+        len = (i-1 ? w2 : w1)+F.wlen[i-1];
+      } else len += add;
+      best[i] = 0;
+    }
+    n = -n;
   }
+  if (n > 0) for (i = 1; i<=n; i++) {
+    best[i] = -1;
+    // line made of words j..i-1
+    for (j = i-1; j>=0; j--) {
+      long len = (j ? w2 : w1);
+      int k;
+      long c;
+
+      if (best[j] < 0) continue;
+      for (k = j; k<i; k++) {
+        len += F.wlen[k];
+        if (k < i-1) len += strlen(gap_after(k));
+      }
+      if (len > maxlen && j != i-1) break;
+      c = best[j]+cost(len, i == n, i-j);
+      // a word like "Mr." or "Who?" with one space after it is no place to break
+      if (i < n && !F.eol[i-1] && sentence_end(F.words[i-1]) && strlen(F.gaps[i-1]) < 2)
+        c += 1000;
+      if (best[i] < 0 || c <= best[i]) {
+        best[i] = c;
+        from[i] = j;
+      }
+      if (len > maxlen) break;
+    }
+  }
+  if (n < 0) n = -n;
+  // collect line starts back to front
+  {
+    int *starts = xmalloc((n+1)*sizeof(int)), cnt = 0;
+
+    for (i = n; i>0; i = from[i]) starts[cnt++] = from[i];
+    for (i = cnt-1; i>=0; i--) {
+      int a = starts[i], b = i ? starts[i-1] : n;
+
+      if (F.prefix) fputs(F.prefix, stdout);
+      put_indent(a ? i2 : i1);
+      for (j = a; j<b; j++) {
+        fputs(F.words[j], stdout);
+        if (j < b-1) fputs(gap_after(j), stdout);
+      }
+      xputc('\n');
+    }
+    free(starts);
+  }
+  free(best);
+  free(from);
+  for (i = 0; i<n; i++) {
+    free(F.words[i]);
+    free(F.gaps[i]);
+  }
+  F.nw = 0;
+  free(F.indent1);
+  free(F.indent2);
+  F.indent1 = F.indent2 = 0;
+  F.indent_count = 0;
+}
+
+static void do_fmt(int fd, char *name)
+{
+  FILE *fp = fdopen(fd, "r");
+  char *line = 0;
+  size_t cap = 0;
+  ssize_t len;
+
+  while ((len = getline(&line, &cap, fp)) > 0) {
+    char *s = line, *end;
+    int plen = F.prefix ? strlen(F.prefix) : 0;
+    int ind;
+
+    while (len && (line[len-1] == '\n' || line[len-1] == '\r')) line[--len] = 0;
+
+    // a line without the prefix is copied as is
+    if (F.prefix && strncmp(s, F.prefix, plen)) {
+      flush_paragraph();
+      xputs(line);
+      continue;
+    }
+    s += plen;
+    // indentation
+    for (end = s; *end == ' ' || *end == '\t'; end++);
+    ind = end-s;
+    if (!*end) {
+      // blank line (spaces only): ends the paragraph
+      flush_paragraph();
+      xputc('\n');
+      continue;
+    }
+    {
+      char *indent = xstrndup(s, ind);
+
+      if (F.nw) {
+        int cont;
+
+        if (F.s) cont = 0;
+        else if ((F.c || F.t) && F.indent_count == 1) cont = 1;
+        else if (F.c || F.t) cont = indent_width(indent) == indent_width(F.indent2);
+        else cont = indent_width(indent) == indent_width(F.indent1);
+        if (!cont) flush_paragraph();
+      }
+      if (!F.nw) {
+        F.indent1 = indent;
+        F.indent_count = 1;
+      } else {
+        if (F.indent_count == 1 && (F.c || F.t)) F.indent2 = indent;
+        else free(indent);
+        F.indent_count++;
+      }
+    }
+    // words
+    s = end;
+    while (*s) {
+      char *ws = s, *gs;
+      int wl, gl;
+
+      while (*s && *s != ' ' && *s != '\t') s++;
+      wl = s-ws;
+      gs = s;
+      while (*s == ' ' || *s == '\t') s++;
+      gl = s-gs;
+      {
+        char *gap = xstrndup(gs, gl);
+
+        add_word(ws, wl, gap, !*s);
+        free(gap);
+      }
+    }
+    if (F.s) flush_paragraph();
+  }
+  flush_paragraph();
+  free(line);
+  fclose(fp);
+  (void)name;
 }
 
 void fmt_main(void)
 {
-  loopfiles_lines(toys.optargs, fmt_line);
+  static struct option lopts[] = {
+    {"width", 1, 0, 'w'}, {"goal", 1, 0, 'g'}, {"uniform-spacing", 0, 0, 'u'},
+    {"split-only", 0, 0, 's'}, {"crown-margin", 0, 0, 'c'},
+    {"tagged-paragraph", 0, 0, 't'}, {"prefix", 1, 0, 'p'}, {0, 0, 0, 0}
+  };
+  int c, i, goal_given = 0;
+  char **argv = toys.argv, *e;
+
+  F.width = 75;
+  // -NUMBER as the first argument means -w NUMBER
+  if (argv[1] && argv[1][0] == '-' && isdigit(argv[1][1])) {
+    F.width = strtol(argv[1]+1, &e, 10);
+    if (*e) {
+      fprintf(stderr, "fmt: invalid width: '%s'\n", argv[1]+1);
+      toys.exitval = 1;
+      return;
+    }
+    argv[1] = argv[0];
+    argv++;
+    toys.optc--;
+  }
+  optind = 1;
+  opterr = 0;
+  while ((c = getopt_long(toys.optc+1, argv, "w:g:uscp:t", lopts, 0)) != -1) {
+    switch (c) {
+      case 'w':
+        F.width = strtol(optarg, &e, 10);
+        if (*e || F.width < 0) {
+          fprintf(stderr, "fmt: invalid width: '%s'\n", optarg);
+          toys.exitval = 1;
+          return;
+        }
+        break;
+      case 'g':
+        F.goal = strtol(optarg, &e, 10);
+        if (*e || F.goal < 0) {
+          fprintf(stderr, "fmt: invalid width: '%s'\n", optarg);
+          toys.exitval = 1;
+          return;
+        }
+        goal_given = 1;
+        break;
+      case 'u': F.u = 1; break;
+      case 's': F.s = 1; break;
+      case 'c': F.c = 1; break;
+      case 't': F.t = 1; break;
+      case 'p': F.prefix = optarg; break;
+      default:
+        fprintf(stderr, "fmt: invalid option -- '%c'\nTry 'fmt --help' for more information.\n", optopt);
+        toys.exitval = 1;
+        return;
+    }
+  }
+  if (!goal_given) F.goal = F.width*187/200;
+  if (F.goal > F.width) {
+    fprintf(stderr, "fmt: invalid width: '%ld'\n", F.goal);
+    toys.exitval = 1;
+    return;
+  }
+  if (F.width < 1) F.width = 1;
+
+  if (optind >= toys.optc+1) do_fmt(dup(0), "-");
+  else for (i = optind; i<toys.optc+1; i++) {
+    int fd;
+
+    if (!strcmp(argv[i], "-")) fd = dup(0);
+    else if ((fd = open(argv[i], O_RDONLY)) < 0) {
+      fprintf(stderr, "fmt: cannot open '%s' for reading: %s\n", argv[i],
+              strerror(errno));
+      toys.exitval = 1;
+      continue;
+    }
+    do_fmt(fd, argv[i]);
+  }
 }

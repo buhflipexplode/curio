@@ -15,3 +15,14 @@ testing "-A x" "printf abc | od -A x" "000000 061141 000143\n000003\n" "" ""
 testing "* for repeated lines, then the short last line" \
   "head -c 100 /dev/zero | od" \
   "0000000 000000 000000 000000 000000 000000 000000 000000 000000\n*\n0000140 000000 000000\n0000144\n" "" ""
+
+# -a -S --endian z
+testing "-a" "printf 'a\n\001' | od -a" "0000000   a  nl soh\n0000003\n" "" ""
+testing "--endian=big" "printf 'ab' | od -An -t x2 --endian=big" " 6162\n" "" ""
+testing "--endian=little" "printf 'ab' | od -An -t x2 --endian=little" " 6261\n" "" ""
+testing "--endian invalid" "od --endian=bogus </dev/null 2>&1 | head -1" "od: invalid argument 'bogus' for '--endian'\n" "" ""
+testing "-S" "printf 'abcd\0xy\0' | od -An -S3" "abcd\n" "" ""
+testing "-S with an address" "printf 'xx\0abcd\0' | od -S3" "0000003 abcd\n" "" ""
+testing "z suffix" "printf 'ab' | od -An -t x1z" " 61 62                                            >ab<\n" "" ""
+testing "shortest float" "printf '\\000\\000\\200\\077' | od -An -t f4" "               1\n" "" ""
+testing "double" "printf '\\000\\000\\000\\000\\000\\000\\360\\077' | od -An -t f8" "                        1\n" "" ""

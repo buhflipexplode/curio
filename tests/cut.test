@@ -86,3 +86,13 @@ testcmd "-d newline" "-d \$'\n' -f 2-3,5" "two\nthree\nfive\n" "" \
 
 # Removing abc.txt file for cleanup purpose
 rm abc.txt
+
+# GNU options
+testing "-s drops lines without the delimiter" "printf 'nodelim\na:b\n' | cut -s -d: -f1" "a\n" "" ""
+testing "--complement" "printf 'a:b:c\n' | cut -d: --complement -f2" "a:c\n" "" ""
+testing "--complement bytes" "echo abcdef | cut --complement -b 2-4" "aef\n" "" ""
+testing "-z" "printf 'a:b\0c:d\0' | cut -z -d: -f2 | tr '\0' N" "bNdN" "" ""
+testing "long names" "printf 'a:b:c\n' | cut --delimiter=: --fields=2" "b\n" "" ""
+testing "--only-delimited" "printf 'x\ny:z\n' | cut --only-delimited -d: -f2" "z\n" "" ""
+testing "field 0" "echo abc | cut -f 0 2>&1; echo rc=\$?" "cut: fields are numbered from 1\nTry 'cut --help' for more information.\nrc=1\n" "" ""
+testing "long delimiter" "echo a::b | cut -d '::' -f2 2>&1; echo rc=\$?" "cut: the delimiter must be a single character\nTry 'cut --help' for more information.\nrc=1\n" "" ""

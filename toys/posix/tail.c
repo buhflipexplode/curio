@@ -1,18 +1,19 @@
 /* tail.c - copy last lines from input to stdout.
  *
  * Copyright 2012 Timothy Elliott <tle@holymonkey.com>
+ * SPDX-License-Identifier: 0BSD
  *
  * See http://opengroup.org/onlinepubs/9699919799/utilities/tail.html
  *
  * Deviations from posix: -f waits for pipe/fifo on stdin (nonblock?).
 
-USE_TAIL(NEWTOY(tail, "?fFs:c(bytes)-n(lines)-qvz(zero-terminated)[-cn][-fF]", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_LINEBUF))
+USE_TAIL(NEWTOY(tail, "?(pid):(retry)(follow):;fFs:c(bytes)-n(lines)-qvz(zero-terminated)[-cn][-fF]", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_LINEBUF))
 
 config TAIL
   bool "tail"
   default y
   help
-    usage: tail [-n|c NUMBER] [-fFqvz] [-s SECONDS] [FILE...]
+    usage: tail [-n|c NUMBER] [-fFqvz] [-s SECONDS] [--pid=PID] [--retry] [--follow[=name|descriptor]] [FILE...]
 
     Copy last lines from files to stdout. If no files listed, copy from
     stdin. Filename "-" is a synonym for stdin.
@@ -25,6 +26,9 @@ config TAIL
     -v	Always show the header (--verbose)
     -z	Lines end with NUL, not newline (--zero-terminated)
     -s	Used with -F, sleep SECONDS between retries (default 1)
+    --pid	With -f, stop when the process PID is gone
+    --retry	Keep trying to open a file that is not there (with -f or -F)
+    --follow	Same as -f, or -F with =name
 */
 
 #define FOR_tail
@@ -32,7 +36,7 @@ config TAIL
 
 GLOBALS(
   long n, c;
-  char *s;
+  char *s, *follow, *pid;
 
   int file_no, last_fd, ss, plus0;
   char delim;
@@ -291,11 +295,37 @@ static void do_tail(int fd, char *name)
   }
 }
 
+static void pid_check(int sig)
+{
+  if (kill(atoi(TT.pid), 0) && errno == ESRCH) {
+    fflush(stdout);
+    _exit(toys.exitval);
+  }
+}
+
 void tail_main(void)
 {
   char **args = toys.optargs, **av;
+  int i, n;
 
   TT.delim = FLAG(z) ? 0 : '\n';
+
+  // --follow[=name|descriptor], --retry
+  if (FLAG(follow)) {
+    if (TT.follow && !strcmp(TT.follow, "name")) toys.optflags |= FLAG_F;
+    else if (TT.follow && strcmp(TT.follow, "descriptor")) {
+      fprintf(stderr, "tail: invalid argument '%s' for '--follow'\nValid arguments are:\n  - 'descriptor'\n  - 'name'\nTry 'tail --help' for more information.\n", TT.follow);
+      toys.exitval = 1;
+      return;
+    } else toys.optflags |= FLAG_f;
+  }
+  if (FLAG(retry) && FLAG(f) && !FLAG(F)) {
+    fprintf(stderr, "tail: warning: --retry only effective for the initial open\n");
+    toys.optflags &= ~FLAG_f;
+    toys.optflags |= FLAG_F;
+  }
+  if (FLAG(retry) && !FLAG(f) && !FLAG(F))
+    fprintf(stderr, "tail: warning: --retry ignored; --retry is useful only when following\n");
 
   // -n 0 prints nothing, but -n +0 is the whole file
   for (av = toys.argv+1; *av; av++)
@@ -319,6 +349,39 @@ void tail_main(void)
   if (FLAG(F)) TT.F = xzalloc(toys.optc*sizeof(*TT.F));
   else if (FLAG(f)) TT.not = xnotify_init(toys.optc);
   TT.ss = TT.s ? xparsemillitime(TT.s) : 1000;
+
+  // missing files: GNU's wording (a file followed by name is retried)
+  if (!FLAG(F)) {
+    // (the header shows when more than one file was named)
+    if (args[0] && args[1] && !FLAG(q)) toys.optflags |= FLAG_v;
+    for (i = n = 0; args[i]; i++) {
+      int fd;
+
+      if (strcmp(args[i], "-") && (fd = open(args[i], O_RDONLY)) < 0) {
+        fprintf(stderr, "tail: cannot open '%s' for reading: %s\n", args[i],
+                strerror(errno));
+        toys.exitval = 1;
+        continue;
+      } else if (strcmp(args[i], "-")) close(fd);
+      args[n++] = args[i];
+    }
+    args[n] = 0;
+    toys.optc = n;
+    if (!n && *toys.optargs == 0 && i) return;
+  } else for (i = 0; args[i]; i++) {
+    int fd;
+
+    if (strcmp(args[i], "-") && (fd = open(args[i], O_RDONLY)) < 0)
+      fprintf(stderr, "tail: cannot open '%s' for reading: %s\n", args[i],
+              strerror(errno));
+    else if (strcmp(args[i], "-")) close(fd);
+  }
+  if (TT.pid && (FLAG(f) || FLAG(F))) {
+    struct itimerval it = {{0, 200000}, {0, 200000}};
+
+    signal(SIGALRM, pid_check);
+    setitimer(ITIMER_REAL, &it, 0);
+  }
 
   loopfiles_rw(args,
     O_RDONLY|WARN_ONLY|LOOPFILES_ANYWAY|O_CLOEXEC*!(FLAG(f) || FLAG(F)),

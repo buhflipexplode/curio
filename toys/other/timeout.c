@@ -1,10 +1,11 @@
 /* timeout.c - Run command line with a timeout
  *
  * Copyright 2013 Rob Landley <rob@landley.net>
+ * SPDX-License-Identifier: 0BSD
  *
  * No standard
 
-USE_TIMEOUT(NEWTOY(timeout, "<2^(foreground)(preserve-status)vk:s(signal):i", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_ARGFAIL(125)))
+USE_TIMEOUT(NEWTOY(timeout, "<2^(foreground)(preserve-status)v(verbose)k:(kill-after)s(signal):i", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_ARGFAIL(125)))
 
 config TIMEOUT
   bool "timeout"
@@ -53,6 +54,20 @@ static void callback(char *argv[])
   if (!FLAG(foreground)) setpgid(0, 0);
 }
 
+// GNU style complaint about a bad duration
+static void check_duration(char *s)
+{
+  char *e = s;
+
+  if (*e == '+') e++;
+  e += strspn(e, "0123456789.");
+  if (e == s || (*e && (e[1] || !strchr("smhd", *e))) || !strpbrk(s, "0123456789")) {
+    fprintf(stderr, "timeout: invalid time interval '%s'\nTry 'timeout --help' for more information.\n", s);
+    toys.exitval = 125;
+    xexit();
+  }
+}
+
 void timeout_main(void)
 {
   int ii, ms, nextsig = SIGTERM;
@@ -60,8 +75,12 @@ void timeout_main(void)
 
   // Use same ARGFAIL value for any remaining parsing errors
   toys.exitval = 125;
+  check_duration(*toys.optargs);
   xparsetimespec(*toys.optargs, &tts);
-  if (TT.k) xparsetimespec(TT.k, &kts);
+  if (TT.k) {
+    check_duration(TT.k);
+    xparsetimespec(TT.k, &kts);
+  }
   if (TT.s && -1==(nextsig = sig_to_num(TT.s))) error_exit("bad -s: '%s'",TT.s);
 
   toys.exitval = 0;
@@ -77,10 +96,11 @@ void timeout_main(void)
   if (!FLAG(i)) xpipe(TT.fds);
   TT.pfd.fd = TT.fds[1];
   ms = nantomil(&tts);
+  if (!ms) ms = -1;   // a duration of zero means no limit
   for (;;) {
     if (1 != xpoll(&TT.pfd, 1, ms)) {
       if (FLAG(v))
-        perror_msg("sending signal %s to command %s", num_to_sig(nextsig),
+        error_msg("sending signal %s to command '%s'", num_to_sig(nextsig),
           toys.optargs[1]);
       toys.exitval = (nextsig==9) ? 137 : 124;
       kill(FLAG(foreground) ? TT.pid : -TT.pid, nextsig);

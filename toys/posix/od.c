@@ -2,16 +2,18 @@
  *
  * Copyright 2012 Andre Renaud <andre@bluewatersys.com>
  * Copyright 2012 Rob Landley <rob@landley.net>
+ * SPDX-License-Identifier: 0BSD
  *
  * See http://opengroup.org/onlinepubs/9699919799/utilities/od.html
 
-USE_OD(NEWTOY(od, "j#vw#<1=16N#xsodcbA:t*", TOYFLAG_USR|TOYFLAG_BIN))
+USE_OD(NEWTOY(od, "(endian):j#vw#<1=16N#xsodcbaA:t*S#(strings)", TOYFLAG_USR|TOYFLAG_BIN))
 
 config OD
   bool "od"
   default y
   help
-    usage: od [-bcdosxv] [-j #] [-N #] [-w #] [-A doxn] [-t acdfoux[#]]
+    usage: od [-abcdosxv] [-j #] [-N #] [-w #] [-S #] [-A doxn] [-t acdfoux[#]z]
+              [--endian=big|little]
 
     Dump data in octal/hex.
 
@@ -21,6 +23,10 @@ config OD
     -t	Output type a(scii) c(har) d(ecimal) f(loat) o(ctal) u(nsigned) (he)x
     	plus optional size in bytes
     	aliases: -b=-t o1, -c=-t c, -d=-t u2, -o=-t o2, -s=-t d2, -x=-t x2
+    -S	Output strings of at least this many printable characters (--strings)
+    -a	Same as -t a
+    --endian	Byte order of the numbers read (big or little)
+    A z after a -t type adds the characters of the line (>abc<)
     -v	Don't collapse repeated lines together
     -w	Total line width in bytes (default 16)
 */
@@ -29,9 +35,11 @@ config OD
 #include "toys.h"
 
 GLOBALS(
+  long S;
   struct arg_list *t;
   char *A;
   long N, w, j;
+  char *endian;
 
   int address_idx;
   unsigned types, leftover, star;
@@ -46,7 +54,15 @@ static char *ascii = "nulsohstxetxeotenqackbel bs ht nl vt ff cr so si"
 struct odtype {
   int type;
   int size;
+  int z;
 };
+
+static int big_endian(void)
+{
+  if (TT.endian) return !strcmp(TT.endian, "big");
+
+  return IS_BIG_ENDIAN;
+}
 
 static int od_out_t(struct odtype *t, char *buf, int *offset)
 {
@@ -76,20 +92,39 @@ static int od_out_t(struct odtype *t, char *buf, int *offset)
     long double ld;
     union {float f; double d; long double ld;} fdl;
 
-    memcpy(&fdl, TT.buf+*offset, t->size);
+    memset(&fdl, 0, sizeof(fdl));
+    if (big_endian() != IS_BIG_ENDIAN) {
+      int b;
+
+      for (b = 0; b<t->size; b++)
+        ((char *)&fdl)[b] = TT.buf[*offset+t->size-1-b];
+    } else memcpy(&fdl, TT.buf+*offset, t->size);
     *offset += t->size;
     if (sizeof(float) == t->size) {
       ld = fdl.f;
-      pad += (throw = 8)+7;
+      throw = 9;
+      pad += 16;
     } else if (sizeof(double) == t->size) {
       ld = fdl.d;
-      pad += (throw = 17)+8;
+      throw = 17;
+      pad += 25;
     } else if (sizeof(long double) == t->size) {
       ld = fdl.ld;
-      pad += (throw = 21)+9;
+      throw = 21;
+      pad += 32;
     } else error_exit("bad -tf '%d'", t->size);
 
-    sprintf(buf, "%.*Le", throw, ld);
+    // the shortest form that reads back as the same number
+    if (ld != ld || ld-ld != 0) sprintf(buf, "%.*Lg", throw, ld);
+    else for (k = 1; k<=throw; k++) {
+      long double back;
+
+      sprintf(buf, "%.*Lg", k, ld);
+      if (sizeof(float) == t->size) back = strtof(buf, 0);
+      else if (sizeof(double) == t->size) back = strtod(buf, 0);
+      else back = strtold(buf, 0);
+      if (back == ld) break;
+    }
   // Integer types
   } else {
     unsigned long long ll = 0, or;
@@ -105,7 +140,7 @@ static int od_out_t(struct odtype *t, char *buf, int *offset)
     // Accumulate integer based on size argument
     for (k=0; k < t->size; k++) {
       or = TT.buf[(*offset)++];
-      ll |= or << (8*(IS_BIG_ENDIAN ? t->size-k-1 : k));
+      ll |= or << (8*(big_endian() ? t->size-k-1 : k));
     }
 
     // Handle negative values
@@ -175,11 +210,63 @@ static void od_outline(void)
       xprintf("%*s", (pad*(bytes-j)+padsize-1)/padsize + 7*(!!i)*!j*!!TT.address_idx, buf);
       j = bytes;
     }
+    if (types[i].z) {
+      int full = (pad*TT.w+padsize-1)/padsize, used = 0, b;
+
+      // pad the numbers out to a whole line, then show the characters
+      for (j = 0; j<len;) {
+        int bytes = j;
+
+        od_out_t(types+i, buf, &bytes);
+        used += (pad*(bytes-j)+padsize-1)/padsize;
+        j = bytes;
+      }
+      xprintf("%*s>", full-used+2, "");
+      for (b = 0; b<len; b++) {
+        unsigned char c = TT.buf[b];
+
+        xputc(c >= 32 && c < 127 ? c : '.');
+      }
+      xputc('<');
+    }
     xputc('\n');
   }
 
   // Toggle buffer for "same as last time" check.
   TT.buf = (TT.buf == TT.bufs[0]) ? TT.bufs[1] : TT.bufs[0];
+}
+
+// -S: strings of printable characters that end with a NUL
+static struct {
+  char *str;
+  long len, cap;
+  off_t start;
+} S;
+
+static void do_strings(int fd, char *name)
+{
+  char *abases[] = {"", "%07lld ", "%07llo ", "%06llx "};
+  int got, i;
+
+  while ((got = read(fd, toybuf, sizeof(toybuf))) > 0) {
+    for (i = 0; i<got; i++, TT.pos++) {
+      unsigned char c = toybuf[i];
+
+      if (c == 0) {
+        if (S.len >= TT.S) {
+          xprintf(abases[TT.address_idx], (long long)S.start);
+          S.str[S.len] = 0;
+          xputs(S.str);
+        }
+        S.len = 0;
+      } else if (isprint(c) || c == '\t') {
+        if (!S.len) S.start = TT.pos;
+        if (S.len+2 > S.cap) S.str = xrealloc(S.str, S.cap = S.cap ? S.cap*2 : 256);
+        S.str[S.len++] = c;
+      } else S.len = 0;
+    }
+  }
+  if (got < 0) perror_msg_raw(name);
 }
 
 // Loop through input files
@@ -251,6 +338,11 @@ static void append_base(char *base)
 
     types[TT.types].type = type;
     types[TT.types].size = size;
+    types[TT.types].z = 0;
+    if (*s == 'z') {
+      types[TT.types].z = 1;
+      s++;
+    }
     TT.types++;
   }
 
@@ -261,6 +353,11 @@ void od_main(void)
 {
   struct arg_list *arg;
 
+  if (TT.endian && strcmp(TT.endian, "big") && strcmp(TT.endian, "little")) {
+    fprintf(stderr, "od: invalid argument '%s' for '--endian'\nValid arguments are:\n  - 'little'\n  - 'big'\nTry 'od --help' for more information.\n", TT.endian);
+    toys.exitval = 1;
+    return;
+  }
   TT.bufs[0] = xzalloc(TT.w);
   TT.bufs[1] = xzalloc(TT.w);
   TT.buf = TT.bufs[0];
@@ -272,6 +369,7 @@ void od_main(void)
   // Collect -t entries
 
   for (arg = TT.t; arg; arg = arg->next) append_base(arg->arg);
+  if (FLAG(a)) append_base("a");
   if (FLAG(b)) append_base("o1");
   if (FLAG(c)) append_base("c");
   if (FLAG(d)) append_base("u2");
@@ -280,6 +378,11 @@ void od_main(void)
   if (FLAG(x)) append_base("x2");
   if (!TT.types) append_base("o2");
 
+  if (FLAG(S)) {
+    if (TT.S < 1) TT.S = 3;
+    loopfiles(toys.optargs, do_strings);
+    return;
+  }
   loopfiles(toys.optargs, do_od);
 
   if (TT.leftover) od_outline();

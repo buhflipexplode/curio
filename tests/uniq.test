@@ -1,0 +1,31 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+IN="a\na\nb\nc\nc\nc\nd\n"
+testing "plain" "printf '$IN' | uniq" "a\nb\nc\nd\n" "" ""
+testing "-c" "printf '$IN' | uniq -c" "      2 a\n      1 b\n      3 c\n      1 d\n" "" ""
+testing "-d" "printf '$IN' | uniq -d" "a\nc\n" "" ""
+testing "-u" "printf '$IN' | uniq -u" "b\nd\n" "" ""
+testing "-d -u" "printf '$IN' | uniq -d -u" "" "" ""
+testing "-D" "printf '$IN' | uniq -D" "a\na\nc\nc\nc\n" "" ""
+testing "--all-repeated=prepend" "printf '$IN' | uniq --all-repeated=prepend" "\na\na\n\nc\nc\nc\n" "" ""
+testing "--all-repeated=separate" "printf '$IN' | uniq --all-repeated=separate" "a\na\n\nc\nc\nc\n" "" ""
+testing "--group" "printf 'a\na\nb\n' | uniq --group" "a\na\n\nb\n" "" ""
+testing "--group=both" "printf 'a\na\nb\n' | uniq --group=both" "\na\na\n\nb\n\n" "" ""
+testing "--group=append" "printf 'a\na\nb\n' | uniq --group=append" "a\na\n\nb\n\n" "" ""
+testing "--group with -c" "printf 'a\n' | uniq --group -c 2>&1 | head -1" "uniq: --group is mutually exclusive with -c/-d/-D/-u\n" "" ""
+testing "-i" "printf 'a\nA\nb\n' | uniq -i" "a\nb\n" "" ""
+testing "-f" "printf 'a b\na c\nd b\n' | uniq -f1" "a b\na c\nd b\n" "" ""
+testing "-s" "printf 'xa\nya\n' | uniq -s1" "xa\n" "" ""
+testing "-w" "printf 'ab\nac\nbd\n' | uniq -w1" "ab\nbd\n" "" ""
+testing "long options" "printf 'a\na\n' | uniq --count" "      2 a\n" "" ""
+testing "--repeated --unique" "printf 'a\na\nb\n' | uniq --repeated; printf 'a\na\nb\n' | uniq --unique" "a\nb\n" "" ""
+testing "--skip-chars" "printf 'xa\nya\n' | uniq --skip-chars=1" "xa\n" "" ""
+testing "no final newline" "printf 'a\na' | uniq" "a\n" "" ""
+testing "-z" "printf 'a\0a\0b\0' | uniq -z | tr '\0' N" "aNbN" "" ""
+testing "input and output files" "printf 'a\na\n' > uniq.in; uniq uniq.in uniq.out; cat uniq.out; rm -f uniq.in uniq.out" "a\n" "" ""
+testing "missing file" "uniq nonexistent-x 2>&1" "uniq: nonexistent-x: No such file or directory\n" "" ""

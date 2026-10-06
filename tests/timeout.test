@@ -40,3 +40,10 @@ toyonly testcmd "-i" \
 testing '-v' "{ timeout -v .1 sleep 3;} 2>&1 | egrep -o 'TERM|sleep'" \
   'TERM\nsleep\n' '' ''
 
+
+# GNU options and messages
+testing "-k" "timeout -k 1 0.2 sleep 5; echo rc=\$?" "rc=124\n" "" ""
+testing "--kill-after and --signal" "timeout --signal=KILL --kill-after=1 0.2 sleep 3; echo rc=\$?" "rc=137\n" "" ""
+testing "zero is no limit" "timeout 0 true; echo rc=\$?" "rc=0\n" "" ""
+testing "invalid duration" "timeout abc true 2>&1 | head -1; echo rc=\${PIPESTATUS[0]}" "timeout: invalid time interval 'abc'\nrc=125\n" "" ""
+testing "-v" "timeout -v 0.2 sleep 3 2>&1" "timeout: sending signal TERM to command 'sleep'\n" "" ""

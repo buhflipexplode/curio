@@ -1,0 +1,30 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n' > cs_ten.txt
+testing "line number" "csplit cs_ten.txt 4; cat xx00 | tr '\n' ' '; echo; rm -f xx*" "14\n35\none two three \n" "" ""
+testing "two line numbers" "csplit cs_ten.txt 4 6; rm -f xx*" "14\n10\n25\n" "" ""
+testing "repeat" "csplit cs_ten.txt 3 '{2}' >/dev/null; wc -l xx* | tr -s ' ' | sed 's/^ //'; rm -f xx*" "2 xx00\n3 xx01\n3 xx02\n2 xx03\n10 total\n" "" ""
+testing "repeat forever on a line number fails" "csplit cs_ten.txt 3 '{*}' 2>&1; ls xx* 2>/dev/null; rm -f xx*" "csplit: '3': line number out of range on repetition 3\n8\n16\n16\n9\n" "" ""
+testing "regex" "csplit -s cs_ten.txt /five/; head -1 xx01; rm -f xx*" "five\n" "" ""
+testing "regex offset" "csplit -s cs_ten.txt '/five/+1'; head -1 xx01; rm -f xx*" "six\n" "" ""
+testing "regex offset back" "csplit -s cs_ten.txt '/five/-1'; head -1 xx01; rm -f xx*" "four\n" "" ""
+testing "%regex% skips" "csplit cs_ten.txt %five%; rm -f xx*" "30\n" "" ""
+testing "regex repeat" "csplit -s cs_ten.txt '/e/' '{*}'; ls xx* | wc -l; rm -f xx*" "8\n" "" ""
+testing "no match" "csplit cs_ten.txt /zzz/ 2>&1; ls xx* 2>/dev/null; rm -f xx*" "csplit: '/zzz/': match not found\n49\n" "" ""
+testing "line out of range" "csplit cs_ten.txt 11 2>&1; ls xx* 2>/dev/null; rm -f xx*" "csplit: '11': line number out of range\n49\n" "" ""
+testing "-k keeps the files" "csplit -k cs_ten.txt 4 20 2>&1; ls xx*; rm -f xx*" "csplit: '20': line number out of range\n14\n35\nxx00\nxx01\n" "" ""
+testing "decreasing numbers" "csplit cs_ten.txt 5 3 2>&1" "csplit: line number '3' is smaller than preceding line number, 5\n" "" ""
+testing "-s" "csplit -s cs_ten.txt 4; ls xx* | wc -l; rm -f xx*" "2\n" "" ""
+testing "-f -n" "csplit -s -f p_ -n 3 cs_ten.txt 4; ls p_*; rm -f p_*" "p_000\np_001\n" "" ""
+testing "-b" "csplit -s -b %02d.txt cs_ten.txt 4; ls xx*; rm -f xx*" "xx00.txt\nxx01.txt\n" "" ""
+testing "-z" "csplit -s -z cs_ten.txt 1 4; ls xx*; rm -f xx*" "xx00\nxx01\n" "" ""
+testing "--suppress-matched" "csplit -s --suppress-matched cs_ten.txt /five/; head -1 xx01; rm -f xx*" "six\n" "" ""
+testing "stdin" "csplit -s - 4 < cs_ten.txt; ls xx* | wc -l; rm -f xx*" "2\n" "" ""
+testing "missing file" "csplit nonexistent-x 4 2>&1" "csplit: cannot open 'nonexistent-x' for reading: No such file or directory\n" "" ""
+testing "bad pattern" "csplit cs_ten.txt abc 2>&1" "csplit: 'abc': invalid pattern\n" "" ""
+rm -f cs_ten.txt

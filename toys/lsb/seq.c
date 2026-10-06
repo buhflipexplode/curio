@@ -1,10 +1,11 @@
 /* seq.c - Count from first to last, by increment.
  *
  * Copyright 2006 Rob Landley <rob@landley.net>
+ * SPDX-License-Identifier: 0BSD
  *
  * http://refspecs.linuxfoundation.org/LSB_4.1.0/LSB-Core-generic/LSB-Core-generic/seq.html
 
-USE_SEQ(NEWTOY(seq, "<1>3?f:s:w[!fw]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_SEQ(NEWTOY(seq, "<1>3?f:(format)s:(separator)w(equal-width)[!fw]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config SEQ
   bool "seq"
@@ -36,9 +37,21 @@ static void insanitize(char *f)
 {
   char *s = next_printf(f, 0);
 
-  if (!s) error_exit("bad -f no %%f");
-  if (-1 == stridx("aAeEfFgG", *s) || (s = next_printf(s, 0)))
-    error_exit("bad -f '%s'@%d", f, (int)(s-f+1));
+  if (!s) {
+    fprintf(stderr, "seq: format '%s' has no %% directive\n", f);
+    toys.exitval = 1;
+    xexit();
+  }
+  if (-1 == stridx("aAeEfFgG", *s)) {
+    fprintf(stderr, "seq: format '%s' has unknown %%%c directive\n", f, *s);
+    toys.exitval = 1;
+    xexit();
+  }
+  if ((s = next_printf(s, 0))) {
+    fprintf(stderr, "seq: format '%s' has too many %% directives\n", f);
+    toys.exitval = 1;
+    xexit();
+  }
 }
 
 // Parse a numeric argument setting *prec to the precision of this argument.
@@ -47,9 +60,19 @@ static double parsef(char *s)
 {
   char *dp = strchr(s, '.');
 
-  if (dp++) TT.precision = maxof(TT.precision, strcspn(dp, "eE"));
+  char *end;
+  double d;
 
-  return xstrtod(s);
+  if (dp++) TT.precision = maxof(TT.precision, strcspn(dp, "eE"));
+  errno = 0;
+  d = strtod(s, &end);
+  if (end == s || *end || d != d) {
+    fprintf(stderr, "seq: invalid floating point argument: '%s'\nTry 'seq --help' for more information.\n", s);
+    toys.exitval = 1;
+    xexit();
+  }
+
+  return d;
 }
 
 static char *flush_toybuf(char *ss)
@@ -72,6 +95,37 @@ void seq_main(void)
     case 3: increment = parsef(toys.optargs[1]);
     case 2: first = parsef(*toys.optargs);
     default: last = parsef(toys.optargs[toys.optc-1]);
+  }
+
+  if (toys.optc == 3 && increment == 0) {
+    fprintf(stderr, "seq: invalid Zero increment value: '%s'\nTry 'seq --help' for more information.\n", toys.optargs[1]);
+    toys.exitval = 1;
+    return;
+  }
+
+  // plain integers: count exactly, even beyond what a double holds
+  if (!toys.optflags) {
+    char **a = toys.optargs, *end;
+    int i, plain = 1;
+    long long v[3] = {1, 1, 0};   // first, increment, last
+
+    for (i = 0; i<toys.optc; i++) {
+      long long n;
+
+      errno = 0;
+      n = strtoll(a[i], &end, 10);
+      if (errno || *end || !*a[i]) plain = 0;
+      if (toys.optc == 1) v[2] = n;
+      else if (toys.optc == 2) v[i ? 2 : 0] = n;
+      else v[i] = n;
+    }
+    if (plain) {
+      __int128 x = v[0], step = v[1], stop = v[2];
+
+      if (step > 0) for (; x <= stop; x += step) printf("%lld\n", (long long)x);
+      else if (step < 0) for (; x >= stop; x += step) printf("%lld\n", (long long)x);
+      return;
+    }
   }
 
   // measure arguments

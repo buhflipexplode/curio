@@ -1,6 +1,7 @@
 /* cut.c - print selected ranges from a file
  *
  * Copyright 2016 Rob Landley <rob@landley.net>
+ * SPDX-License-Identifier: 0BSD
  *
  * http://pubs.opengroup.org/onlinepubs/9699919799/utilities/cut.html
  *
@@ -10,7 +11,7 @@
  *
  * TODO: -s with -c
 
-USE_CUT(NEWTOY(cut, "b*|c*|f*|F(regex-fields)*|C*|O(output-delimiter):d:sD(allow-duplicates)n[!cbfF]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_CUT(NEWTOY(cut, "(complement)b(bytes)*|c(characters)*|f(fields)*|F(regex-fields)*|C*|O(output-delimiter):d(delimiter):s(only-delimited)D(allow-duplicates)nz(zero-terminated)[!cbfF]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config CUT
   bool "cut"
@@ -34,6 +35,11 @@ config CUT
     -F	Select fields separated by DELIM regex
     -O	Output separator (default one space for -F, input delim for -f)
     -s	Skip lines without delimiters
+    -z	Lines end with NUL, not newline (--zero-terminated)
+    --complement	Print everything except the selected parts
+
+    Long names: --bytes --characters --fields --delimiter --only-delimited
+    --output-delimiter
 */
 #define FOR_cut
 #include "toys.h"
@@ -56,8 +62,14 @@ static void cut_line(char **pline, long len)
 
   if (!pline) return;
   line = *pline;
-  if (len && line[len-1]=='\n') line[--len] = 0;
+  if (len && line[len-1]==(FLAG(z) ? 0 : '\n')) line[--len] = 0;
   TT.line++;
+
+  // -s drops the lines that have no delimiter at all
+  if (FLAG(s)) {
+    if (FLAG(f) && !memchr(line, *TT.d, len)) return;
+    if (FLAG(F) && regexec(&TT.reg, line, 0, 0, 0)) return;
+  }
 
   // Loop through selections
   for (i=0; i<TT.pairs; i++) {
@@ -161,7 +173,7 @@ write_line:
     if (i && TT.O) fputs(TT.O, stdout);
     fwrite(s, count, 1, stdout);
   }
-  xputc('\n');
+  xputc(FLAG(z) ? 0 : '\n');
 }
 
 static int compar(unsigned *a, unsigned *b)
@@ -213,6 +225,11 @@ void cut_main(void)
     error_exit("-s needs -Ff");
   if ((toys.optflags&(FLAG_d|FLAG_f|FLAG_F))==FLAG_d)
     error_exit("-d needs -Ff");
+  if (FLAG(f) && TT.d && TT.d[0] && TT.d[1]) {
+    fprintf(stderr, "cut: the delimiter must be a single character\nTry 'cut --help' for more information.\n");
+    toys.exitval = 1;
+    return;
+  }
   if (!TT.d) TT.d = FLAG(F) ? "[[:space:]][[:space:]]*" : "\t";
   if (FLAG(F)) xregcomp(&TT.reg, TT.d, REG_EXTENDED);
   if (!TT.O) {
@@ -223,7 +240,22 @@ void cut_main(void)
   // Parse ranges, which are attached to a selection type (only one can be set)
   for (i = 0; i<ARRAY_LEN(TT.select); i++) {
     sprintf(buf, "bad -%c", "CFfcb"[i]); // reverse order from newtoy optstr
-    if (TT.select[i]) comma_args(TT.select[i], 0, buf, get_range);
+    if (TT.select[i]) {
+      struct arg_list *al;
+
+      // GNU messages for the common mistakes
+      for (al = TT.select[i]; al; al = al->next) {
+        char *a = al->arg;
+
+        if (*a == '0' && (!a[1] || a[1] == ',' || a[1] == '-')) {
+          fprintf(stderr, "cut: %s are numbered from 1\nTry 'cut --help' for more information.\n",
+                  "CFfcb"[i] == 'f' ? "fields" : "byte/character positions");
+          toys.exitval = 1;
+          return;
+        }
+      }
+      comma_args(TT.select[i], 0, buf, get_range);
+    }
   }
   if (!TT.pairs) error_exit("no selections");
 
@@ -242,6 +274,42 @@ void cut_main(void)
     TT.pairs = (to/2)+1;
   }
 
+  // --complement: everything the (collated) selections do not cover
+  if (FLAG(complement) && !FLAG(D)) {
+    unsigned *pairs = (void *)toybuf, *out = (void *)(toybuf+2048), next = 1;
+    int n = 0;
+
+    for (i = 0; i<TT.pairs && next; i++) {
+      if (pairs[2*i] > next) {
+        out[2*n] = next;
+        out[2*n+1] = pairs[2*i]-1;
+        n++;
+      }
+      next = pairs[2*i+1] == UINT_MAX ? 0 : pairs[2*i+1]+1;
+    }
+    if (next) {
+      out[2*n] = next;
+      out[2*n+1] = UINT_MAX;
+      n++;
+    }
+    if (!n) return;
+    memcpy(pairs, out, n*8);
+    TT.pairs = n;
+  }
+
   // For each argument, loop through lines of file and call cut_line() on each
-  loopfiles_lines(toys.optargs, cut_line);
+  if (FLAG(z)) {
+    char **argv = toys.optargs, *stdin_only[] = {"-", 0};
+
+    if (!*argv) argv = stdin_only;
+    for (; *argv; argv++) {
+      int fd = !strcmp(*argv, "-") ? 0 : open(*argv, O_RDONLY);
+
+      if (fd < 0) perror_msg_raw(*argv);
+      else {
+        do_lines(fd, 0, cut_line);
+        if (fd) close(fd);
+      }
+    }
+  } else loopfiles_lines(toys.optargs, cut_line);
 }

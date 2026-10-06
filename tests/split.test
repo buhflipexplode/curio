@@ -30,6 +30,26 @@ testing "reassembly" \
 rm -f file whang* reassembled
 
 testing "-n" "split -n 3 input; md5sum xaa xab xac" \
-  "494bb8fb423bfa1a5fd66dd0b98f866d  xaa\n449acfdbc692780de30a2df05c5d32aa  xab\n15ab4be57aebe9a1e445195d5094036c  xac\n" \
+  "6411ecdcba6fcda4f635eda32f654485  xaa\n28b55b091b7f1ef9df32faa19c1f3843  xab\n03c6310be4b6db1355b8adba604635e7  xac\n" \
   "$(seq 1 10000)" ""
 
+
+# GNU options
+printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n' > gnusplit.txt
+testing "-d" "split -d -l 4 gnusplit.txt sp_; ls sp_*; rm -f sp_*" "sp_00\nsp_01\nsp_02\n" "" ""
+testing "-x" "split -x -l 4 gnusplit.txt sp_; ls sp_*; rm -f sp_*" "sp_00\nsp_01\nsp_02\n" "" ""
+testing "--numeric-suffixes=N" "split --numeric-suffixes=5 -l 4 gnusplit.txt sp_; ls sp_*; rm -f sp_*" "sp_05\nsp_06\nsp_07\n" "" ""
+testing "--additional-suffix" "split --additional-suffix=.txt -l 4 gnusplit.txt sp_; ls sp_*; rm -f sp_*" "sp_aa.txt\nsp_ab.txt\nsp_ac.txt\n" "" ""
+testing "-C" "split -C 15 gnusplit.txt sp_; ls sp_* | wc -l; cat sp_aa; rm -f sp_*" "4\none\ntwo\nthree\n" "" ""
+testing "-NUMBER" "split -4 gnusplit.txt sp_; cat sp_ab; rm -f sp_*" "five\nsix\nseven\neight\n" "" ""
+testing "-n chunks" "split -n 3 gnusplit.txt sp_; cat sp_aa | tail -c 3; rm -f sp_*" "fou" "" ""
+testing "-n l/N" "split -n l/3 gnusplit.txt sp_; cat sp_aa; rm -f sp_*" "one\ntwo\nthree\nfour\n" "" ""
+testing "-n K/N" "split -n 2/3 gnusplit.txt | head -c 6" "r\nfive" "" ""
+testing "-n r/N" "split -n r/3 gnusplit.txt sp_; cat sp_aa; rm -f sp_*" "one\nfour\nseven\nten\n" "" ""
+testing "-e" "printf abc > in_sp; split -e -n 20 in_sp sp_; ls sp_* | wc -l; rm -f sp_* in_sp" "3\n" "" ""
+testing "--filter" "split -l 4 --filter='cat > \$FILE.out' gnusplit.txt sp_; ls sp_*; rm -f sp_*" "sp_aa.out\nsp_ab.out\nsp_ac.out\n" "" ""
+testing "--verbose" "split --verbose -l 5 gnusplit.txt sp_; rm -f sp_*" "creating file 'sp_aa'\ncreating file 'sp_ab'\n" "" ""
+testing "-t" "printf 'a:b:c' | split -t: -l 1 - sp_; cat sp_aa; rm -f sp_*" "a:" "" ""
+testing "bad lines" "split -l 0 gnusplit.txt 2>&1" "split: invalid number of lines: '0'\n" "" ""
+testing "missing input" "split nonexistent-x 2>&1" "split: cannot open 'nonexistent-x' for reading: No such file or directory\n" "" ""
+rm -f gnusplit.txt

@@ -88,3 +88,12 @@ testing "-z" "printf 'a\0b\0c\0' | tail -z -n 2 | tr '\0' ' '" "b c " "" ""
 testing "-n 0" "tail -n 0 tailin; echo \$?" "0\n" "" ""
 testing "-n +0" "tail -n +0 tailin" "a\nb\nc\n" "" ""
 rm -f tailin
+
+# GNU options and messages
+testing "missing file" "tail nonexistent-x 2>&1; echo rc=\$?" "tail: cannot open 'nonexistent-x' for reading: No such file or directory\nrc=1\n" "" ""
+printf '1\n2\n3\n' > tail_a.txt
+testing "missing and present" "tail -n 1 tail_a.txt nonexistent-x 2>&1" "tail: cannot open 'nonexistent-x' for reading: No such file or directory\n==> tail_a.txt <==\n3\n" "" ""
+testing "--pid" "sleep 1 & p=\$!; tail -f --pid=\$p tail_a.txt; echo done" "1\n2\n3\ndone\n" "" ""
+testing "--follow=name" "timeout 1 tail --follow=name tail_a.txt; echo rc=\$?" "1\n2\n3\nrc=124\n" "" ""
+testing "--follow invalid" "tail --follow=x tail_a.txt 2>&1 | head -1" "tail: invalid argument 'x' for '--follow'\n" "" ""
+rm -f tail_a.txt
