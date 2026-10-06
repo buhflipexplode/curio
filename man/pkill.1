@@ -1,0 +1,118 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PKILL 1
+.Os
+.Sh NAME
+.Nm pkill
+.Nd send a signal to processes by name and other attributes
+.Sh SYNOPSIS
+.Nm
+.Op Fl fionvxV
+.Op Fl Ar signal | Fl l Ar signal
+.Op Fl d Ar delimiter
+.Op Fl F Ar file
+.Op Fl G Ar gids
+.Op Fl g Ar pgids
+.Op Fl P Ar ppids
+.Op Fl r Ar states
+.Op Fl s Ar sids
+.Op Fl t Ar ttys
+.Op Fl U Ar uids
+.Op Fl u Ar euids
+.Op Ar pattern
+.Sh DESCRIPTION
+The
+.Nm
+utility looks at the processes that run now, and sends a signal, by default
+.Dv SIGTERM ,
+to each that matches all the criteria that are given.
+The utility does not signal itself.
+The criteria are the same as those of
+.Xr pgrep 1 ,
+which describes them.
+At least one criterion is required.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl Ar signal
+The signal to send, by number or by name, with or without the prefix
+.Ql SIG :
+.Fl 9
+or
+.Fl HUP .
+.It Fl l Ar signal
+The same, as an option with an argument.
+.It Fl V
+Print the processes that are signaled.
+.El
+.Pp
+Other options select the processes:
+.Fl f ,
+.Fl i ,
+.Fl n ,
+.Fl o ,
+.Fl v ,
+.Fl x ,
+.Fl F ,
+.Fl G ,
+.Fl g ,
+.Fl P ,
+.Fl r ,
+.Fl s ,
+.Fl t ,
+.Fl U
+and
+.Fl u
+have the meaning that they have for
+.Xr pgrep 1 ,
+including the long names of that page.
+.Pp
+The long names of those options are accepted:
+.Fl \-delimiter ,
+.Fl \-euid ,
+.Fl \-exact ,
+.Fl \-full ,
+.Fl \-group ,
+.Fl \-ignore-case ,
+.Fl \-inverse ,
+.Fl \-newest ,
+.Fl \-oldest ,
+.Fl \-parent ,
+.Fl \-pgroup ,
+.Fl \-pidfile ,
+.Fl \-runstates ,
+.Fl \-session ,
+.Fl \-terminal
+and
+.Fl \-uid .
+.Sh EXIT STATUS
+.Bl -tag -width Ds -compact
+.It 0
+One or more processes matched.
+.It 1
+No process matched.
+.It 2
+The options are not valid.
+.El
+.Sh EXAMPLES
+.Dl $ pkill -HUP syslogd
+.Dl $ pkill -u alice -f 'node server'
+.Sh SEE ALSO
+.Xr kill 1 ,
+.Xr killall 1 ,
+.Xr pgrep 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+curio does not accept an option such as
+.Fl 0
+after the signal when it is combined with
+.Fl F ,
+as in
+.Ql pkill -0 -F file ,
+and has no
+.Fl e
+and no
+.Fl c .

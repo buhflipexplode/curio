@@ -1,0 +1,57 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TTY 1
+.Os
+.Sh NAME
+.Nm tty
+.Nd print the name of the terminal
+.Sh SYNOPSIS
+.Nm
+.Op Fl s
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the file name of the terminal that is connected to its standard
+input, for example
+.Pa /dev/pts/3 .
+If the standard input is not a terminal it prints
+.Dq not a tty .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl s
+Print nothing.
+Only the exit status reports the result.
+.El
+.Sh EXIT STATUS
+The
+.Nm
+utility exits with one of the following values:
+.Bl -tag -width Ds -compact
+.It 0
+The standard input is a terminal.
+.It 1
+The standard input is not a terminal.
+.It >1
+An error occurred.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+if tty -s; then echo interactive; fi
+.Ed
+.Sh SEE ALSO
+.Xr stty 1 ,
+.Xr test 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program also has the long names
+.Fl \-silent
+and
+.Fl \-quiet
+for
+.Fl s .
+curio does not accept them.

@@ -1,0 +1,80 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt FREE 1
+.Os
+.Sh NAME
+.Nm free
+.Nd show the free and used memory
+.Sh SYNOPSIS
+.Nm
+.Op Fl bghklmtw
+.Op Fl c Ar count
+.Op Fl s Ar seconds
+.Op Fl \-si
+.Op Fl \-kilo | Fl \-mega | Fl \-giga | Fl \-tera
+.Op Fl \-kibi | Fl \-mebi | Fl \-gibi | Fl \-tebi
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the total amount of physical memory and swap space, the amount
+that is used and free, and the memory that is shared, used for buffers and the
+cache, and available to a new program.
+The column
+.Cm used
+is the total less the available memory.
+The sizes are in kibibytes by default.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b , Fl \-bytes
+Show the sizes in bytes.
+.It Fl c Ar count
+With
+.Fl s ,
+print the table this many times and stop.
+.It Fl g , Fl \-gibi
+Show the sizes in gibibytes.
+.It Fl h , Fl \-human
+Show the sizes in units that fit: powers of 1024, or with
+.Fl \-si
+of 1000.
+.It Fl k , Fl \-kibi
+Show the sizes in kibibytes (the default).
+.It Fl l , Fl \-lohi
+Show the rows for low and high memory.
+.It Fl m , Fl \-mebi
+Show the sizes in mebibytes.
+.It Fl s Ar seconds
+Print the table again every
+.Ar seconds ,
+which can have a fraction.
+.It Fl t , Fl \-total
+Add a row with the totals of memory and swap.
+.It Fl w , Fl \-wide
+Show the buffers and the cache in separate columns.
+.It Fl \-kilo , Fl \-mega , Fl \-giga , Fl \-tera
+Show the sizes in units of 1000, 1000000, and so on.
+.It Fl \-tebi
+Show the sizes in tebibytes.
+.It Fl \-si
+Use powers of 1000 for
+.Fl h .
+.El
+.Sh FILES
+.Bl -tag -width "/proc/meminfo" -compact
+.It Pa /proc/meminfo
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ free -h
+.Sh SEE ALSO
+.Xr top 1 ,
+.Xr uptime 1 ,
+.Xr vmstat 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The layout and the options follow the program of the procps tools.

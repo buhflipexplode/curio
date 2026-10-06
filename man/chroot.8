@@ -1,0 +1,62 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CHROOT 8
+.Os
+.Sh NAME
+.Nm chroot
+.Nd run a command with another root directory
+.Sh SYNOPSIS
+.Nm
+.Ar newroot
+.Op Ar command Op Ar argument ...
+.Sh DESCRIPTION
+The
+.Nm
+utility changes the root directory of the process to
+.Ar newroot ,
+and then runs
+.Ar command
+with its arguments.
+Without a command it runs
+.Pa /bin/sh .
+The utility changes the directory to
+.Pa /
+in the new root first.
+.Pp
+Only a process with the right to do so, usually the one of the user root, can
+use
+.Xr chroot 2 .
+A command that is run in
+.Ar newroot
+can only find the files in it, so the directory must hold the programs and
+libraries that the command needs.
+The utility takes no options.
+.Sh EXIT STATUS
+If the command runs, the status of
+.Nm
+is the status of the command.
+Otherwise it is one of:
+.Bl -tag -width Ds -compact
+.It 125
+The utility itself failed, for instance because the directory could not be
+used as the root.
+.It 126
+The command was found and cannot be run.
+.It 127
+The command was not found.
+.El
+.Sh EXAMPLES
+.Dl # chroot /mnt/system /bin/bash
+.Sh SEE ALSO
+.Xr env 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The GNU program has the options
+.Fl \-userspec ,
+.Fl \-groups
+and
+.Fl \-skip-chdir .
+curio accepts none of them.

@@ -1,0 +1,35 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt YES 1
+.Os
+.Sh NAME
+.Nm yes
+.Nd print a string again and again
+.Sh SYNOPSIS
+.Nm
+.Op Ar string ...
+.Sh DESCRIPTION
+The
+.Nm
+utility writes its arguments, joined by single spaces and followed by a
+newline, to the standard output, over and over, until it is killed or its
+output is closed.
+Without arguments it writes
+.Ql y .
+.Pp
+It does not take options: an argument that starts with a hyphen is part of
+the text.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Answer a question that a program asks many times:
+.Pp
+.Dl $ yes | rm -i *.o
+.Sh SEE ALSO
+.Xr echo 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

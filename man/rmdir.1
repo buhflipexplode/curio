@@ -1,0 +1,47 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt RMDIR 1
+.Os
+.Sh NAME
+.Nm rmdir
+.Nd remove empty directories
+.Sh SYNOPSIS
+.Nm
+.Op Fl pv
+.Op Fl \-ignore-fail-on-non-empty
+.Ar directory ...
+.Sh DESCRIPTION
+The
+.Nm
+utility removes each
+.Ar directory
+if it is empty.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl p , Fl \-parents
+Remove the parents of the directory too, as far as they become empty:
+.Ql rmdir -p a/b/c
+removes
+.Pa a/b/c ,
+.Pa a/b
+and
+.Pa a .
+.It Fl v , Fl \-verbose
+Print a line for each directory that is removed, to the standard output.
+.It Fl \-ignore-fail-on-non-empty
+Do not treat a directory that is not empty as an error.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr mkdir 1 ,
+.Xr rm 1 ,
+.Xr unlink 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+None known.

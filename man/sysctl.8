@@ -1,0 +1,109 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SYSCTL 8
+.Os
+.Sh NAME
+.Nm sysctl
+.Nd read or set kernel parameters at run time
+.Sh SYNOPSIS
+.Nm
+.Op Fl AabdefhNnoqVwXx
+.Op Fl p Ns Op Ar file
+.Op Fl r Ar pattern
+.Op Fl \-deprecated
+.Op Fl \-dry-run
+.Op Fl \-system
+.Op Ar variable Ns Op = Ns Ar value ...
+.Sh DESCRIPTION
+The
+.Nm
+utility shows and changes the parameters of the kernel that are in the tree
+.Pa /proc/sys .
+The name of a variable is the path below that directory, with dots in place of
+slashes:
+.Ql net.ipv4.ip_forward
+is
+.Pa /proc/sys/net/ipv4/ip_forward .
+.Pp
+With a
+.Ar variable
+the utility prints its name and its value.
+With
+.Ar variable Ns = Ns Ar value
+it sets the value, and prints it.
+Without operands it prints all the variables if
+.Fl a
+is given.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl A , Fl a , Fl X , Fl \-all
+Print all the variables.
+.It Fl b , Fl \-binary
+Print the value without a newline.
+.It Fl e , Fl \-ignore
+Do not report variables that are not known.
+.It Xo
+.Fl p Ns Op Ar file ,
+.Fl \-load Ns Op = Ns Ar file
+.Xc
+Read variables and values from
+.Ar file ,
+in the form
+.Ql name = value ,
+and set them.
+The default file is
+.Pa /etc/sysctl.conf .
+The option
+.Fl f
+is the same as
+.Fl p .
+.It Fl N , Fl \-names
+Print only the names of the variables.
+.It Fl n , Fl \-values
+Print only the values.
+.It Fl q , Fl \-quiet
+Do not print the value when setting.
+.It Fl r Ar pattern , Fl \-pattern Ns = Ns Ar pattern
+Select the variables whose names match the extended regular expression.
+It is used with
+.Fl a .
+.It Fl w , Fl \-write
+Set the variables that are named, in the form
+.Ar variable Ns = Ns Ar value .
+.It Fl \-deprecated
+Include deprecated variables in the list.
+.It Fl \-dry-run
+Print what would be set, and do not set.
+.It Fl \-system
+Read the files of the system directories.
+.It Fl d , Fl h , Fl \-help
+Print the usage text.
+.It Fl o , Fl x
+Accepted, and have no effect.
+.It Fl V , Fl \-version
+Print the version.
+.El
+.Sh FILES
+.Bl -tag -width "/proc/sys" -compact
+.It Pa /proc/sys
+the tree of the kernel parameters
+.It Pa /etc/sysctl.conf
+the default file for
+.Fl p
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+# sysctl -w net.ipv4.ip_forward=1
+$ sysctl kernel.hostname
+.Ed
+.Sh SEE ALSO
+.Xr ps 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The names of the options and the output follow the sysctl of the procps tools.

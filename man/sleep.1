@@ -1,0 +1,52 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SLEEP 1
+.Os
+.Sh NAME
+.Nm sleep
+.Nd wait for a time
+.Sh SYNOPSIS
+.Nm
+.Ar duration ...
+.Sh DESCRIPTION
+The
+.Nm
+utility waits for the time given by each
+.Ar duration ,
+one after the other, and then exits.
+A duration is a number, which can have a decimal fraction, with an optional
+suffix:
+.Bl -tag -width Ds -compact -offset indent
+.It Ic s
+seconds (the default)
+.It Ic m
+minutes
+.It Ic h
+hours
+.It Ic d
+days
+.El
+.Pp
+The utility takes no options.
+.Sh EXIT STATUS
+.Ex -std
+The status is also non-zero when an argument is not a valid duration.
+.Sh EXAMPLES
+Wait one and a half seconds, then two minutes:
+.Pp
+.Dl $ sleep 1.5 2m
+.Sh SEE ALSO
+.Xr timeout 1 ,
+.Xr watch 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 ,
+which specifies a number of seconds only.
+The suffixes and the fractions are extensions.
+.Sh DIFFERENCES
+None known.
+A
+.Nm
+with no arguments is an error, as in GNU.

@@ -1,0 +1,96 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt ECHO 1
+.Os
+.Sh NAME
+.Nm echo
+.Nd write arguments to the standard output
+.Sh SYNOPSIS
+.Nm
+.Op Fl Een
+.Op Ar argument ...
+.Sh DESCRIPTION
+The
+.Nm
+utility writes its arguments to the standard output, separated by single
+spaces and followed by a newline.
+.Pp
+Options are recognised only at the start of the argument list.
+The first argument that is not an option, and everything after it, is
+printed as it is, including an argument of
+.Ql --
+or
+.Ql --help .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl E
+Print backslash sequences literally.
+This is the default.
+.It Fl e
+Interpret these backslash sequences:
+.Bl -tag -width "\e0NNN" -compact
+.It Ic \e\e
+a backslash
+.It Ic \ea
+the bell character
+.It Ic \eb
+backspace
+.It Ic \ec
+stop here: print nothing more, not even the newline
+.It Ic \ef
+form feed
+.It Ic \en
+newline
+.It Ic \er
+carriage return
+.It Ic \et
+horizontal tab
+.It Ic \ev
+vertical tab
+.It Ic \e0NNN
+the byte with the octal value NNN (one to three digits)
+.It Ic \exHH
+the byte with the hexadecimal value HH (one or two digits)
+.El
+.It Fl n
+Do not print the trailing newline.
+.El
+.Pp
+If both
+.Fl e
+and
+.Fl E
+are given, the last one wins.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ echo -e 'a\etb'
+a	b
+$ echo -n prompt:
+.Ed
+.Sh SEE ALSO
+.Xr printf 1
+.Sh STANDARDS
+The
+.Nm
+utility is specified by
+.St -p1003.1-2008 ,
+which does not specify options or the handling of backslash sequences
+when the option
+.Fl e
+is not used.
+Scripts that must print arbitrary text should use
+.Xr printf 1 .
+.Sh DIFFERENCES
+curio's
+.Nm
+never takes
+.Fl \-help
+or
+.Fl \-version
+as an option; it prints them.
+The shell may provide a built-in
+.Nm
+with other rules.

@@ -1,0 +1,28 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt HOSTID 1
+.Os
+.Sh NAME
+.Nm hostid
+.Nd print the numeric identifier of the host
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the 32-bit identifier of the current host, as returned by the
+C library function
+.Xr gethostid 3 ,
+as hexadecimal digits without a prefix and followed by a newline.
+.Pp
+The utility takes no options and no operands.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr uname 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

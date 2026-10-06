@@ -1,0 +1,91 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt NL 1
+.Os
+.Sh NAME
+.Nm nl
+.Nd number the lines of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl E
+.Op Fl b Ar type
+.Op Fl l Ar number
+.Op Fl n Ar format
+.Op Fl s Ar string
+.Op Fl v Ar number
+.Op Fl w Ar width
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility copies each
+.Ar file ,
+or the standard input, to the standard output, and puts a line number in front
+of the lines it numbers.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b Ar type
+Select the lines to number.
+.Ar type
+is
+.Ql a
+for all lines,
+.Ql t
+for the lines that are not empty (the default), or
+.Ql p Ns Ar regex
+for the lines that match the regular expression
+.Ar regex .
+.It Fl E
+Read the regular expression of
+.Fl b Cm p
+as an extended regular expression.
+.It Fl l Ar number
+Count a run of this many empty lines as one for the numbering, and number only
+the last of such a run (for use with
+.Fl b Cm a ) .
+.It Fl n Ar format
+Set the format of the number:
+.Ql ln
+is left justified,
+.Ql rn
+is right justified (the default), and
+.Ql rz
+is right justified and padded with zeros.
+.It Fl s Ar string
+Put
+.Ar string
+between the number and the line.
+The default is a tab.
+.It Fl v Ar number
+The first line number.
+The default is 1.
+.It Fl w Ar width
+The width of the number field.
+The default is 6.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Number all lines, with a colon after the number:
+.Pp
+.Dl $ nl -ba -s: file
+.Sh SEE ALSO
+.Xr cat 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options it has in common.
+.Sh DIFFERENCES
+curio has no
+.Fl d ,
+.Fl f ,
+.Fl h ,
+.Fl i
+and
+.Fl p ,
+so it does not know the page sections of the POSIX
+utility (header, body, footer) or an increment other than 1.
+It has no long names.

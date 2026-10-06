@@ -1,0 +1,39 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt LOGNAME 1
+.Os
+.Sh NAME
+.Nm logname
+.Nd print the user name of the current user
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the name of the user whose ID is the effective user ID of
+the process, followed by a newline.
+It is the same as
+.Ql id -un .
+The utility takes no options and no operands.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr id 1 ,
+.Xr who 1 ,
+.Xr whoami 1
+.Sh STANDARDS
+The
+.Nm
+utility is specified by
+.St -p1003.1-2008 ,
+which says it prints the name the user logged in with.
+.Sh DIFFERENCES
+The POSIX program, and the GNU program, report the login name recorded for the
+terminal session.
+curio does not look at the session: it prints the name of the effective user,
+so after
+.Xr su 1
+or
+.Xr sudo 8
+it prints the new user's name, and in a container without a login it still
+prints a name.

@@ -1,0 +1,109 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SHA256SUM 1
+.Os
+.Sh NAME
+.Nm sha256sum
+.Nd compute and check SHA-256 message digests
+.Sh SYNOPSIS
+.Nm
+.Op Fl bctwz
+.Op Fl s
+.Op Fl \-ignore-missing
+.Op Fl \-quiet
+.Op Fl \-strict
+.Op Fl \-tag
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility computes the SHA-256 digest of each
+.Ar file ,
+or of the standard input, and prints it as 64 hexadecimal digits, a space, a
+mark and the name of the file.
+It can also read such lines and check that the files still have the digests.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b , Fl \-binary
+Print the mark
+.Ql * ,
+the form of the binary mode:
+.Ql HASH *FILE .
+On Linux the data is read the same way in both modes.
+.It Fl c , Fl \-check
+Read lines of the form that the utility prints from each
+.Ar file ,
+and check the digest of the file that is named in each line.
+It prints the name and
+.Ql OK
+or
+.Ql FAILED
+for each line.
+.It Fl s , Fl \-status
+With
+.Fl c ,
+print nothing.
+The exit status tells if all the digests are right.
+.It Fl t , Fl \-text
+Print the mark of the text mode, a space:
+.Ql HASH\ \ FILE .
+This is the default.
+.It Fl w , Fl \-warn
+With
+.Fl c ,
+print a warning for each line that is not in the right form.
+.It Fl z , Fl \-zero
+End each line with a NUL byte and not with a newline.
+The names are not escaped then.
+.It Fl \-ignore-missing
+With
+.Fl c ,
+do not report or fail for files that do not exist.
+.It Fl \-quiet
+With
+.Fl c ,
+do not print
+.Ql OK
+for the files that are right.
+.It Fl \-strict
+With
+.Fl c ,
+exit with a non-zero status if a line is not in the right form.
+.It Fl \-tag
+Print in the BSD style,
+.Ql SHA256 (FILE) = HASH ,
+and not in the style above.
+.El
+.Sh EXIT STATUS
+.Ex -std
+With
+.Fl c
+the status is 1 if a file could not be read, or a digest was not right.
+.Sh EXAMPLES
+Make a list of digests, and check it later:
+.Bd -literal -offset indent
+$ sha256sum *.tar > SUMS
+$ sha256sum -c SUMS
+.Ed
+.Sh SEE ALSO
+.Xr cksum 1 ,
+.Xr md5sum 1 ,
+.Xr sha1sum 1 ,
+.Xr sha224sum 1 ,
+.Xr sha384sum 1 ,
+.Xr sha512sum 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+.Fl b
+is the mark of the binary mode, as in the GNU program, and not
+.Dq brief
+as in earlier versions of curio.
+A script that used the old
+.Fl b
+changes its meaning.
+.Fl c
+accepts a line with a single space between the digest and the name.

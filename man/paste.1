@@ -1,0 +1,61 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PASTE 1
+.Os
+.Sh NAME
+.Nm paste
+.Nd merge the lines of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl s
+.Op Fl d Ar delimiters
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility writes lines that join the corresponding lines of its input files,
+separated by a tab.
+The first output line has the first line of each file, the second output line
+the second line of each file, and so on.
+A
+.Ar file
+of
+.Ql -
+is the standard input, and can be given more than once to read it in turn.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl d Ar delimiters
+Use the characters of
+.Ar delimiters ,
+in turn and then again from the start, instead of a tab to separate the
+fields.
+.It Fl s
+Paste one file at a time: each input file becomes one output line.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Join all the lines of a file with commas:
+.Pp
+.Dl $ paste -sd, list.txt
+.Pp
+Put the lines of the input in two columns:
+.Pp
+.Dl $ seq 4 | paste - -
+.Sh SEE ALSO
+.Xr cut 1 ,
+.Xr tr 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program has the options
+.Fl z ,
+.Fl \-serial ,
+.Fl \-delimiters
+and
+.Fl \-zero-terminated .
+curio accepts only the two options above.

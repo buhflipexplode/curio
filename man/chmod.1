@@ -1,0 +1,132 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CHMOD 1
+.Os
+.Sh NAME
+.Nm chmod
+.Nd change the permission mode of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl RHLP
+.Op Fl cfv
+.Ar mode
+.Ar file ...
+.Nm
+.Op Fl RHLP
+.Op Fl cfv
+.Fl \-reference Ns = Ns Ar rfile
+.Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility changes the permission bits of each
+.Ar file
+to
+.Ar mode ,
+or to the mode of the file
+.Ar rfile .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c , Fl \-changes
+Print a line for each file whose mode changes.
+.It Fl f , Fl \-silent , Fl \-quiet
+Do not print error messages.
+.It Fl H
+With
+.Fl R ,
+follow symbolic links that are given on the command line.
+.It Fl L
+With
+.Fl R ,
+follow all symbolic links.
+.It Fl P
+With
+.Fl R ,
+do not follow symbolic links.
+This is the default.
+.It Fl R , Fl \-recursive
+Change the files in the directories that are given, and the files below them.
+.It Fl v , Fl \-verbose
+Print a line for each file that is looked at.
+.It Fl \-reference Ns = Ns Ar rfile
+Use the mode of
+.Ar rfile
+instead of
+.Ar mode .
+.El
+.Pp
+A
+.Ar mode
+is either an octal number of up to four digits (7777), or a comma separated
+list of clauses of the form
+.Ql [ugoa][+-=][rwxXst] ,
+or with
+.Ql u ,
+.Ql g
+or
+.Ql o
+in place of the permissions, to copy those of the owner, the group or others.
+The letters before the operator say whose permissions change:
+.Ql u
+the owner,
+.Ql g
+the group,
+.Ql o
+others, and
+.Ql a
+all three, which is the default.
+The operator
+.Ql +
+adds the permissions,
+.Ql -
+removes them, and
+.Ql =
+sets them exactly.
+The permissions are
+.Ql r
+read,
+.Ql w
+write and
+.Ql x
+execute (or search for a directory);
+.Ql X
+is
+.Ql x
+if the file is a directory or has an execute bit already;
+.Ql s
+is the set-user-ID or set-group-ID bit, and
+.Ql t
+is the sticky bit.
+The clauses are applied from left to right.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Make a script executable:
+.Pp
+.Dl $ chmod +x run.sh
+.Pp
+Give a tree the permissions 755 for directories and 644 for files:
+.Bd -literal -offset indent
+$ chmod -R u=rwX,go=rX tree
+.Ed
+.Sh SEE ALSO
+.Xr chgrp 1 ,
+.Xr chown 1 ,
+.Xr ls 1 ,
+.Xr stat 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl R
+and the modes.
+The other options are extensions.
+.Sh DIFFERENCES
+The GNU program has the options
+.Fl \-no-preserve-root
+and
+.Fl \-preserve-root .
+curio has neither.

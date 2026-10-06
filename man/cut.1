@@ -1,0 +1,124 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CUT 1
+.Os
+.Sh NAME
+.Nm cut
+.Nd select parts of lines
+.Sh SYNOPSIS
+.Nm
+.Op Fl Dnsz
+.Fl b Ar list | Fl c Ar list | Fl C Ar list | Fl f Ar list | Fl F Ar list
+.Op Fl d Ar delimiter
+.Op Fl O Ar delimiter
+.Op Fl \-complement
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the selected parts of each line of each
+.Ar file ,
+or of the standard input.
+Exactly one of
+.Fl b ,
+.Fl c ,
+.Fl C ,
+.Fl f
+and
+.Fl F
+must be given.
+.Pp
+A
+.Ar list
+is made of numbers, counted from 1, and ranges of the form
+.Ql N-M ,
+.Ql N-
+(to the end of the line) and
+.Ql -M
+(from the start), separated by commas.
+By default the selected parts are sorted and joined, so that each part is
+printed once and in the order of the line.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b Ar list , Fl \-bytes Ns = Ns Ar list
+Select bytes.
+With
+.Fl n ,
+the ends of a range are moved back to the start of a UTF-8 character.
+.It Fl C Ar list
+Select columns of display: characters count by their width.
+.It Fl c Ar list , Fl \-characters Ns = Ns Ar list
+Select UTF-8 characters.
+.It Fl D , Fl \-allow-duplicates
+Do not sort or join the selected parts, so that they come out in the order of
+the list and more than once if the list says so.
+.It Fl d Ar delimiter , Fl \-delimiter Ns = Ns Ar delimiter
+The character that separates the fields of
+.Fl f .
+The default is a tab.
+With
+.Fl F
+it is a regular expression, and the default is a run of white space.
+.It Fl F Ar list , Fl \-regex-fields Ns = Ns Ar list
+Select fields that are separated by a regular expression, see
+.Fl d .
+.It Fl f Ar list , Fl \-fields Ns = Ns Ar list
+Select fields that are separated by one delimiter character.
+Lines that have no delimiter are printed as they are, unless
+.Fl s
+is given.
+.It Fl n
+Used with
+.Fl b ,
+do not split characters.
+.It Fl O Ar delimiter , Fl \-output-delimiter Ns = Ns Ar delimiter
+Write
+.Ar delimiter
+between the selected parts.
+The default is the input delimiter for
+.Fl f ,
+and one space for
+.Fl F .
+.It Fl s , Fl \-only-delimited
+With
+.Fl f ,
+skip lines that do not have the delimiter.
+.It Fl z , Fl \-zero-terminated
+The lines end with a NUL byte and not with a newline.
+.It Fl \-complement
+Print everything except the selected parts.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print the user names of the password file:
+.Pp
+.Dl $ cut -d: -f1 /etc/passwd
+.Pp
+Print the first three characters of each line:
+.Pp
+.Dl $ cut -c1-3 file
+.Sh SEE ALSO
+.Xr paste 1 ,
+.Xr tr 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl b ,
+.Fl c ,
+.Fl d ,
+.Fl f ,
+.Fl n
+and
+.Fl s .
+The other options are extensions.
+.Sh DIFFERENCES
+curio always uses a UTF-8 character type, so
+.Fl c
+counts characters also with
+.Ev LC_ALL=C ,
+where the GNU program counts bytes.

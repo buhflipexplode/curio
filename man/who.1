@@ -1,0 +1,54 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt WHO 1
+.Os
+.Sh NAME
+.Nm who
+.Nd print information about the users that are logged in
+.Sh SYNOPSIS
+.Nm
+.Op Fl a
+.Sh DESCRIPTION
+The
+.Nm
+utility reads the login records of the system from the utmp database and
+prints one line for each user session, with the fields separated by tabs:
+the user name, the terminal line, the login time in the form
+.Ql YYYY-MM-DD HH:MM ,
+and the remote host in parentheses (empty for a local login).
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Print every record of the database, and not only those of logged in users.
+That includes boot records, dead processes and other system entries.
+.El
+.Sh FILES
+.Bl -tag -width "/var/run/utmp" -compact
+.It Pa /var/run/utmp
+login records
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr users 1 ,
+.Xr w 1
+.Sh STANDARDS
+The
+.Nm
+utility is specified by
+.St -p1003.1-2008 ,
+which has more options than curio.
+.Sh DIFFERENCES
+The GNU program has many options (for example
+.Fl b ,
+.Fl H ,
+.Fl q ,
+.Fl m
+and
+.Fl u )
+and a longer line.
+curio accepts only
+.Fl a
+and the format is fixed.
+The utility ignores operands, so it always reads the system database.

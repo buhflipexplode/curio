@@ -1,0 +1,151 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt OD 1
+.Os
+.Sh NAME
+.Nm od
+.Nd dump files in octal and other formats
+.Sh SYNOPSIS
+.Nm
+.Op Fl abcdosxv
+.Op Fl A Ar base
+.Op Fl j Ar skip
+.Op Fl N Ar count
+.Op Fl S Ar length
+.Op Fl t Ar type
+.Op Fl w Ar width
+.Op Fl \-endian Ns = Ns Ar order
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility writes the contents of its input, from each
+.Ar file
+or from the standard input, as numbers or as characters, in lines that start
+with the offset of the first byte of the line.
+The default output is two-byte octal numbers.
+A line that is the same as the one before is replaced by a line with a single
+asterisk.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl A Ar base
+Set the base of the offsets at the start of each line:
+.Ql d
+for decimal,
+.Ql o
+for octal (the default),
+.Ql x
+for hexadecimal, or
+.Ql n
+for no offsets.
+.It Fl a
+The same as
+.Fl t Cm a .
+.It Fl b
+The same as
+.Fl t Cm o1 .
+.It Fl c
+The same as
+.Fl t Cm c .
+.It Fl d
+The same as
+.Fl t Cm u2 .
+.It Fl j Ar skip
+Skip the first
+.Ar skip
+bytes of the input.
+.It Fl N Ar count
+Stop after
+.Ar count
+bytes of the input.
+.It Fl o
+The same as
+.Fl t Cm o2 .
+.It Fl S Ar length , Fl \-strings Ns = Ns Ar length
+Instead of a dump, print the strings of at least
+.Ar length
+printable characters.
+.It Fl s
+The same as
+.Fl t Cm d2 .
+.It Fl t Ar type
+Select the format of the output.
+.Ar type
+is one of the letters below, followed by an optional number: the size of one
+item in bytes.
+The option can be given more than once, and then the lines are printed for
+each type.
+.Bl -tag -width "a" -compact -offset indent
+.It Cm a
+named characters
+.It Cm c
+characters or escapes
+.It Cm d
+signed decimal integers
+.It Cm f
+floating point numbers
+.It Cm o
+octal integers
+.It Cm u
+unsigned decimal integers
+.It Cm x
+hexadecimal integers
+.El
+.Pp
+A
+.Ql z
+after the type adds a column at the end of each line with the characters of
+the line, between
+.Ql >
+and
+.Ql < .
+.It Fl v
+Do not replace repeated lines with an asterisk.
+.It Fl w Ar width
+Print this many bytes in each line.
+The default is 16.
+.It Fl x
+The same as
+.Fl t Cm x2 .
+.It Fl \-endian Ns = Ns Ar order
+The byte order of the numbers in the input:
+.Ql big
+or
+.Ql little .
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Show the bytes of a string:
+.Pp
+.Dl $ printf 'abc\en' | od -An -tx1
+.Sh SEE ALSO
+.Xr cat 1 ,
+.Xr wc 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options it has in common.
+.Sh DIFFERENCES
+curio has the options listed above only.
+The GNU short options
+.Fl f ,
+.Fl i ,
+.Fl l
+and
+.Fl h
+and the long names
+.Fl \-format ,
+.Fl \-skip-bytes ,
+.Fl \-read-bytes ,
+.Fl \-width
+and
+.Fl \-output-duplicates
+are not accepted.
+Use
+.Fl t
+for the types, for example
+.Fl t Cm f4 .

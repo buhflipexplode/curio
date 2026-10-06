@@ -1,0 +1,172 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt STAT 1
+.Os
+.Sh NAME
+.Nm stat
+.Nd display the status of files or file systems
+.Sh SYNOPSIS
+.Nm
+.Op Fl Lft
+.Op Fl c Ar format
+.Op Fl \-printf Ns = Ns Ar format
+.Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the status of each
+.Ar file :
+its size, owner, mode, times and so on.
+With
+.Fl f
+it prints the status of the file system that holds the file.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c Ar format , Fl \-format Ns = Ns Ar format
+Print
+.Ar format
+for each file, with the sequences below replaced, and a newline after it.
+.It Fl f , Fl \-file-system
+Show the status of the file system and not of the file.
+.It Fl L , Fl \-dereference
+Follow symbolic links.
+.It Fl t , Fl \-terse
+Print the information in a short form on one line, as if
+.Fl c
+was given the format
+.Ql "%n %s %b %f %u %g %D %i %h %t %T %X %Y %Z %W %o"
+(for a file system:
+.Ql "%n %i %l %t %s %S %b %f %a %c %d" ) .
+.It Fl \-printf Ns = Ns Ar format
+Like
+.Fl c ,
+but interpret backslash sequences such as
+.Ql \en
+and
+.Ql \et
+and do not add a newline.
+.It Fl \-cached Ns = Ns Ar mode
+Accepted for compatibility.
+.El
+.Pp
+The sequences of a format for files are:
+.Bl -tag -width "%XXX" -compact -offset indent
+.It Cm \&%a
+the permissions, in octal
+.It Cm \&%A
+the permissions, as in
+.Ql ls -l
+.It Cm \&%b
+the number of blocks of 512 bytes
+.It Cm \&%B
+the size of the blocks of
+.Cm \&%b
+.It Cm \&%C
+the security context
+.It Cm \&%d
+the device number, in decimal
+.It Cm \&%D
+the device number, in hexadecimal
+.It Cm \&%f
+the raw mode, in hexadecimal
+.It Cm \&%F
+the type of file
+.It Cm \&%g
+the group ID
+.It Cm \&%G
+the group name
+.It Cm \&%h
+the number of hard links
+.It Cm \&%i
+the inode number
+.It Cm \&%m
+the mount point
+.It Cm \&%n
+the file name
+.It Cm \&%N
+the quoted file name, with the target for a symbolic link
+.It Cm \&%o
+the size of an I/O block
+.It Cm \&%s
+the size in bytes
+.It Cm \&%t
+the major device type, in hexadecimal
+.It Cm \&%T
+the minor device type, in hexadecimal
+.It Cm \&%u
+the user ID
+.It Cm \&%U
+the user name
+.It Cm \&%w
+the time of birth, or
+.Ql ?
+if it is not known
+.It Cm \&%x
+the time of the last access
+.It Cm \&%X
+the time of the last access, as seconds since the epoch
+.It Cm \&%y
+the time of the last modification
+.It Cm \&%Y
+the time of the last modification, as seconds since the epoch
+.It Cm \&%z
+the time of the last change of status
+.It Cm \&%Z
+the time of the last change of status, as seconds since the epoch
+.It Cm \&%W
+the time of birth as seconds since the epoch, or 0
+.El
+.Pp
+The sequences for a file system (with
+.Fl f )
+are:
+.Bl -tag -width "%XXX" -compact -offset indent
+.It Cm \&%a
+the free blocks that a user can use
+.It Cm \&%b
+the total number of blocks
+.It Cm \&%c
+the total number of inodes
+.It Cm \&%d
+the number of free inodes
+.It Cm \&%f
+the number of free blocks
+.It Cm \&%i
+the file system ID
+.It Cm \&%l
+the longest file name
+.It Cm \&%n
+the file name
+.It Cm \&%s
+the best size for transfers
+.It Cm \&%S
+the size of a block
+.It Cm \&%t
+the type, in hexadecimal
+.It Cm \&%T
+the type, as a name
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print the size and the name of files:
+.Pp
+.Dl $ stat -c '%s %n' *.c
+.Sh SEE ALSO
+.Xr ls 1 ,
+.Xr touch 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+Some of the sequences of the GNU program are not implemented, such as
+.Cm \&%H
+and
+.Cm \&%R ;
+curio prints
+.Ql ?
+for a sequence it does not know.
+The names of the file types follow the GNU program
+.Pq Dq regular file , directory , ... .

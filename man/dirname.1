@@ -1,0 +1,56 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt DIRNAME 1
+.Os
+.Sh NAME
+.Nm dirname
+.Nd print the directory part of file names
+.Sh SYNOPSIS
+.Nm
+.Ar path ...
+.Sh DESCRIPTION
+For each
+.Ar path
+the
+.Nm
+utility prints the name with its last component, and the slashes before it,
+removed, followed by a newline.
+A name without a slash gives
+.Ql \&. ,
+and the name
+.Ql /
+gives
+.Ql / .
+The utility looks only at the text of the name and does not touch the file
+system.
+.Pp
+More than one
+.Ar path
+can be given, and the result for each is printed on its own line.
+The utility has no options.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ dirname /usr/lib/libc.so
+/usr/lib
+$ dirname libc.so
+\&.
+$ dirname /usr/lib/
+/usr
+.Ed
+.Sh SEE ALSO
+.Xr basename 1 ,
+.Xr realpath 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program has the option
+.Fl z ,
+and the long name
+.Fl \-zero ,
+which ends each line with a NUL byte.
+curio does not.

@@ -1,0 +1,44 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PWDX 1
+.Os
+.Sh NAME
+.Nm pwdx
+.Nd report the working directory of processes
+.Sh SYNOPSIS
+.Nm
+.Ar pid ...
+.Nm
+.Fl V
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the current working directory of each process
+.Ar pid ,
+in the form
+.Ql pid: directory ,
+by reading the link
+.Pa /proc/ Ns Ar pid Ns Pa /cwd .
+For a process that does not exist, or to which the user has no access, it
+prints an error.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl h , Fl \-help
+Print the usage text.
+.It Fl V , Fl \-version
+Print the version.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ pwdx 1
+.Sh SEE ALSO
+.Xr pmap 1 ,
+.Xr ps 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

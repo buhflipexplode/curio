@@ -1,0 +1,60 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt MKNOD 1
+.Os
+.Sh NAME
+.Nm mknod
+.Nd make special files
+.Sh SYNOPSIS
+.Nm
+.Op Fl m Ar mode
+.Ar name
+.Ar type
+.Op Ar major minor
+.Sh DESCRIPTION
+The
+.Nm
+utility makes a device node or a named pipe called
+.Ar name .
+The
+.Ar type
+is one of
+.Ql b
+(a block device),
+.Ql c
+(a character device) or
+.Ql p
+(a named pipe).
+For
+.Ql b
+and
+.Ql c
+the major and the minor number of the device are required.
+For
+.Ql p
+they are not allowed.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl m Ar mode , Fl \-mode Ns = Ns Ar mode
+Set the permission bits to
+.Ar mode ,
+an octal number or a symbolic mode as for
+.Xr chmod 1 .
+.El
+.Pp
+Making a device node needs the privilege to do so.
+On a system with a device file system the kernel makes the nodes by itself.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl # mknod /dev/null c 1 3
+.Sh SEE ALSO
+.Xr chmod 1 ,
+.Xr mkfifo 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

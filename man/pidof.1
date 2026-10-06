@@ -1,0 +1,45 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PIDOF 1
+.Os
+.Sh NAME
+.Nm pidof
+.Nd find the process IDs of programs
+.Sh SYNOPSIS
+.Nm
+.Op Fl sx
+.Op Fl o Ar pid ...
+.Op Ar name ...
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the IDs of the processes that run the programs with the given
+names, on one line, separated by spaces.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl o Ar pid
+Omit this process, or the list of the processes separated by commas.
+.It Fl s
+Single shot: print only one ID.
+.It Fl x
+Match also shell scripts that run with the name.
+.El
+.Sh EXIT STATUS
+The utility exits 0 if at least one process was found, and 1 if none was.
+.Sh EXAMPLES
+.Dl $ pidof sshd
+.Sh SEE ALSO
+.Xr pgrep 1 ,
+.Xr ps 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The GNU or sysvinit program has more options, such as
+.Fl c ,
+.Fl n
+and
+.Fl q .
+curio does not.

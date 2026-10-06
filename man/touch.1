@@ -1,0 +1,104 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TOUCH 1
+.Os
+.Sh NAME
+.Nm touch
+.Nd change file access and modification times
+.Sh SYNOPSIS
+.Nm
+.Op Fl acfhm
+.Op Fl d Ar date
+.Op Fl r Ar file
+.Op Fl t Ar time
+.Op Fl \-time Ns = Ns Ar word
+.Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility sets the access time and the modification time of each
+.Ar file
+to the current time, or to the time that an option gives.
+A file that does not exist is created empty, unless
+.Fl c
+is given.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a , Fl \-access
+Change the access time only.
+.It Fl c , Fl \-no-create
+Do not create files.
+.It Fl d Ar date , Fl \-date Ns = Ns Ar date
+Use
+.Ar date
+instead of the current time.
+The date can be written in the forms that
+.Xr date 1
+reads with its
+.Fl d
+option, for example
+.Ql 2020-01-02 03:04:05 ,
+.Ql yesterday
+or
+.Ql 3 days ago .
+A date that does not exist, like 2021-02-29, is an error.
+.It Fl f
+Accepted and ignored.
+.It Fl h , Fl \-no-dereference
+Change the times of a symbolic link and not of the file it points to.
+.It Fl m , Fl \-modify
+Change the modification time only.
+.It Fl r Ar file , Fl \-reference Ns = Ns Ar file
+Use the times of
+.Ar file
+instead of the current time.
+.It Fl t Ar time
+Use the time
+.Ar time ,
+written
+.Ql [[CC]YY]MMDDhhmm[.ss] .
+.It Fl \-time Ns = Ns Ar word
+Select which time to change:
+.Ql atime ,
+.Ql access
+or
+.Ql use
+for the access time (like
+.Fl a ) ,
+and
+.Ql mtime
+or
+.Ql modify
+for the modification time (like
+.Fl m ) .
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Make an empty file, or update the times of a file:
+.Pp
+.Dl $ touch file
+.Pp
+Give a file the time of another one:
+.Pp
+.Dl $ touch -r reference.txt file
+.Sh SEE ALSO
+.Xr date 1 ,
+.Xr stat 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The date of
+.Fl d
+is read in the forms of the GNU program, as described for
+.Xr date 1 .
+The options
+.Fl d ,
+.Fl r
+and
+.Fl t
+cannot be combined: it is an error to give two of them.

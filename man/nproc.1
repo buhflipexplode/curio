@@ -1,0 +1,38 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt NPROC 1
+.Os
+.Sh NAME
+.Nm nproc
+.Nd print the number of processors
+.Sh SYNOPSIS
+.Nm
+.Op Fl a
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the number of processors that the current process is allowed to
+run on, followed by a newline.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a , Fl \-all
+Print the number of all processors of the system, including those the
+process is not allowed to use, for example because of a CPU affinity set.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Run as many jobs as there are processors:
+.Pp
+.Dl $ make -j"$(nproc)"
+.Sh SEE ALSO
+.Xr uname 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The GNU option
+.Fl \-ignore=N
+is not accepted by curio.

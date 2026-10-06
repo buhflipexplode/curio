@@ -1,0 +1,79 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TRUNCATE 1
+.Os
+.Sh NAME
+.Nm truncate
+.Nd set the size of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl c
+.Fl s Ar size
+.Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility sets the length of each
+.Ar file
+to
+.Ar size
+bytes.
+A file that is longer is cut, and one that is shorter is extended with a
+hole that reads as zero bytes.
+A
+.Ar file
+that does not exist is created.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c
+Do not create files that do not exist.
+.It Fl s Ar size
+The new size.
+It is a number with an optional suffix
+.Ql k ,
+.Ql m ,
+.Ql g ,
+.Ql t ,
+.Ql p
+or
+.Ql e
+for the powers of 1024.
+A prefix changes the meaning:
+.Bl -tag -width "<" -compact -offset indent
+.It Ic +
+add to the current size
+.It Ic -
+subtract from the current size
+.It Ic <
+make the file no larger than the number
+.It Ic >
+make the file no smaller than the number
+.It Ic /
+round the size down to a multiple of the number
+.It Ic %
+round the size up to a multiple of the number
+.El
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Make a sparse file of one gigabyte:
+.Pp
+.Dl $ truncate -s 1g disk.img
+.Sh SEE ALSO
+.Xr dd 1 ,
+.Xr shred 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The GNU program has the options
+.Fl o
+and
+.Fl r ,
+and long names.
+curio does not accept them.
+.Fl s
+is required.

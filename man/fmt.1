@@ -1,0 +1,70 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt FMT 1
+.Os
+.Sh NAME
+.Nm fmt
+.Nd reformat text to a line width
+.Sh SYNOPSIS
+.Nm
+.Op Fl cstu
+.Op Fl g Ar goal
+.Op Fl p Ar prefix
+.Op Fl w Ar width | Fl Ar width
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility reads each
+.Ar file ,
+or the standard input, and writes its text with the lines joined and broken
+again so that they fit in a given width.
+The indentation of a paragraph is kept.
+A paragraph ends at an empty line and where the indentation changes.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c , Fl \-crown-margin
+Crown margin: keep the indentation of the first two lines of a paragraph, and
+use the second one for the rest.
+.It Fl g Ar goal , Fl \-goal Ns = Ns Ar goal
+Aim at lines of this width.
+The default is 93 percent of the maximum width.
+.It Fl p Ar prefix , Fl \-prefix Ns = Ns Ar prefix
+Reformat only the lines that start with
+.Ar prefix ,
+and keep the prefix on the lines that are written.
+.It Fl s , Fl \-split-only
+Split long lines, but do not join short lines.
+.It Fl t , Fl \-tagged-paragraph
+Tagged paragraphs: the first line has an indentation that differs from the
+other lines.
+.It Fl u , Fl \-uniform-spacing
+Uniform spacing: one space between words, and two after the end of a sentence.
+.It Fl w Ar width , Fl \-width Ns = Ns Ar width , Fl Ar width
+The maximum width of a line.
+The default is 75.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Fill a text to 60 columns:
+.Pp
+.Dl $ fmt -w 60 notes.txt
+.Pp
+Reformat the lines of a mail that are quoted:
+.Pp
+.Dl $ fmt -p '> ' reply.txt
+.Sh SEE ALSO
+.Xr fold 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+curio breaks lines with a cost model fitted to the output of the GNU program.
+It is not the algorithm of the GNU program, and a few paragraphs are wrapped
+differently.
+The GNU option
+.Fl \-split-only
+and the other long names above are accepted.

@@ -1,0 +1,164 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CP 1
+.Os
+.Sh NAME
+.Nm cp
+.Nd copy files
+.Sh SYNOPSIS
+.Nm
+.Op Fl abDdFfHiLlnPpRrsTuv
+.Op Fl S Ar suffix
+.Op Fl t Ar directory
+.Op Fl \-attributes-only
+.Op Fl \-no-preserve Ns = Ns Ar list
+.Op Fl \-preserve Ns Op = Ns Ar list
+.Op Fl \-reflink Ns Op = Ns Ar when
+.Op Fl \-sparse Ns = Ns Ar when
+.Ar source ...
+.Op Ar target
+.Sh DESCRIPTION
+The
+.Nm
+utility copies each
+.Ar source
+to
+.Ar target .
+With two operands,
+.Ar target
+is the name of the copy, or a directory to put it in.
+With more operands, or with
+.Fl t ,
+the target is a directory.
+A directory is copied only with
+.Fl R .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Same as
+.Fl dpr :
+copy the tree, keep symbolic links and hard links as they are, and keep the
+attributes.
+.It Fl b , Fl \-backup Ns Op = Ns Ar control
+Back up an existing target before it is overwritten, with the suffix
+.Ql ~
+or the one of
+.Fl S ,
+or with a number.
+.Ar control
+is
+.Cm none ,
+.Cm numbered ,
+.Cm existing
+or
+.Cm simple .
+.It Fl D , Fl \-parents
+Make the leading directories of the target.
+.It Fl d
+Do not follow symbolic links, and copy them as links.
+.It Fl F , Fl \-remove-destination
+Remove an existing target first.
+.It Fl f
+Remove an existing target that cannot be opened for writing, and try again.
+.It Fl H
+Follow symbolic links that are given on the command line.
+.It Fl i
+Ask before overwriting a file.
+.It Fl L
+Follow all symbolic links.
+.It Fl l
+Make hard links and not copies.
+.It Fl n
+Do not overwrite an existing file.
+.It Fl P
+Do not follow symbolic links.
+.It Fl p
+Keep the times, the owner and the mode.
+.It Fl R , Fl r , Fl \-recursive
+Copy directories and what is in them.
+.It Fl S Ar suffix , Fl \-suffix Ns = Ns Ar suffix
+The suffix of backup files.
+The default is
+.Ql ~
+or the value of
+.Ev SIMPLE_BACKUP_SUFFIX .
+.It Fl s
+Make symbolic links and not copies.
+.It Fl T , Fl \-no-target-directory
+Treat the target as a file always, and take at most two operands.
+.It Fl t Ar directory , Fl \-target-directory Ns = Ns Ar directory
+Copy into
+.Ar directory .
+.It Fl u
+Update: copy only if the source is newer.
+.It Fl v , Fl \-verbose
+Print a line for each file copied.
+.It Fl \-attributes-only
+Make the target with the attributes of the source and no data.
+.It Fl \-no-preserve Ns = Ns Ar list
+Do not keep the attributes of
+.Ar list ,
+which has the words of
+.Fl \-preserve .
+.It Fl \-preserve Ns Op = Ns Ar list
+Keep these attributes, in a comma separated list:
+.Cm mode ,
+.Cm ownership ,
+.Cm timestamps ,
+.Cm context ,
+.Cm xattr
+or
+.Cm all .
+The first letters of the words are enough.
+.It Fl \-reflink Ns Op = Ns Ar when
+Share the data blocks of the file system with the source when the file system
+supports it.
+.Ar when
+is
+.Cm auto ,
+.Cm always
+or
+.Cm never .
+.It Fl \-sparse Ns = Ns Ar when
+Accepted, with
+.Cm auto ,
+.Cm always
+or
+.Cm never .
+Holes in the source are kept.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "SIMPLE_BACKUP_SUFFIX"
+.It Ev SIMPLE_BACKUP_SUFFIX
+The suffix of backups.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Copy a tree and keep its attributes:
+.Pp
+.Dl $ cp -a src dest
+.Sh SEE ALSO
+.Xr install 1 ,
+.Xr ln 1 ,
+.Xr mv 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl H ,
+.Fl L ,
+.Fl P ,
+.Fl R ,
+.Fl f ,
+.Fl i
+and
+.Fl p .
+The other options are extensions.
+.Sh DIFFERENCES
+The messages follow the words of the GNU program.
+.Fl a
+keeps hard links, as in the GNU program.

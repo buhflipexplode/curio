@@ -1,0 +1,93 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt UNAME 1
+.Os
+.Sh NAME
+.Nm uname
+.Nd print system information
+.Sh SYNOPSIS
+.Nm
+.Op Fl asnrvmop
+.Sh DESCRIPTION
+The
+.Nm
+utility prints information about the system, as reported by the kernel, on one
+line.
+Without options it prints the operating system name, as with
+.Fl s .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Print all of the following, in this order: the system name, the node name,
+the release, the version, the machine, and the userspace type.
+.It Fl s
+Print the name of the operating system kernel, for example
+.Ql Linux .
+.It Fl n
+Print the network node name (the host name).
+.It Fl r
+Print the release of the kernel.
+.It Fl v
+Print the version of the kernel.
+.It Fl m
+Print the hardware name, for example
+.Ql x86_64 .
+.It Fl o
+Print the userspace type.
+curio prints
+.Ql Toybox
+here.
+.It Fl p
+Print the processor type.
+curio prints
+.Ql unknown .
+.El
+.Pp
+When several options are given, the fields are printed in the order of the
+list above, separated by spaces.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ uname -sr
+Linux 7.3.5
+.Ed
+.Sh SEE ALSO
+.Xr hostid 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl amnrsv .
+The options
+.Fl o
+and
+.Fl p
+are extensions.
+.Sh DIFFERENCES
+The GNU program prints
+.Ql GNU/Linux
+for
+.Fl o ,
+and the processor type for
+.Fl p
+and the hardware platform for
+.Fl i .
+In curio
+.Fl o
+prints
+.Ql Toybox ,
+.Fl p
+prints
+.Ql unknown ,
+and
+.Fl i
+is not accepted.
+A script that tests the output of
+.Ql uname -o
+for
+.Ql GNU/Linux
+fails with curio.

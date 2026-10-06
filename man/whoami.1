@@ -1,0 +1,31 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt WHOAMI 1
+.Os
+.Sh NAME
+.Nm whoami
+.Nd print the effective user name
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the name of the user whose ID is the effective user ID of
+the process, followed by a newline.
+It is the same as
+.Ql id -un
+and, in curio, the same as
+.Xr logname 1 .
+The utility takes no options and no operands.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr id 1 ,
+.Xr logname 1 ,
+.Xr who 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

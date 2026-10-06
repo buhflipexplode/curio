@@ -1,0 +1,38 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt USERS 1
+.Os
+.Sh NAME
+.Nm users
+.Nd print the names of the users that are logged in
+.Sh SYNOPSIS
+.Nm
+.Op Ar file
+.Sh DESCRIPTION
+The
+.Nm
+utility prints, on one line, the names of the users that are logged in, sorted
+and separated by spaces.
+A user who is logged in more than once is listed once for each login.
+.Pp
+The login records are read from the utmp file
+.Ar file ,
+which is
+.Pa /var/run/utmp
+by default.
+.Sh FILES
+.Bl -tag -width "/var/run/utmp" -compact
+.It Pa /var/run/utmp
+the default login records
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr w 1 ,
+.Xr who 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

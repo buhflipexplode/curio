@@ -1,0 +1,75 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt BASENAME 1
+.Os
+.Sh NAME
+.Nm basename
+.Nd strip the directory part and a suffix from file names
+.Sh SYNOPSIS
+.Nm
+.Op Fl a
+.Op Fl s Ar suffix
+.Ar name ...
+.Nm
+.Ar name
+.Op Ar suffix
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the last component of each
+.Ar name ,
+without its directory part and without trailing slashes, followed by a
+newline.
+If a suffix is given and the result ends with it, and is not equal to it, the
+suffix is removed too.
+.Pp
+In the first form every argument is a name, and several names can be
+printed with one command.
+In the second form, which is the one POSIX describes, the second argument is
+a suffix to remove.
+A form with two arguments is read as the second one, unless
+.Fl a
+or
+.Fl s
+is given.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Treat every argument as a name, so that more than one name can be
+printed.
+.It Fl s Ar suffix
+Remove
+.Ar suffix
+from each name.
+This option implies
+.Fl a .
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ basename /usr/lib/libc.so
+libc.so
+$ basename src/main.c .c
+main
+$ basename -s .c src/a.c src/b.c
+a
+b
+.Ed
+.Sh SEE ALSO
+.Xr dirname 1 ,
+.Xr realpath 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program has the long options
+.Fl \-multiple ,
+.Fl \-suffix
+and
+.Fl \-zero .
+curio has none of them, and has no
+.Fl z .

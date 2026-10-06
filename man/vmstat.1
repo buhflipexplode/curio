@@ -1,0 +1,90 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt VMSTAT 1
+.Os
+.Sh NAME
+.Nm vmstat
+.Nd report statistics of virtual memory
+.Sh SYNOPSIS
+.Nm
+.Op Fl adDfmnstwy
+.Op Fl p Ar device
+.Op Fl S Ar unit
+.Op Ar delay Op Ar count
+.Nm
+.Fl V
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the number of processes, the use of memory and swap, input and
+output of blocks, interrupts and context switches, and the use of the CPU.
+The first line shows the averages since the system started.
+With a
+.Ar delay
+it prints a new line every
+.Ar delay
+seconds, and with
+.Ar count
+it stops after that many lines.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a , Fl \-active
+Show active and inactive memory.
+.It Fl D , Fl \-disk-sum
+Show a summary of the statistics of the disks.
+.It Fl d , Fl \-disk
+Show the statistics of the disks.
+.It Fl f , Fl \-forks
+Show the number of forks since the system started.
+.It Fl h , Fl \-help
+Print the usage text.
+.It Fl m , Fl \-slabs
+Show the slab information of the kernel.
+.It Fl n , Fl \-one-header
+Do not print the header again for each page.
+.It Fl p Ar device , Fl \-partition Ns = Ns Ar device
+Show the statistics of a partition.
+.It Fl S Ar unit , Fl \-unit Ns = Ns Ar unit
+The unit of the sizes:
+.Cm k
+(1000),
+.Cm K
+(1024),
+.Cm m
+(1000000) or
+.Cm M
+(1048576).
+.It Fl s , Fl \-stats
+Show a table of event counters.
+.It Fl t , Fl \-timestamp
+Add a column with the time.
+.It Fl V , Fl \-version
+Print the version.
+.It Fl w , Fl \-wide
+Wider columns.
+.It Fl y , Fl \-no-first
+Skip the first line, the one with the averages since the start.
+.El
+.Sh FILES
+.Bl -tag -width "/proc/vmstat" -compact
+.It Pa /proc/meminfo
+.It Pa /proc/stat
+.It Pa /proc/vmstat
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print a line every two seconds, five times:
+.Pp
+.Dl $ vmstat 2 5
+.Sh SEE ALSO
+.Xr free 1 ,
+.Xr top 1 ,
+.Xr uptime 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The options follow the program of the procps tools.

@@ -1,0 +1,51 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt FACTOR 1
+.Os
+.Sh NAME
+.Nm factor
+.Nd print the prime factors of integers
+.Sh SYNOPSIS
+.Nm
+.Op Fl hx
+.Op Ar number ...
+.Sh DESCRIPTION
+For each
+.Ar number
+the
+.Nm
+utility prints the number, a colon, and its prime factors in rising order,
+each as often as it divides the number.
+If there is no
+.Ar number
+operand the numbers are read from the standard input.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl h
+Write a repeated factor as a power:
+.Ql 2^3
+instead of
+.Ql 2 2 2 .
+.It Fl x
+Print the numbers and the factors in hexadecimal.
+.El
+.Sh EXIT STATUS
+.Ex -std
+An argument that is not an integer is reported and gives status 1.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ factor 360
+360: 2 2 2 3 3 5
+$ factor -h 360
+360: 2^3 3^2 5
+.Ed
+.Sh SEE ALSO
+.Xr expr 1 ,
+.Xr seq 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

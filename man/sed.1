@@ -1,0 +1,365 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SED 1
+.Os
+.Sh NAME
+.Nm sed
+.Nd stream editor
+.Sh SYNOPSIS
+.Nm
+.Op Fl Enrsuz
+.Op Fl i Ns Op Ar suffix
+.Op Fl l Ar n
+.Op Fl \-follow-symlinks
+.Op Fl \-sandbox
+.Fl e Ar script ...
+.Op Fl f Ar script-file ...
+.Op Ar file ...
+.Nm
+.Op Ar option ...
+.Ar script
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility reads its input one line at a time, applies the commands of a script to
+each line, and writes the result.
+The input is the
+.Ar file
+operands, or the standard input.
+.Pp
+If there is no
+.Fl e
+and no
+.Fl f ,
+the first operand is the script.
+All the scripts of the options are joined, in the order given, as if they were
+separated by newlines.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl e Ar script , Fl \-expression Ns = Ns Ar script
+Add the commands of
+.Ar script .
+.It Fl f Ar script-file , Fl \-file Ns = Ns Ar script-file
+Add the commands in the file.
+.It Fl E , Fl r , Fl \-regexp-extended
+Use extended regular expressions.
+.It Xo
+.Fl i Ns Op Ar suffix ,
+.Fl \-in-place Ns Op = Ns Ar suffix
+.Xc
+Edit the files in place.
+With a
+.Ar suffix
+a backup of each file is kept with that suffix added to its name; a
+.Ql *
+in the suffix stands for the name of the file, so that
+.Fl i Ns Cm 'bak_*'
+makes
+.Pa bak_file .
+This implies
+.Fl s .
+.It Fl l Ar n
+Wrap the output of the command
+.Ic l
+at
+.Ar n
+characters.
+The default is 70, and 0 means never.
+.It Fl n , Fl \-quiet , Fl \-silent
+Do not print the lines at the end of the script; only the commands
+.Ic p
+and the flag
+.Cm p
+do.
+.It Fl s , Fl \-separate
+Treat the files as separate: addresses like
+.Ql $
+mean the last line of each file.
+.It Fl u , Fl b , Fl \-posix , Fl \-debug
+Accepted, and have no effect.
+.It Fl z , Fl \-null-data
+The lines end with a NUL byte and not with a newline.
+.It Fl \-follow-symlinks
+With
+.Fl i ,
+edit the target of a symbolic link, and not the link.
+.It Fl \-sandbox
+Reject the commands
+.Ic e ,
+.Ic r
+and
+.Ic w .
+.El
+.Pp
+A script that starts with the line
+.Ql #n
+works as if
+.Fl n
+was given.
+.Ss Addresses
+A command can have an address in front of it, or two separated by a comma, to
+select the lines it applies to.
+Without an address it applies to every line.
+.Bl -tag -width "FIRST~STEP" -compact -offset indent
+.It Ar number
+a line number, from 1
+.It Ic $
+the last line
+.It Ic / Ns Ar regex Ns Ic /
+the lines that match
+.Ar regex ;
+the flag
+.Cm I
+ignores case and
+.Cm M
+lets
+.Ql ^
+and
+.Ql $
+match inside the line
+.It Ic \e Ns Ar c Ns Ar regex Ns Ar c
+the same, with any character
+.Ar c
+as the delimiter
+.It Ar first Ns ~ Ns Ar step
+every
+.Ar step Ns th
+line from
+.Ar first
+.It Ar addr1 , Ns + Ns Ar N
+from
+.Ar addr1
+to
+.Ar N
+lines after it
+.It Ar addr1 , Ns ~ Ns Ar N
+from
+.Ar addr1
+to the next line whose number is a multiple of
+.Ar N
+.It Ql 0, Ns Ic / Ns Ar regex Ns Ic /
+from the first line, ending at the first match, also if that is line 1
+.El
+.Pp
+A command with two addresses applies to the lines from the first match to the
+second match, both included.
+A
+.Ql \&!
+after the address applies the command to the lines that are not selected.
+An empty regular expression repeats the last one used.
+.Ss Commands
+.Bl -tag -width "y/old/new/"
+.It Ic { Ns ... Ns Ic }
+group commands, and let them share an address
+.It Ic =
+print the line number
+.It Ic a Ar text
+append
+.Ar text
+after the line, at the end of the cycle
+.It Ic b Op Ar label
+branch to
+.Ar label ;
+without it, to the end of the script
+.It Ic c Ar text
+replace the selected lines by
+.Ar text
+.It Ic d
+delete the line, and start the next cycle
+.It Ic D
+delete the text of the line to the first newline, and restart the script
+with the rest, if there is one
+.It Ic e Op Ar command
+run
+.Ar command
+and print its output before the line;
+without the argument, run the line as a command and replace it by the output
+.It Ic F
+print the name of the file (a hyphen for the standard input)
+.It Ic g , Ic G
+replace, or append to, the line with the hold space
+.It Ic h , Ic H
+replace, or append to, the hold space with the line
+.It Ic i Ar text
+print
+.Ar text
+at once
+.It Ic l Op Ar n
+print the line unambiguously: escapes for
+.Ql \ea \eb \ef \er \et \ev \en ,
+octal for the others, wrapped at
+.Ar n
+characters, and a
+.Ql $
+at the end
+.It Ic n
+print the line, and read the next one in its place; stop if there is none
+.It Ic N
+append a newline and the next line to the line
+.It Ic p
+print the line
+.It Ic P
+print the line up to the first newline
+.It Ic q Op Ar code
+print the line, and stop, with the exit status
+.Ar code
+.It Ic r Ar file
+append the contents of
+.Ar file
+at the end of the cycle
+.It Ic R Ar file
+append a line of
+.Ar file
+at the end of the cycle; the next time, the next line
+.It Ic s/ Ns Ar regex Ns Ic / Ns Ar replacement Ns Ic / Ns Op Ar flags
+substitute
+.Ar replacement
+for the part of the line that
+.Ar regex
+matches
+.It Ic t Op Ar label
+branch if a substitution was made since the last line or the last
+.Ic t
+.It Ic T Op Ar label
+branch if no substitution was made
+.It Ic v
+accepted, and does nothing
+.It Ic w Ar file
+write the line to
+.Ar file ;
+the names
+.Pa /dev/stdout
+and
+.Pa /dev/stderr
+are special
+.It Ic W Ar file
+write the first line of the pattern space to the file
+.It Ic x
+swap the line and the hold space
+.It Ic y/ Ns Ar old Ns Ic / Ns Ar new Ns Ic /
+replace each character of
+.Ar old
+by the character of
+.Ar new
+at the same place
+.It Ic z
+empty the line
+.It Ic # Ar comment
+a comment
+.It Ql \&: Ns Ar label
+a label for
+.Ic b ,
+.Ic t
+and
+.Ic T
+.El
+.Pp
+The text of
+.Ic a ,
+.Ic c
+and
+.Ic i
+ends at the end of the line, or continues on the next line if the line ends
+with a backslash.
+.Ss The substitution
+In the replacement
+.Ql &
+is the matched text,
+.Ql \e1
+to
+.Ql \e9
+are the groups of the expression, and
+.Ql \eU ,
+.Ql \eL ,
+.Ql \eu ,
+.Ql \el
+and
+.Ql \eE
+change the case of the text that follows.
+A backslash and a newline put a newline in the text.
+The sequences
+.Ql \exHH ,
+.Ql \eoNNN ,
+.Ql \edNNN
+and
+.Ql \ecX
+stand for characters.
+The flags are:
+.Bl -tag -width "number" -compact -offset indent
+.It Ar number
+replace the
+.Ar number Ns th
+match only (with
+.Cm g ,
+that one and all the later ones)
+.It Cm g
+replace all the matches
+.It Cm i , Cm I
+ignore case
+.It Cm m , Cm M
+let
+.Ql ^
+and
+.Ql $
+match inside the line
+.It Cm e
+run the result as a command and take its output
+.It Cm p
+print the line if a substitution was made
+.It Cm w Ar file
+write the line to
+.Ar file
+if a substitution was made
+.El
+.Pp
+In a regular expression
+.Ql \eb
+is a word boundary, and
+.Ql \en
+is a newline.
+.Sh EXIT STATUS
+The
+.Nm
+utility exits with one of the following values:
+.Bl -tag -width Ds -compact
+.It 0
+Success.
+.It 1
+Invalid usage, or an error in the script.
+.It 2
+An input file was not found.
+.El
+.Sh EXAMPLES
+Replace a word in a file, in place:
+.Pp
+.Dl $ sed -i 's/colour/color/g' notes.txt
+.Pp
+Print lines 5 to 10:
+.Pp
+.Dl $ sed -n '5,10p' file
+.Pp
+Delete the lines that are empty:
+.Pp
+.Dl $ sed '/^$/d' file
+.Sh SEE ALSO
+.Xr awk 1 ,
+.Xr grep 1 ,
+.Xr tr 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+The GNU commands and options above are extensions.
+.Sh DIFFERENCES
+The options
+.Fl \-debug
+and
+.Fl \-posix
+do nothing.
+.Fl \-version
+prints the version of curio.
+In the C locale curio counts characters in UTF-8, so a dot matches a UTF-8
+character and not a byte; the GNU program works on bytes there.

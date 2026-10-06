@@ -1,0 +1,157 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt \&[ 1
+.Os
+.Sh NAME
+.Nm \&[ ,
+.Nm test
+.Nd evaluate a condition
+.Sh SYNOPSIS
+.Nm
+.Ar expression
+.Nm \&[
+.Ar expression Ic \&]
+.Sh DESCRIPTION
+The
+.Nm
+utility evaluates
+.Ar expression ,
+and exits with 0 if it is true and with 1 if it is false.
+It is also available under the name
+.Nm \&[ ,
+which requires its last argument to be
+.Ql \&] .
+Most shells have a built-in
+.Nm
+and
+.Nm \&[ ,
+and use them in place of this program.
+.Pp
+Every part of the expression, the operators too, must be a separate argument.
+With no argument the result is false, and with one argument it is true if the
+argument is not empty.
+.Pp
+The tests of a file
+.Ar path :
+.Bl -tag -width "-t fd" -compact -offset indent
+.It Fl b Ar path
+is a block device
+.It Fl c Ar path
+is a character device
+.It Fl d Ar path
+is a directory
+.It Fl e Ar path
+exists
+.It Fl f Ar path
+is a regular file
+.It Fl g Ar path
+has the set-group-ID bit
+.It Fl h Ar path , Fl L Ar path
+is a symbolic link
+.It Fl k Ar path
+has the sticky bit
+.It Fl p Ar path
+is a FIFO
+.It Fl r Ar path
+is readable
+.It Fl S Ar path
+is a socket
+.It Fl s Ar path
+exists and is not empty
+.It Fl u Ar path
+has the set-user-ID bit
+.It Fl w Ar path
+is writable
+.It Fl x Ar path
+is executable
+.It Fl t Ar fd
+the file descriptor
+.Ar fd
+is a terminal
+.El
+.Pp
+The tests of strings:
+.Bl -tag -width "string1 != string2" -compact -offset indent
+.It Fl n Ar string
+the string is not empty
+.It Fl z Ar string
+the string is empty
+.It Ar s1 No = Ar s2 , Ar s1 No == Ar s2
+the strings are equal
+.It Ar s1 No != Ar s2
+the strings are different
+.It Ar s1 No \&< Ar s2 , Ar s1 No \&> Ar s2
+the first string sorts before, or after, the second one
+.It Ar s No =~ Ar regex
+the string matches the regular expression
+.El
+.Pp
+The tests of numbers:
+.Fl eq ,
+.Fl ne ,
+.Fl lt ,
+.Fl le ,
+.Fl gt
+and
+.Fl ge .
+.Pp
+The tests of two files:
+.Ar f1 Fl nt Ar f2
+(newer),
+.Ar f1 Fl ot Ar f2
+(older) and
+.Ar f1 Fl ef Ar f2
+(the same device and inode).
+.Pp
+Expressions are combined with these operators, which bind in this order,
+the first being the strongest:
+.Bl -tag -width "e1 -a e2" -compact -offset indent
+.It Ic \&! Ar expr
+not
+.It Ic \&( Ar expr Ic \&)
+grouping
+.It Ar e1 Fl a Ar e2
+and
+.It Ar e1 Fl o Ar e2
+or
+.El
+.Sh EXIT STATUS
+The
+.Nm
+utility exits with one of the following values:
+.Bl -tag -width Ds -compact
+.It 0
+The expression is true.
+.It 1
+The expression is false.
+.It 2
+The expression is not valid.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+if [ -f /etc/passwd ] && [ "$x" = yes ]; then echo ok; fi
+.Ed
+.Sh SEE ALSO
+.Xr expr 1 ,
+.Xr true 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+The operators
+.Fl k ,
+.Ql \&< ,
+.Ql \&>
+and
+.Ql =~
+are extensions.
+.Sh DIFFERENCES
+curio has no
+.Fl v
+(variable is set),
+.Fl O ,
+.Fl G ,
+.Fl N
+and
+.Ql \&[[ .

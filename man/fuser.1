@@ -1,0 +1,122 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt FUSER 1
+.Os
+.Sh NAME
+.Nm fuser
+.Nd show which processes use files or sockets
+.Sh SYNOPSIS
+.Nm
+.Op Fl fIMuvw
+.Op Fl a | Fl s
+.Op Fl 4 | Fl 6
+.Op Fl c | Fl m | Fl n Ar space
+.Op Fl k Op Fl i
+.Op Fl Ar signal
+.Ar name ...
+.Nm
+.Fl l
+.Nm
+.Fl V
+.Sh DESCRIPTION
+The
+.Nm
+utility lists the processes that have the named files, directories or sockets
+open, or use them in another way (as their working directory, their root or
+a memory map).
+The process IDs are printed to the standard output, and the names of the
+files and the kind of use to the standard error.
+.Pp
+The
+.Ar name
+can be a path, or, with
+.Fl n
+a network name:
+.Ql tcp
+or
+.Ql udp
+and
+.Ql port ,
+or
+.Ql local_port,remote_host,remote_port .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl 4 , Fl \-ipv4
+Search only IPv4 sockets.
+.It Fl 6 , Fl \-ipv6
+Search only IPv6 sockets.
+.It Fl a , Fl \-all
+Also show the names that no process uses.
+It cannot be combined with
+.Fl s .
+.It Fl c , Fl m , Fl \-mount
+Name a file system, or a block device that holds one.
+All processes that use a file of it are shown.
+.It Fl f , Fl I , Fl \-inode
+Accepted, and ignored.
+.It Fl i , Fl \-interactive
+With
+.Fl k ,
+ask before each kill.
+.It Fl k , Fl \-kill
+Send a signal, by default
+.Dv SIGKILL ,
+to the processes that were found.
+.It Fl l , Fl \-list-signals
+Print the names of the signals.
+.It Fl M , Fl \-ismountpoint
+Only if the name is a mount point.
+.It Fl n Ar space , Fl \-namespace Ns = Ns Ar space
+Search in this namespace:
+.Cm file ,
+.Cm udp
+or
+.Cm tcp .
+.It Fl s , Fl \-silent
+Print nothing.
+.It Fl u , Fl \-user
+Add the name of the owner of each process.
+.It Fl V , Fl \-version
+Print the version.
+.It Fl v , Fl \-verbose
+Print a table with the owner, the ID, the kind of access and the command.
+.It Fl w , Fl \-writeonly
+With
+.Fl k ,
+only kill the processes that have the file open for writing.
+.It Fl Ar signal
+The signal that
+.Fl k
+sends.
+.El
+.Pp
+Letters after the process ID tell the kind of use:
+.Cm c
+the working directory,
+.Cm e
+the program that runs,
+.Cm f
+an open file,
+.Cm F
+an open file for writing,
+.Cm r
+the root directory and
+.Cm m
+a mapped file or a library.
+.Sh EXIT STATUS
+The utility exits 0 if at least one process was found for a name, and 1 if no
+process was found.
+.Sh EXAMPLES
+.Dl # fuser -m /mnt/usb
+.Dl # fuser -k 8080/tcp
+.Sh SEE ALSO
+.Xr kill 1 ,
+.Xr ps 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The options follow the program of the psmisc package, as seen from its manual
+and its output.

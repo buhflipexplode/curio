@@ -1,0 +1,148 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SPLIT 1
+.Os
+.Sh NAME
+.Nm split
+.Nd split a file into pieces
+.Sh SYNOPSIS
+.Nm
+.Op Fl dxeu
+.Op Fl a Ar length
+.Op Fl b Ar bytes | Fl C Ar bytes | Fl l Ar lines | Fl n Ar chunks
+.Op Fl t Ar separator
+.Op Fl \-additional-suffix Ns = Ns Ar suffix
+.Op Fl \-filter Ns = Ns Ar command
+.Op Fl \-verbose
+.Op Fl \-numeric-suffixes Ns Op = Ns Ar from
+.Op Fl \-hex-suffixes Ns Op = Ns Ar from
+.Op Ar input Op Ar prefix
+.Sh DESCRIPTION
+The
+.Nm
+utility copies the
+.Ar input
+file, or the standard input, to a series of files whose names are
+.Ar prefix
+followed by a suffix:
+.Ql aa ,
+.Ql ab ,
+and so on.
+The default
+.Ar prefix
+is
+.Ql x .
+By default a file has 1000 lines.
+.Pp
+Sizes can have the suffixes
+.Ql K ,
+.Ql M ,
+.Ql G
+and so on, as powers of 1024, or
+.Ql KB ,
+.Ql MB
+and so on, as powers of 1000.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a Ar length , Fl \-suffix-length Ns = Ns Ar length
+The length of the suffix.
+The default is 2.
+.It Fl b Ar bytes , Fl \-bytes Ns = Ns Ar bytes
+Put this many bytes in each file.
+.It Fl C Ar bytes , Fl \-line-bytes Ns = Ns Ar bytes
+Put at most this many bytes in each file, and keep lines whole.
+.It Fl d
+Use numeric suffixes (00, 01, ...) instead of letters.
+The option can have an attached number (
+.Fl d Ns Ar from )
+to start at that number.
+.It Fl e , Fl \-elide-empty-files
+With
+.Fl n ,
+do not make empty files.
+.It Fl l Ar lines , Fl \-lines Ns = Ns Ar lines , Fl Ar lines
+Put this many lines in each file.
+.It Fl n Ar chunks , Fl \-number Ns = Ns Ar chunks
+Split into a number of files.
+.Ar chunks
+is
+.Ql N
+(N files by size),
+.Ql K/N
+(write the Kth of N chunks to the standard output),
+.Ql l/N
+or
+.Ql l/K/N
+(N files, split at line ends), or
+.Ql r/N
+or
+.Ql r/K/N
+(N files, lines in turn, round robin).
+.It Fl t Ar separator , Fl \-separator Ns = Ns Ar separator
+Records end with
+.Ar separator
+instead of a newline.
+.It Fl u , Fl \-unbuffered
+Do not buffer the output.
+.It Fl x
+Use hexadecimal suffixes.
+Like
+.Fl d ,
+it can have an attached starting number, which is hexadecimal.
+.It Fl \-additional-suffix Ns = Ns Ar suffix
+Put
+.Ar suffix
+at the end of each file name.
+.It Fl \-filter Ns = Ns Ar command
+Do not write the files.
+Run
+.Ar command
+for each piece instead, with the data on its standard input, and the name the
+file would have in the variable
+.Ev FILE .
+.It Xo
+.Fl \-hex-suffixes Ns Op = Ns Ar from ,
+.Fl \-numeric-suffixes Ns Op = Ns Ar from
+.Xc
+The same as
+.Fl x
+and
+.Fl d ,
+and start the numbers at
+.Ar from .
+.It Fl \-verbose
+Print a line for each file made.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "FILE"
+.It Ev FILE
+Set for the command of
+.Fl \-filter .
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Split a file into pieces of 100 megabytes:
+.Pp
+.Dl $ split -b 100M archive.tar part-
+.Pp
+Put the pieces back together:
+.Pp
+.Dl $ cat part-* > archive.tar
+.Sh SEE ALSO
+.Xr cat 1 ,
+.Xr csplit 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl a ,
+.Fl b
+and
+.Fl l .
+The other options are extensions.
+.Sh DIFFERENCES
+None known.

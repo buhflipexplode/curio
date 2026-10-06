@@ -1,0 +1,125 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt EXPR 1
+.Os
+.Sh NAME
+.Nm expr
+.Nd evaluate an expression
+.Sh SYNOPSIS
+.Nm
+.Ar expression
+.Sh DESCRIPTION
+The
+.Nm
+utility evaluates its arguments as one expression, and prints the result
+followed by a newline.
+Every number, string and operator must be a separate argument, so that the
+shell needs
+quoting for the characters it knows:
+.Ql \e*
+for a multiplication, and
+.Ql \e(
+and
+.Ql \e)
+for the groups.
+.Pp
+The operators, from the highest priority to the lowest one, with equal ones
+from left to right:
+.Bl -tag -width "e1 < e2" -offset indent
+.It Ar e1 : Ar regex
+The regular expression is matched against the start of the string
+.Ar e1 .
+The result is the length of the match, or, if the expression has a group
+.Ql \e( \e) ,
+the text of the first group.
+.It Ar e1 * Ar e2 , Ar e1 / Ar e2 , Ar e1 % Ar e2
+multiplication, division, remainder
+.It Ar e1 + Ar e2 , Ar e1 - Ar e2
+addition, subtraction
+.It Ar e1 = Ar e2 , Ar e1 != Ar e2 , Ar e1 < Ar e2 , Ar e1 <= Ar e2 , Ar e1 > Ar e2 , Ar e1 >= Ar e2
+comparison, as integers if both are, and as strings if not; the result is 1 or 0
+.It Ar e1 & Ar e2
+.Ar e1
+if neither of the two is 0 or empty, and 0 if not
+.It Ar e1 | Ar e2
+.Ar e1
+if it is not 0 or empty, and
+.Ar e2
+if not
+.El
+.Pp
+Parentheses group parts of the expression.
+These words take the arguments that follow them:
+.Bl -tag -width "substr s p n" -offset indent
+.It Cm match Ar s Ar regex
+the same as
+.Ar s : Ar regex
+.It Cm substr Ar s Ar pos Ar len
+the part of
+.Ar s
+that is
+.Ar len
+characters long and starts at the character
+.Ar pos
+(the first is 1)
+.It Cm index Ar s Ar chars
+the position of the first character of
+.Ar s
+that is in
+.Ar chars ,
+or 0
+.It Cm length Ar s
+the number of characters in
+.Ar s
+.It Ic + Ar token
+.Ar token
+as a string, even if it is an operator or a word of this list
+.El
+.Pp
+Integers can have up to 38 digits.
+The arithmetic does not wrap at 64 bits, and the error
+.Ql integer overflow
+is given for numbers that are too large.
+.Sh EXIT STATUS
+The
+.Nm
+utility exits with one of the following values:
+.Bl -tag -width Ds -compact
+.It 0
+The result is not 0 and not empty.
+.It 1
+The result is 0 or empty.
+.It 2
+The expression is not valid, or an error occurred (for example a division by
+zero).
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ expr 2 + 3 \e* 4
+14
+$ expr substr hello 2 3
+ell
+$ expr "$name" : '.*\e.\e(.*\e)'
+.Ed
+.Sh SEE ALSO
+.Xr test 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+The words
+.Cm match ,
+.Cm substr ,
+.Cm index ,
+.Cm length
+and
+.Ic +
+are extensions.
+.Sh DIFFERENCES
+The result of
+.Ql | ,
+when both of its arguments are false, is 0.
+The text of the error messages follows the GNU program.
+curio counts characters in UTF-8, also with
+.Ev LC_ALL=C .

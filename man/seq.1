@@ -1,0 +1,85 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SEQ 1
+.Os
+.Sh NAME
+.Nm seq
+.Nd print a sequence of numbers
+.Sh SYNOPSIS
+.Nm
+.Op Fl w | Fl f Ar format
+.Op Fl s Ar separator
+.Op Ar first Op Ar increment
+.Ar last
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the numbers from
+.Ar first
+to
+.Ar last
+in steps of
+.Ar increment ,
+each followed by a newline.
+The default for
+.Ar first
+and for
+.Ar increment
+is 1.
+With two operands they are
+.Ar first
+and
+.Ar last .
+The numbers can be negative or have a decimal fraction.
+If
+.Ar first
+is already past
+.Ar last ,
+nothing is printed.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl f Ar format , Fl \-format Ns = Ns Ar format
+Print each number with the
+.Xr printf 3
+floating point
+.Ar format ,
+for example
+.Ql %.2f
+or
+.Ql %05g .
+.It Fl s Ar separator , Fl \-separator Ns = Ns Ar separator
+Put
+.Ar separator
+between the numbers instead of a newline.
+.It Fl w , Fl \-equal-width
+Pad the numbers with leading zeros to the same width.
+.El
+.Pp
+.Fl f
+and
+.Fl w
+cannot be given together.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ seq 3
+1
+2
+3
+$ seq -s, 2 2 8
+2,4,6,8
+$ seq -w 8 10
+08
+09
+10
+.Ed
+.Sh SEE ALSO
+.Xr shuf 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

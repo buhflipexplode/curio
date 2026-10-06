@@ -1,0 +1,96 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CURIO 1
+.Os
+.Sh NAME
+.Nm curio
+.Nd the multicall binary of the curio utilities
+.Sh SYNOPSIS
+.Nm
+.Op Fl \-long | Fl \-help | Fl \-version
+.Nm
+.Ar command
+.Op Ar argument ...
+.Sh DESCRIPTION
+curio is a single program that holds many small utilities.
+It is a fork of Toybox (0BSD).
+The
+.Nm
+program runs the utility that is named by the name it is called with, or by its
+first argument.
+In the system the programs
+.Xr ls 1 ,
+.Xr cp 1 ,
+.Xr sed 1
+and so on are links to the file
+.Pa /opt/curve/bin/curio .
+.Pp
+The forms are as follows:
+.Bl -tag -width Ds
+.It Nm Ar command Op Ar argument ...
+Run the utility
+.Ar command
+with the arguments.
+.It Nm
+Without arguments, list the names of the utilities that are built in.
+.It Nm Fl \-long
+List the names of the utilities with the directories in which they are linked.
+.It Nm Fl \-help
+Print the usage and the version of curio.
+.It Nm Fl \-version
+Print the version.
+.El
+.Pp
+Every utility accepts
+.Fl \-help ,
+which prints the name and the version of curio and a usage text, and
+.Fl \-version ,
+which prints the version.
+A few utilities have help text of their own, or take no
+.Fl \-help
+option.
+.Pp
+The name
+.Ql toybox
+is accepted as another name of the multicall binary, both as the name it is
+called with and as the first argument, so that scripts written for Toybox keep
+working.
+.Sh FILES
+.Bl -tag -width "/opt/curve/bin/curio" -compact
+.It Pa /opt/curve/bin/curio
+the binary
+.El
+.Sh EXIT STATUS
+The exit status of
+.Nm
+is the one of the utility that it runs.
+It is 127 if there is no utility of that name.
+.Sh SEE ALSO
+.Xr cat 1 ,
+.Xr ls 1 ,
+.Xr sed 1
+.Sh STANDARDS
+Most of the utilities conform to
+.St -p1003.1-2008 ;
+each page lists what differs.
+.Sh DIFFERENCES
+The behavior that differs from the GNU programs is listed in the page of each
+utility.
+Two differences apply to all of them:
+.Bl -bullet
+.It
+curio always uses a UTF-8 character type, so the programs that count
+characters, such as
+.Xr wc 1 ,
+.Xr cut 1 ,
+.Xr sed 1
+and
+.Xr expr 1 ,
+count them also with
+.Ev LC_ALL=C ,
+where the GNU programs count bytes.
+.It
+curio resets the signal
+.Dv SIGPIPE
+to its default action when it starts, in every utility.
+.El

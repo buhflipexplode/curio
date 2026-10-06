@@ -1,0 +1,103 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt UNIQ 1
+.Os
+.Sh NAME
+.Nm uniq
+.Nd report or filter out repeated lines
+.Sh SYNOPSIS
+.Nm
+.Op Fl cDdiuz
+.Op Fl f Ar fields
+.Op Fl s Ar chars
+.Op Fl w Ar chars
+.Op Fl \-all-repeated Ns Op = Ns Ar method
+.Op Fl \-group Ns Op = Ns Ar method
+.Op Ar input Op Ar output
+.Sh DESCRIPTION
+The
+.Nm
+utility reads the
+.Ar input
+file, or the standard input, and compares each line with the one before it.
+It writes the result to the
+.Ar output
+file, or to the standard output.
+Without options a run of equal lines is written once.
+Only lines next to each other are compared, so the input is usually sorted
+first.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c , Fl \-count
+Print the number of times the line occurs, before the line.
+.It Fl D
+Print every line that is repeated, as many times as it occurs.
+The same as
+.Fl \-all-repeated Ns = Ns Cm none .
+.It Fl d , Fl \-repeated
+Print one copy of each line that is repeated.
+.It Fl f Ar fields , Fl \-skip-fields Ns = Ns Ar fields
+Skip the first
+.Ar fields
+fields of each line in the comparison.
+.It Fl i , Fl \-ignore-case
+Ignore case when comparing lines.
+.It Fl s Ar chars , Fl \-skip-chars Ns = Ns Ar chars
+Skip the first
+.Ar chars
+characters of each line in the comparison.
+.It Fl u , Fl \-unique
+Print only the lines that are not repeated.
+.It Fl w Ar chars , Fl \-check-chars Ns = Ns Ar chars
+Compare at most
+.Ar chars
+characters of each line.
+.It Fl z , Fl \-zero-terminated
+The lines end with a NUL byte and not with a newline.
+.It Fl \-all-repeated Ns Op = Ns Ar method
+Like
+.Fl D ,
+and separate the groups of lines.
+.Ar method
+is
+.Ql none
+(no separator, the default),
+.Ql prepend
+or
+.Ql separate .
+.It Fl \-group Ns Op = Ns Ar method
+Print all lines, with an empty line between the groups of equal lines.
+.Ar method
+is
+.Ql separate
+(the default),
+.Ql prepend ,
+.Ql append
+or
+.Ql both .
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Count how often each line occurs:
+.Pp
+.Dl $ sort names | uniq -c
+.Sh SEE ALSO
+.Xr comm 1 ,
+.Xr sort 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl c ,
+.Fl d ,
+.Fl u ,
+.Fl f
+and
+.Fl s .
+The other options are extensions.
+.Sh DIFFERENCES
+None known.

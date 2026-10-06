@@ -1,0 +1,61 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SHRED 1
+.Os
+.Sh NAME
+.Nm shred
+.Nd overwrite files with random data
+.Sh SYNOPSIS
+.Nm
+.Op Fl fuxz
+.Op Fl n Ar count
+.Op Fl o Ar offset
+.Op Fl s Ar size
+.Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility overwrites the contents of each
+.Ar file
+with random data, so that the old data is harder to recover.
+It does not make a file shorter unless asked to remove it.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl f
+Make the file writable first, if that is needed.
+.It Fl n Ar count
+Overwrite the file this many times.
+The default is 1.
+.It Fl o Ar offset
+Start at this offset in the file.
+.It Fl s Ar size
+Overwrite this many bytes, and not the size of the file.
+.It Fl u
+Remove the file when done.
+.It Fl x
+Use the exact size of the file.
+Without this option, and without
+.Fl s ,
+the size is rounded up to the next multiple of 4096.
+.It Fl z
+Overwrite with zeros once more at the end, to hide that the file was shredded.
+.El
+.Pp
+Do not rely on it on file systems that keep a journal of data, or that write
+changes to another place on the disk (copy on write): the old blocks can stay
+as they were.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr rm 1 ,
+.Xr truncate 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The GNU program has more options, including the long names and
+.Fl v .
+curio accepts only those listed here, and does one overwrite pass by default
+where GNU does three.

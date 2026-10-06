@@ -1,0 +1,119 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TR 1
+.Os
+.Sh NAME
+.Nm tr
+.Nd translate, squeeze or delete characters
+.Sh SYNOPSIS
+.Nm
+.Op Fl cCst
+.Ar set1
+.Op Ar set2
+.Nm
+.Fl d
+.Op Fl cC
+.Ar set1
+.Sh DESCRIPTION
+The
+.Nm
+utility copies the standard input to the standard output, and replaces or
+deletes the characters that are in
+.Ar set1 .
+It reads no files.
+.Pp
+Each character of
+.Ar set1
+is replaced by the character at the same place in
+.Ar set2 .
+If
+.Ar set2
+is shorter, its last character is used again for the rest, unless
+.Fl t
+is given.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl C , Fl c
+Use the characters that are not in
+.Ar set1 .
+.It Fl d
+Delete the characters of
+.Ar set1
+instead of translating them.
+.It Fl s
+After translating, replace a run of one of the characters of the last set by
+one character.
+.It Fl t
+Cut
+.Ar set1
+down to the length of
+.Ar set2 ,
+instead of repeating the last character of
+.Ar set2 .
+.El
+.Pp
+A set is a list of characters that can have these forms:
+.Bl -tag -width "[=c=]" -offset indent
+.It Ar a-z
+a range of characters.
+.It Ic [:class:]
+a class, one of
+.Cm alpha ,
+.Cm alnum ,
+.Cm digit ,
+.Cm lower ,
+.Cm upper ,
+.Cm space ,
+.Cm blank ,
+.Cm punct ,
+.Cm cntrl
+and
+.Cm xdigit .
+.It Ic [=c=]
+the equivalence class of a character.
+.It Ic [c*N]
+in
+.Ar set2 ,
+.Ql N
+copies of the character
+.Ql c ;
+.Ql N
+is octal if it starts with
+.Ql 0 .
+.It Ic [c*]
+in
+.Ar set2 ,
+as many copies of
+.Ql c
+as are needed to make
+.Ar set2
+as long as
+.Ar set1 .
+.It Ic \e\e , Ic \en , Ic \et , Ic \e0NNN ...
+the usual escapes for a backslash, a newline, a tab, an octal value, and so on.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Turn lower case into upper case:
+.Pp
+.Dl $ tr a-z A-Z <file
+.Pp
+Delete all digits:
+.Pp
+.Dl $ tr -d 0-9 <file
+.Pp
+Squeeze runs of spaces into one:
+.Pp
+.Dl $ tr -s ' ' <file
+.Sh SEE ALSO
+.Xr sed 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+curio always uses a UTF-8 character type.
+The GNU program works on bytes in the C locale.

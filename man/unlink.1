@@ -1,0 +1,34 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt UNLINK 1
+.Os
+.Sh NAME
+.Nm unlink
+.Nd remove one file with the unlink system call
+.Sh SYNOPSIS
+.Nm
+.Ar file
+.Sh DESCRIPTION
+The
+.Nm
+utility removes the single directory entry
+.Ar file ,
+by calling
+.Xr unlink 2 .
+It takes exactly one operand and no options.
+It does not remove directories; use
+.Xr rmdir 1
+for those.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr link 1 ,
+.Xr rm 1 ,
+.Xr rmdir 1
+.Sh STANDARDS
+The
+.Nm
+utility is specified by
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+None known.

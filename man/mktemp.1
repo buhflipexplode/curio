@@ -1,0 +1,89 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt MKTEMP 1
+.Os
+.Sh NAME
+.Nm mktemp
+.Nd make a temporary file or directory
+.Sh SYNOPSIS
+.Nm
+.Op Fl dqtu
+.Op Fl p Ar directory
+.Op Fl \-suffix Ns = Ns Ar suffix
+.Op Ar template
+.Sh DESCRIPTION
+The
+.Nm
+utility makes a new file, or with
+.Fl d
+a directory, with a name that has not been used, and prints its name.
+.Pp
+The
+.Ar template
+is the name of the file.
+Its last six characters have to be
+.Ql X ,
+and they are replaced by random characters.
+The default is
+.Ql tmp.XXXXXXXXXX .
+The file is made with the mode 600, and the directory with 700.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl d , Fl \-directory
+Make a directory and not a file.
+.It Fl p Ar directory , Fl \-tmpdir Ns = Ns Ar directory
+Put the file in
+.Ar directory .
+If this option is not given, the directory is the value of
+.Ev TMPDIR ,
+or
+.Pa /tmp
+if that is not set.
+.It Fl q
+Do not print error messages.
+.It Fl t
+Prefer
+.Ev TMPDIR
+over the directory of
+.Fl p ,
+and that over
+.Pa /tmp .
+Without this option the directory of
+.Fl p
+comes first.
+.It Fl u
+Only print a name, and do not make the file.
+This is not safe.
+.It Fl \-suffix Ns = Ns Ar suffix
+Put
+.Ar suffix
+at the end of the name.
+The X characters of the template are then before it.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "TMPDIR"
+.It Ev TMPDIR
+The directory of the temporary files.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Make a work directory and remove it at the end of a script:
+.Bd -literal -offset indent
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+.Ed
+.Sh SEE ALSO
+.Xr mkdir 1 ,
+.Xr touch 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+curio replaces only the last six X characters of the template.
+The GNU program replaces all of them, so that the default name of curio looks
+like
+.Ql tmp.XXXXa1b2c3 .
+A template with fewer than six X characters is an error.

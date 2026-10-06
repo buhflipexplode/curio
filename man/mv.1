@@ -1,0 +1,97 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt MV 1
+.Os
+.Sh NAME
+.Nm mv
+.Nd move or rename files
+.Sh SYNOPSIS
+.Nm
+.Op Fl bFfinTvx
+.Op Fl S Ar suffix
+.Op Fl t Ar directory
+.Ar source ...
+.Op Ar target
+.Sh DESCRIPTION
+The
+.Nm
+utility moves each
+.Ar source
+to
+.Ar target .
+With two operands,
+.Ar target
+is the new name, or a directory to move the file into.
+With more operands, or with
+.Fl t ,
+the target is a directory.
+If the source and the target are on different file systems, the file is copied
+and the source removed.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b , Fl \-backup Ns Op = Ns Ar control
+Back up an existing target, with the suffix
+.Ql ~ ,
+or the one of
+.Fl S ,
+or with a number.
+.Ar control
+is
+.Cm none ,
+.Cm numbered ,
+.Cm existing
+or
+.Cm simple .
+.It Fl F , Fl \-remove-destination
+Remove an existing target first.
+.It Fl f
+Do not ask before overwriting.
+.It Fl i
+Ask before overwriting.
+.It Fl n
+Do not overwrite an existing file.
+.It Fl S Ar suffix , Fl \-suffix Ns = Ns Ar suffix
+The suffix of backup files.
+The default is
+.Ql ~
+or the value of
+.Ev SIMPLE_BACKUP_SUFFIX .
+.It Fl T , Fl \-no-target-directory
+Treat the target as a file always, and take at most two operands.
+.It Fl t Ar directory , Fl \-target-directory Ns = Ns Ar directory
+Move into
+.Ar directory .
+.It Fl v , Fl \-verbose
+Print a line for each file, in the form
+.Ql renamed 'a' -> 'b' .
+.It Fl x , Fl \-swap
+Exchange the source and the target in one step.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "SIMPLE_BACKUP_SUFFIX"
+.It Ev SIMPLE_BACKUP_SUFFIX
+The suffix of backups.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ mv -t /srv/archive *.tar
+.Sh SEE ALSO
+.Xr cp 1 ,
+.Xr ln 1 ,
+.Xr rm 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl f
+and
+.Fl i .
+The other options are extensions.
+.Sh DIFFERENCES
+The GNU option
+.Fl u
+is not accepted.

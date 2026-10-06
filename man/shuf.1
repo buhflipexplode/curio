@@ -1,0 +1,57 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SHUF 1
+.Os
+.Sh NAME
+.Nm shuf
+.Nd write lines in random order
+.Sh SYNOPSIS
+.Nm
+.Op Fl ez
+.Op Fl n Ar count
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility reads lines from the files, or from the standard input, and writes
+them in a random order.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl e
+Echo mode: the operands are the items to mix, one item each, and are not
+file names.
+.It Fl n Ar count
+Write at most
+.Ar count
+lines.
+.It Fl z
+The lines end with a NUL byte instead of a newline.
+This applies to the input and to the output.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Pick one name from a list at random:
+.Pp
+.Dl $ shuf -n 1 names.txt
+.Pp
+Mix some words:
+.Pp
+.Dl $ shuf -e red green blue
+.Sh SEE ALSO
+.Xr seq 1 ,
+.Xr sort 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The GNU program has
+.Fl i ,
+.Fl o ,
+.Fl r ,
+.Fl \-random-source
+and long names for the options above.
+curio has none of them.
+The output is random and does not repeat from a seed.

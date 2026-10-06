@@ -1,0 +1,107 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt DF 1
+.Os
+.Sh NAME
+.Nm df
+.Nd report the free space of file systems
+.Sh SYNOPSIS
+.Nm
+.Op Fl aHhiklmPT
+.Op Fl B Ar size
+.Op Fl t Ar type
+.Op Fl x Ar type
+.Op Fl \-total
+.Op Fl \-output Ns Op = Ns Ar fields
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the size, the used space and the free space of the file
+systems.
+With no operand it prints all the file systems that are mounted.
+With
+.Ar file
+operands it prints the file system that holds each file.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a , Fl \-all
+Include file systems that have no blocks, such as
+.Pa /proc .
+.It Fl B Ar size , Fl \-block-size Ns = Ns Ar size
+The unit of the sizes: a number with an optional suffix
+.Ql K ,
+.Ql M ,
+.Ql G
+and so on (powers of 1024), or
+.Ql KB ,
+.Ql MB
+and so on (powers of 1000).
+.It Fl H , Fl \-si
+Print sizes as human readable numbers in powers of 1000.
+.It Fl h , Fl \-human-readable
+Print sizes as human readable numbers in powers of 1024.
+.It Fl i , Fl \-inodes
+Print inodes and not blocks.
+.It Fl k , Fl \-kilobytes
+Use blocks of 1024 bytes (the default).
+.It Fl l , Fl \-local
+Print local file systems only.
+.It Fl m
+Use blocks of one megabyte.
+.It Fl P , Fl \-portability
+Use the POSIX format: the column
+.Ql Capacity
+and not
+.Ql Use% .
+.It Fl T , Fl \-print-type
+Print the type of the file system.
+.It Fl t Ar type , Fl \-type Ns = Ns Ar type
+Print only the file systems of this type.
+The option can be given more than once.
+.It Fl x Ar type , Fl \-exclude-type Ns = Ns Ar type
+Do not print the file systems of this type.
+The option can be given more than once.
+.It Fl \-total
+Add a line with the totals.
+.It Fl \-output Ns Op = Ns Ar fields
+Print the columns that are named, in a comma separated list:
+.Cm source ,
+.Cm fstype ,
+.Cm itotal ,
+.Cm iused ,
+.Cm iavail ,
+.Cm ipcent ,
+.Cm size ,
+.Cm used ,
+.Cm avail ,
+.Cm pcent ,
+.Cm file
+and
+.Cm target .
+Without a list all of them are printed.
+.It Fl \-sync , Fl \-no-sync
+Accepted.
+They make no difference.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ df -hT /
+.Sh SEE ALSO
+.Xr du 1 ,
+.Xr stat 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl P ,
+.Fl k
+and
+.Fl t .
+The other options are extensions.
+.Sh DIFFERENCES
+None known.

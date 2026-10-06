@@ -1,0 +1,95 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt WATCH 1
+.Os
+.Sh NAME
+.Nm watch
+.Nd run a command again and again and show its output
+.Sh SYNOPSIS
+.Nm
+.Op Fl bCcegprstwx
+.Op Fl d Ns Op = Ns Ar permanent
+.Op Fl n Ar seconds
+.Op Fl q Ar cycles
+.Ar command
+.Sh DESCRIPTION
+The
+.Nm
+utility runs
+.Ar command
+every two seconds and shows its output on the full screen, so that changes
+can be seen.
+The command is run by
+.Xr sh 1
+with the option
+.Fl c ,
+unless
+.Fl x
+is given.
+A terminal is needed on the standard input.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b , Fl \-beep
+Make a sound if the command exits with a non-zero status.
+.It Fl C , Fl \-no-color
+Do not interpret color and style sequences.
+.It Fl c , Fl \-color
+Interpret color and style sequences of ANSI.
+.It Xo
+.Fl d Ns Op = Ns Ar permanent ,
+.Fl \-differences Ns Op = Ns Ar permanent
+.Xc
+Highlight what changed between updates.
+With
+.Cm permanent
+the highlight stays.
+.It Fl e , Fl \-errexit
+Stop if the command exits with a non-zero status.
+.It Fl g , Fl \-chgexit
+Stop when the output of the command changes.
+.It Fl n Ar seconds , Fl \-interval Ns = Ns Ar seconds
+The time to wait between the updates.
+The default is 2.
+.It Fl p , Fl \-precise
+Make the interval include the time that the command needs to run.
+.It Fl q Ar cycles , Fl \-equexit Ns = Ns Ar cycles
+Stop when the output of the command has not changed for this many cycles.
+.It Fl r , Fl \-no-rerun
+Do not run the command again when the window changes its size.
+.It Fl s Ar directory , Fl \-shotsdir Ns = Ns Ar directory
+The directory in which to put screenshots.
+.It Fl t , Fl \-no-title
+Do not show the header.
+.It Fl w , Fl \-no-wrap
+Do not wrap long lines.
+.It Fl x , Fl \-exec
+Pass the command to the system call
+.Xr exec 3
+and not to
+.Xr sh 1 .
+.It Fl h , Fl \-help
+Print the usage text.
+.It Fl v , Fl \-version
+Print the version.
+.El
+.Sh EXIT STATUS
+The
+.Nm
+utility exits 0 normally, and non-zero if the command failed when
+.Fl e
+is given, or on an error.
+.Sh EXAMPLES
+.Dl $ watch -n 1 df -h /
+.Sh SEE ALSO
+.Xr sleep 1 ,
+.Xr timeout 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The header of curio is its own and not the line
+.Ql hostname: time
+of the procps program.
+curio, like the procps program, needs a terminal on the standard input.

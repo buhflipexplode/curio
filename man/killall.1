@@ -1,0 +1,99 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt KILLALL 1
+.Os
+.Sh NAME
+.Nm killall
+.Nd send a signal to processes by name
+.Sh SYNOPSIS
+.Nm
+.Op Fl eIgilqrvVw
+.Op Fl o Ar time
+.Op Fl s Ar signal
+.Op Fl u Ar user
+.Op Fl y Ar time
+.Op Fl n Ar pid
+.Op Fl Z Ar regexp
+.Op Fl \-
+.Ar name ...
+.Nm
+.Fl l
+.Nm
+.Fl V
+.Sh DESCRIPTION
+The
+.Nm
+utility sends a signal, by default
+.Dv SIGTERM ,
+to every process that runs a program with one of the given
+.Ar name
+operands.
+A name is matched against the name of the command of the process.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl e , Fl \-exact
+Require an exact match for names that are very long, longer than the field
+that the kernel keeps for the name.
+.It Fl g , Fl \-process-group
+Kill the process group of the process, and not only the process.
+.It Fl I , Fl \-ignore-case
+Match names without regard to case.
+.It Fl h , Fl \-help
+Print the usage text.
+.It Fl i , Fl \-interactive
+Ask before each signal.
+.It Fl l , Fl \-list
+Print the names of the signals, and do not send any.
+.It Fl n Ar pid , Fl \-ns Ns = Ns Ar pid
+Match the processes that are in the same namespaces as the process
+.Ar pid .
+.It Fl o Ar time , Fl \-older-than Ns = Ns Ar time
+Match only the processes that have run longer than the time, which is a
+number with the unit
+.Ql s ,
+.Ql m ,
+.Ql h ,
+.Ql d ,
+.Ql w ,
+.Ql M
+or
+.Ql y .
+.It Fl q , Fl \-quiet
+Do not report names that do not match a process.
+.It Fl r , Fl \-regexp
+Read the names as extended regular expressions.
+.It Fl s Ar signal , Fl \-signal Ns = Ns Ar signal
+The signal to send, by name or by number.
+.It Fl u Ar user , Fl \-user Ns = Ns Ar user
+Match only the processes of this user.
+.It Fl V , Fl \-version
+Print the version.
+.It Fl v , Fl \-verbose
+Report if the signal was sent.
+.It Fl w , Fl \-wait
+Wait for the processes to die.
+.It Fl y Ar time , Fl \-younger-than Ns = Ns Ar time
+Match only the processes that have run less than the time.
+.It Fl Z Ar regexp , Fl \-context Ns = Ns Ar regexp
+Match only the processes whose security context matches.
+It must be given before the other options.
+.El
+.Sh EXIT STATUS
+The utility exits 0 if at least one process was signaled for every name, and
+1 if for some name no process was found, or on an error.
+.Sh EXAMPLES
+.Dl # killall -HUP nginx
+.Sh SEE ALSO
+.Xr kill 1 ,
+.Xr pgrep 1 ,
+.Xr pkill 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The options and messages follow the program of the psmisc package.
+The text of
+.Fl V
+prints the version of curio.

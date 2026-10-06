@@ -1,0 +1,34 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt VDIR 1
+.Os
+.Sh NAME
+.Nm vdir
+.Nd list directory contents in the long format
+.Sh SYNOPSIS
+.Nm
+.Op Ar option ...
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility is
+.Ql ls -l -b :
+it lists the files in the long format, and prints characters that do not
+print as C style escapes.
+It takes the options and the operands of
+.Xr ls 1 ,
+which describes them.
+.Sh EXIT STATUS
+The same as
+.Xr ls 1 .
+.Sh SEE ALSO
+.Xr dir 1 ,
+.Xr ls 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+Those of
+.Xr ls 1 .

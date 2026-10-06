@@ -1,0 +1,110 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PSTREE 1
+.Os
+.Sh NAME
+.Nm pstree
+.Nd show the processes as a tree
+.Sh SYNOPSIS
+.Nm
+.Op Fl acglpsStTuZ
+.Op Fl h | Fl H Ar pid
+.Op Fl n | Fl N Ar type
+.Op Fl A | Fl G | Fl U
+.Op Fl C Ar type
+.Op Ar pid | Ar user
+.Nm
+.Fl V
+.Sh DESCRIPTION
+The
+.Nm
+utility draws the processes of the system as a tree, with the children of a
+process written to the right of it.
+Processes that are the same, with the same children, are merged into one
+entry with a count like
+.Ql 3*[sshd] ,
+unless
+.Fl c
+or an option that shows details is given.
+.Pp
+Without operands the tree starts at the process 1.
+A
+.Ar pid
+starts it there, and a
+.Ar user
+shows only the trees whose root runs as that user.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl A , Fl \-ascii
+Draw the lines with ASCII characters.
+.It Fl a , Fl \-arguments
+Show the arguments of the commands.
+.It Fl C Ar type , Fl \-color Ns = Ns Ar type
+Color the processes by an attribute; the type is
+.Cm age .
+.It Fl c , Fl \-compact-not
+Do not merge identical subtrees.
+.It Fl G , Fl \-vt100
+Draw the lines with the VT100 graphic characters.
+.It Fl g , Fl \-show-pgids
+Show the process group IDs.
+This implies
+.Fl c .
+.It Fl H Ar pid , Fl \-highlight-pid Ns = Ns Ar pid
+Highlight the process and its ancestors.
+.It Fl h , Fl \-highlight-all
+Highlight the current process and its ancestors.
+.It Fl l , Fl \-long
+Do not cut long lines.
+.It Fl N Ar type , Fl \-ns-sort Ns = Ns Ar type
+Sort by this namespace:
+.Cm cgroup ,
+.Cm ipc ,
+.Cm mnt ,
+.Cm net ,
+.Cm pid ,
+.Cm time ,
+.Cm user
+or
+.Cm uts .
+.It Fl n , Fl \-numeric-sort
+Sort the children by process ID and not by name.
+.It Fl p , Fl \-show-pids
+Show the process IDs.
+This implies
+.Fl c .
+.It Fl S , Fl \-ns-changes
+Show where a process enters a new namespace.
+.It Fl s , Fl \-show-parents
+Show the parents of the selected process.
+.It Fl T , Fl \-hide-threads
+Hide the threads, and show only the processes.
+.It Fl t , Fl \-thread-names
+Show the full names of the threads.
+.It Fl U , Fl \-unicode
+Draw the lines with UTF-8 characters.
+.It Fl u , Fl \-uid-changes
+Show where the user of a process changes from the one of its parent.
+.It Fl V , Fl \-version
+Print the version.
+.It Fl Z , Fl \-security-context
+Show the security context.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ pstree -p alice
+.Sh SEE ALSO
+.Xr ps 1 ,
+.Xr top 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The options follow the program of the psmisc package, as seen from its manual
+and its output.
+The program
+.Nm pstree.x11
+of that package is not provided.

@@ -1,0 +1,88 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TIMEOUT 1
+.Os
+.Sh NAME
+.Nm timeout
+.Nd run a command with a time limit
+.Sh SYNOPSIS
+.Nm
+.Op Fl iv
+.Op Fl \-foreground
+.Op Fl \-preserve-status
+.Op Fl k Ar duration
+.Op Fl s Ar signal
+.Ar duration
+.Ar command
+.Op Ar argument ...
+.Sh DESCRIPTION
+The
+.Nm
+utility runs
+.Ar command ,
+and sends it a signal if it is still running after
+.Ar duration .
+.Pp
+A
+.Ar duration
+is a number, which can have a decimal fraction, followed by an optional
+.Ql s
+(seconds, the default),
+.Ql m
+(minutes),
+.Ql h
+(hours) or
+.Ql d
+(days).
+.Pp
+The options must come before the duration.
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl i
+Count the time since the last output of the command.
+.It Fl k Ar duration , Fl \-kill-after Ns = Ns Ar duration
+Send the signal KILL if the command is still running this long after the
+first signal.
+.It Fl s Ar signal , Fl \-signal Ns = Ns Ar signal
+The signal to send.
+The default is TERM.
+.It Fl v , Fl \-verbose
+Print a message when a signal is sent.
+.It Fl \-foreground
+Do not put the command in a new process group.
+.It Fl \-preserve-status
+Exit with the status of the command, also when the time limit was reached.
+.El
+.Sh EXIT STATUS
+If the command exits before the limit, the status of
+.Nm
+is the one of the command.
+Otherwise the status is one of the following:
+.Bl -tag -width Ds -compact
+.It 124
+The command timed out (unless
+.Fl \-preserve-status
+is given).
+.It 125
+The
+.Nm
+utility itself failed, or the options are not valid.
+.It 126
+The command was found and cannot be run.
+.It 127
+The command was not found.
+.It 137
+The command was killed with KILL.
+.El
+.Sh EXAMPLES
+.Dl $ timeout -s INT 30 ./slow-test
+.Sh SEE ALSO
+.Xr kill 1 ,
+.Xr nice 1 ,
+.Xr sleep 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

@@ -1,0 +1,42 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PRINTENV 1
+.Os
+.Sh NAME
+.Nm printenv
+.Nd print environment variables
+.Sh SYNOPSIS
+.Nm
+.Op Fl 0
+.Op Ar name ...
+.Sh DESCRIPTION
+Without operands the
+.Nm
+utility prints the whole environment, one
+.Ql name=value
+pair per line.
+With operands it prints the value of each variable of that name, one per
+line, and nothing for a variable that is not set.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl 0 , Fl \-null
+End each output item with a NUL byte instead of a newline.
+.El
+.Sh EXIT STATUS
+The
+.Nm
+utility exits 0 if every
+.Ar name
+is set, or none is given, and 1 if a named variable is not in the
+environment, or an error occurred.
+.Sh EXAMPLES
+.Dl $ printenv HOME SHELL
+.Sh SEE ALSO
+.Xr env 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

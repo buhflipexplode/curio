@@ -1,0 +1,79 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt RM 1
+.Os
+.Sh NAME
+.Nm rm
+.Nd remove files
+.Sh SYNOPSIS
+.Nm
+.Op Fl dfIiRrv
+.Op Fl \-no-preserve-root
+.Op Fl \-one-file-system
+.Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility removes each
+.Ar file .
+It does not remove directories unless
+.Fl d
+or
+.Fl R
+is given.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl d
+Remove empty directories too.
+.It Fl f , Fl \-force
+Do not ask for confirmation, and do not report a file that does not exist.
+.It Fl I
+Ask once before removing three or more files, or before a recursive removal.
+.It Fl i
+Ask before each removal.
+.It Fl R , Fl r , Fl \-recursive
+Remove directories and everything in them.
+.It Fl v , Fl \-verbose
+Print a line for each file removed.
+.It Fl \-no-preserve-root
+Allow
+.Pa /
+to be removed with
+.Fl R .
+Without this option
+.Nm
+refuses to do it (the option
+.Fl \-preserve-root
+is accepted and is the default).
+.It Fl \-one-file-system
+When removing recursively, do not leave the file system of the argument.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Remove a directory tree:
+.Pp
+.Dl $ rm -rf build
+.Sh SEE ALSO
+.Xr rmdir 1 ,
+.Xr shred 1 ,
+.Xr unlink 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl f ,
+.Fl i ,
+.Fl R
+and
+.Fl r .
+The other options are extensions.
+.Sh DIFFERENCES
+The messages follow the words of the GNU program
+.Pq Dq cannot remove ... .
+The GNU option
+.Fl \-interactive
+is not accepted.

@@ -1,0 +1,53 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt UPTIME 1
+.Os
+.Sh NAME
+.Nm uptime
+.Nd show how long the system has run
+.Sh SYNOPSIS
+.Nm
+.Op Fl cprs
+.Nm
+.Fl V
+.Sh DESCRIPTION
+The
+.Nm
+utility prints one line with the time of the day, the time since the system
+started, the number of users that are logged in, and the load averages of the
+last 1, 5 and 15 minutes.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c , Fl \-container
+Show the uptime of the container.
+.It Fl h , Fl \-help
+Print the usage text.
+.It Fl p , Fl \-pretty
+Print the time since the start in words, like
+.Ql up 2 days, 6 hours, 35 minutes .
+.It Fl r , Fl \-raw
+Print the values in a raw form, as numbers.
+.It Fl s , Fl \-since
+Print the date and time when the system started.
+.It Fl V , Fl \-version
+Print the version.
+.El
+.Sh FILES
+.Bl -tag -width "/proc/uptime" -compact
+.It Pa /proc/uptime
+.It Pa /proc/loadavg
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ uptime -s
+.Sh SEE ALSO
+.Xr free 1 ,
+.Xr w 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The options follow the program of the procps tools.

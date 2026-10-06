@@ -1,0 +1,84 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PMAP 1
+.Os
+.Sh NAME
+.Nm pmap
+.Nd report the memory map of processes
+.Sh SYNOPSIS
+.Nm
+.Op Fl dqpxX
+.Op Fl A Ar low Ns Op , Ns Ar high
+.Op Fl c
+.Op Fl C Ar file
+.Op Fl n
+.Op Fl N Ar file
+.Ar pid ...
+.Nm
+.Fl V
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the memory map of each process
+.Ar pid :
+the address ranges that it has, with the size, the permissions and the file
+that they come from.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Xo
+.Fl A Ar low Ns Op , Ns Ar high ,
+.Fl \-range Ns = Ns Ar low Ns Op , Ns Ar high
+.Xc
+Show only the mappings in this range of addresses.
+.It Fl c , Fl \-read-rc
+Read the default configuration file.
+.It Fl C Ar file , Fl \-read-rc-from Ns = Ns Ar file
+Read the configuration file
+.Ar file .
+.It Fl d , Fl \-device
+Show the format with the device and the offset.
+.It Fl h , Fl \-help
+Print the usage text.
+.It Fl N Ar file , Fl \-create-rc-to Ns = Ns Ar file
+Write the default configuration to
+.Ar file ,
+and exit.
+No process is given.
+.It Fl n , Fl \-create-rc
+Write the default configuration to the default file, and exit.
+No process is given.
+.It Fl p , Fl \-show-path
+Show the whole path of the file of each mapping.
+.It Fl q , Fl \-quiet
+Do not print the header and the footer.
+.It Fl V , Fl \-version
+Print the version.
+.It Fl X
+Show more details.
+The columns depend on what
+.Pa /proc/ Ns Ar pid Ns Pa /smaps
+has.
+.It Fl XX
+Show everything that the kernel gives.
+.It Fl x , Fl \-extended
+Show the resident size and the amounts of memory that are dirty.
+.El
+.Sh FILES
+.Bl -tag -width "/proc/PID/smaps" -compact
+.It Pa /proc/ Ns Ar pid Ns Pa /maps
+.It Pa /proc/ Ns Ar pid Ns Pa /smaps
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ pmap -x 1
+.Sh SEE ALSO
+.Xr ps 1 ,
+.Xr top 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The options are those of the program of the procps tools, as in its manual.

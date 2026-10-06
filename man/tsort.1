@@ -1,0 +1,41 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TSORT 1
+.Os
+.Sh NAME
+.Nm tsort
+.Nd topological sort
+.Sh SYNOPSIS
+.Nm
+.Op Ar file
+.Sh DESCRIPTION
+The
+.Nm
+utility reads pairs of names separated by white space, from
+.Ar file
+or from the standard input, and writes the names, each once, in an order in
+which for every pair the first name is before the second one.
+A pair of the same name twice only makes the name known.
+.Pp
+If the pairs contain a cycle, the utility reports an error and prints the
+pairs that it found to be in the cycle.
+The utility has no options.
+.Sh EXIT STATUS
+.Ex -std
+The status is 1 when the input has a cycle or an odd number of names.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ printf 'a b\eb c\en' | tsort
+a
+b
+c
+.Ed
+.Sh SEE ALSO
+.Xr sort 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+None known.

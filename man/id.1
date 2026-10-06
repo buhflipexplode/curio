@@ -1,0 +1,73 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt ID 1
+.Os
+.Sh NAME
+.Nm id
+.Nd print user and group IDs
+.Sh SYNOPSIS
+.Nm
+.Op Fl Ggnru
+.Op Ar user
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the user and group identity of
+.Ar user ,
+or of the current process if no
+.Ar user
+is given.
+Without options the output is one line of the form
+.Pp
+.Dl uid=1000(user) gid=1000(user) groups=1000(user),10(wheel)
+.Pp
+The options select one part of the identity and print it alone.
+.Bl -tag -width Ds
+.It Fl G
+Print all group IDs, separated by spaces: the effective group first, then
+the supplementary groups.
+.It Fl g
+Print the effective group ID.
+.It Fl n
+Print names instead of numbers.
+This is used with
+.Fl G ,
+.Fl g
+or
+.Fl u .
+.It Fl r
+Print the real ID instead of the effective ID.
+.It Fl u
+Print the effective user ID.
+.El
+.Pp
+Only one of
+.Fl G ,
+.Fl g
+and
+.Fl u
+can be given.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print the name of the effective user:
+.Pp
+.Dl $ id -un
+.Sh SEE ALSO
+.Xr groups 1 ,
+.Xr logname 1 ,
+.Xr whoami 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The options
+.Fl a ,
+.Fl P
+and the long names of the GNU program are not accepted.
+The option
+.Fl Z ,
+which prints the security context, is not available unless curio is built with
+that support; the Curve Linux build has none.

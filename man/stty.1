@@ -1,0 +1,86 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt STTY 1
+.Os
+.Sh NAME
+.Nm stty
+.Nd show or set the settings of a terminal
+.Sh SYNOPSIS
+.Nm
+.Op Fl ag
+.Op Fl F Ar device
+.Op Ar setting ...
+.Sh DESCRIPTION
+The
+.Nm
+utility shows or sets the parameters of the terminal on its standard input.
+Without options and without settings it prints the settings that differ from
+the values of
+.Ql sane .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Print all the current settings.
+.It Fl F Ar device
+Use
+.Ar device
+and not the standard input.
+.It Fl g
+Print all the current settings in a form that can be given to
+.Nm
+later as the settings.
+.El
+.Pp
+The settings are:
+.Bl -tag -width "line N" -compact -offset indent
+.It Ar name
+a flag of the terminal, as shown by
+.Fl a ;
+a hyphen before the name turns it off
+.It Ar char Ar value
+a special character,
+.Cm intr , quit , erase , kill , eof , eol , eol2 , swtch , start , stop ,
+.Cm susp , rprnt , werase , lnext
+or
+.Cm discard ;
+the value is written
+.Ql ^c
+or
+.Ql undef
+.It Ar number
+the speed of the line, input and output
+.It Cm ispeed Ar number , Cm ospeed Ar number
+the input or the output speed alone
+.It Cm cols Ar number , Cm rows Ar number
+the size of the terminal
+.It Cm line Ar number
+the line discipline
+.It Cm min Ar number , Cm time Ar number
+the minimum number of characters, and the time out (in tenths of a second) of
+a read
+.It Cm speed
+print the speed
+.It Cm size
+print the number of rows and of columns
+.It Cm cooked , raw , evenp , oddp , parity , nl , ek , sane
+combinations of other settings
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Turn off the echo while a password is read:
+.Bd -literal -offset indent
+stty -echo; read -r pw; stty echo
+.Ed
+.Sh SEE ALSO
+.Xr tty 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options and settings it has in common.
+.Sh DIFFERENCES
+The options of the GNU program with long names and a few of its settings, are
+not available.

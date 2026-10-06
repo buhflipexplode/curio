@@ -1,0 +1,92 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PRINTF 1
+.Os
+.Sh NAME
+.Nm printf
+.Nd format and print data
+.Sh SYNOPSIS
+.Nm
+.Ar format
+.Op Ar argument ...
+.Sh DESCRIPTION
+The
+.Nm
+utility writes the
+.Ar format
+to the standard output, and replaces the conversions in it by the
+.Ar argument
+operands, as the C function
+.Xr printf 3
+does.
+If there are more arguments than conversions, the format is used again for
+the rest of them.
+A missing argument is taken as an empty string or as 0.
+.Pp
+The conversions
+.Cm c ,
+.Cm d ,
+.Cm e ,
+.Cm E ,
+.Cm f ,
+.Cm g ,
+.Cm G ,
+.Cm i ,
+.Cm o ,
+.Cm s ,
+.Cm u ,
+.Cm x
+and
+.Cm X
+are available, with the flags, the width and the precision of
+.Xr printf 3 .
+The conversion
+.Cm b
+prints an argument with its backslash sequences resolved.
+A
+.Ql %%
+prints a percent sign.
+An argument of a numeric conversion can be in decimal, octal
+.Pq leading Ql 0
+or hexadecimal
+.Pq leading Ql 0x ,
+or a character in single or double quotes, which gives its code.
+.Pp
+These backslash sequences in the format are understood:
+.Bl -tag -width "\e0NNN" -compact -offset indent
+.It Ic \ea , Ic \eb , Ic \ee , Ic \ef , Ic \en , Ic \er , Ic \et , Ic \ev
+the control characters
+.It Ic \e\e
+a backslash
+.It Ic \eNNN
+the byte with the octal value NNN
+.It Ic \exHH
+the byte with the hexadecimal value HH
+.El
+.Pp
+The utility has no options.
+.Sh EXIT STATUS
+The
+.Nm
+utility exits 0 on success, and 1 if an argument is not valid for its
+conversion, or on another error.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ printf '%s has %d files\en' "$dir" 3
+$ printf '%05.1f\en' 3.14159
+003.1
+.Ed
+.Sh SEE ALSO
+.Xr echo 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+Most shells have a built-in
+.Nm
+that is used in place of this program.
+The GNU extension
+.Cm %q
+is not available.

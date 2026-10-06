@@ -1,0 +1,83 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CHGRP 1
+.Os
+.Sh NAME
+.Nm chgrp
+.Nd change the group of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl RHLP
+.Op Fl cfhv
+.Op Fl \-from Ns = Ns Ar group
+.Ar group
+.Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility changes the group of each
+.Ar file
+to
+.Ar group ,
+which is a group name or a number.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c , Fl \-changes
+Print a line for each file whose group changes.
+.It Fl f , Fl \-silent , Fl \-quiet
+Do not print most error messages.
+.It Fl h , Fl \-no-dereference
+Change a symbolic link itself and not the file it points to.
+.It Fl H
+With
+.Fl R ,
+change the target of a symbolic link that is given on the command line.
+.It Fl L
+With
+.Fl R ,
+change the targets of all symbolic links.
+.It Fl P
+With
+.Fl R ,
+change the links and do not follow them.
+This is the default.
+.It Fl R , Fl \-recursive
+Change the files in the directories that are given, and the files below them.
+This implies
+.Fl h .
+.It Fl v , Fl \-verbose
+Print a line for each file that is looked at.
+.It Fl \-from Ns = Ns Ar group
+Only change files that currently have this group.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ chgrp -R staff /srv/project
+.Sh SEE ALSO
+.Xr chmod 1 ,
+.Xr chown 1 ,
+.Xr ls 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl H ,
+.Fl L ,
+.Fl P ,
+.Fl R
+and
+.Fl h .
+The other options are extensions.
+.Sh DIFFERENCES
+The GNU program has
+.Fl \-reference ,
+.Fl \-dereference
+and the options
+.Fl \-preserve-root
+and
+.Fl \-no-preserve-root .
+curio does not accept them.

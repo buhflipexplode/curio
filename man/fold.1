@@ -1,0 +1,55 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt FOLD 1
+.Os
+.Sh NAME
+.Nm fold
+.Nd wrap long lines
+.Sh SYNOPSIS
+.Nm
+.Op Fl bs
+.Op Fl w Ar width
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility copies its input to the standard output and inserts a newline into
+each line that is longer than
+.Ar width
+columns.
+Without a
+.Ar file
+it reads the standard input.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b
+Count bytes instead of display columns of UTF-8 characters.
+.It Fl s
+Break at the last white space that fits in the width, if there is any, instead
+of exactly at the width.
+.It Fl w Ar width
+Set the maximum line length.
+The default is 80.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ fold -s -w 72 README
+.Sh SEE ALSO
+.Xr expand 1 ,
+.Xr fmt 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program accepts the width as a number
+.Pf ( Fl 72 )
+and the long names
+.Fl \-bytes ,
+.Fl \-spaces
+and
+.Fl \-width .
+curio accepts only the options above.

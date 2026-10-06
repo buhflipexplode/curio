@@ -1,0 +1,129 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt INSTALL 1
+.Os
+.Sh NAME
+.Nm install
+.Nd copy files and set their attributes
+.Sh SYNOPSIS
+.Nm
+.Op Fl bCcDdpsTv
+.Op Fl g Ar group
+.Op Fl m Ar mode
+.Op Fl o Ar owner
+.Op Fl S Ar suffix
+.Op Fl \-strip-program Ns = Ns Ar program
+.Op Fl t Ar directory
+.Ar source ...
+.Op Ar target
+.Nm
+.Fl d
+.Op Ar option ...
+.Ar directory ...
+.Sh DESCRIPTION
+The
+.Nm
+utility copies each
+.Ar source
+to
+.Ar target ,
+and sets the mode and the owner of the copy.
+With two operands the
+.Ar target
+is the name of the copy, or a directory to put it in.
+With more operands the last one is a directory, and with
+.Fl t
+all the operands are sources.
+.Pp
+An existing target is removed and made again, so that a program that is
+running can be replaced.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b , Fl \-backup Ns Op = Ns Ar control
+Back up an existing target, with the suffix
+.Ql ~
+or the one of
+.Fl S ,
+or with a number.
+.Ar control
+is
+.Cm none ,
+.Cm numbered ,
+.Cm existing
+or
+.Cm simple .
+.It Fl C , Fl \-compare
+Do not copy a file whose target has the same data, mode and owner.
+.It Fl c
+Ignored.
+.It Fl D , Fl \-create-leading
+Make the missing leading directories of the target (all of the directory with
+.Fl t ) .
+.It Fl d , Fl \-directory
+Make the operands directories, with their parents, as
+.Ql mkdir -p
+does, and set the attributes.
+.It Fl g Ar group , Fl \-group Ns = Ns Ar group
+Set the group of the copy.
+.It Fl m Ar mode , Fl \-mode Ns = Ns Ar mode
+Set the permission bits of the copy.
+The default is 755.
+The umask does not change it, and set-user-ID, set-group-ID and sticky bits
+can be given.
+.It Fl o Ar owner , Fl \-owner Ns = Ns Ar owner
+Set the owner of the copy.
+.It Fl p , Fl \-preserve-timestamps
+Give the copy the times of the source.
+.It Fl S Ar suffix , Fl \-suffix Ns = Ns Ar suffix
+The suffix of backup files.
+.It Fl s , Fl \-strip
+Strip the copy by running
+.Xr strip 1 ,
+or the program of
+.Fl \-strip-program .
+.It Fl T , Fl \-no-target-directory
+Treat the target as a file always.
+.It Fl t Ar directory , Fl \-target-directory Ns = Ns Ar directory
+Copy all the sources into this directory.
+.It Fl v , Fl \-verbose
+Print a line for each file.
+.It Fl \-strip-program Ns = Ns Ar program
+The program for
+.Fl s .
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "SIMPLE_BACKUP_SUFFIX"
+.It Ev SIMPLE_BACKUP_SUFFIX
+The suffix of backups.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Install a program and a library:
+.Bd -literal -offset indent
+install -m 755 tool /usr/bin/tool
+install -D -m 644 libx.so /usr/lib/libx.so
+.Ed
+.Sh SEE ALSO
+.Xr chmod 1 ,
+.Xr chown 1 ,
+.Xr cp 1 ,
+.Xr mkdir 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The GNU program has
+.Fl P
+(preserve context) and
+.Fl Z
+and
+.Fl \-debug .
+curio does not accept them.
+In curio
+.Nm
+is a program of its own, and not part of
+.Xr cp 1 ,
+as it was in earlier versions.

@@ -1,0 +1,70 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt REALPATH 1
+.Os
+.Sh NAME
+.Nm realpath
+.Nd print the canonical absolute path of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl LPemqsz
+.Op Fl R Ar directory
+.Op Fl \-relative-base Ns = Ns Ar directory
+.Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility prints, for each
+.Ar file ,
+its absolute path with no
+.Ql \&. ,
+.Ql \&..
+and, unless
+.Fl s
+is given, no symbolic link in it.
+All but the last component of the path must exist unless
+.Fl m
+is given.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl e , Fl \-canonicalize-existing
+Every component of the path must exist.
+.It Fl L , Fl \-logical
+Resolve
+.Ql \&..
+before the symbolic links.
+.It Fl m , Fl \-canonicalize-missing
+Components of the path may be missing.
+.It Fl P , Fl \-physical
+Resolve the symbolic links first (the default).
+.It Fl q , Fl \-quiet
+Do not print error messages.
+.It Fl R Ar directory , Fl \-relative-to Ns = Ns Ar directory
+Print the path relative to
+.Ar directory .
+.It Fl s , Fl \-strip , Fl \-no-symlinks
+Do not resolve symbolic links.
+.It Fl z , Fl \-zero
+End each output item with a NUL byte instead of a newline.
+.It Fl \-relative-base Ns = Ns Ar directory
+Print the path relative to
+.Ar directory
+if it is below it, and an absolute path if not.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ realpath --relative-to=/usr /usr/lib
+lib
+.Ed
+.Sh SEE ALSO
+.Xr pwd 1 ,
+.Xr readlink 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

@@ -1,0 +1,205 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt DATE 1
+.Os
+.Sh NAME
+.Nm date
+.Nd print or set the date and time
+.Sh SYNOPSIS
+.Nm
+.Op Fl uR
+.Op Fl I Ns Op Ar precision
+.Op Fl \-rfc-3339 Ns = Ns Ar precision
+.Op Fl d Ar date | Fl f Ar file | Fl r Ar file
+.Op Fl D Ar format
+.Op Cm + Ns Ar format
+.Nm
+.Op Fl u
+.Op Fl D Ar format
+.Fl s Ar date
+.Nm
+.Op Fl u
+.Op Ar MMDDhhmm[[CC]YY][.ss]
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the current date and time, or the time that an option selects, in
+the format of the operand that starts with a plus sign.
+With
+.Fl s ,
+or with an operand in the form of the last synopsis line, it sets the clock of
+the system.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl D Ar format
+The format that
+.Fl d
+or the operand reads, as an
+.Xr strptime 3
+string, instead of the default.
+.It Fl d Ar date , Fl \-date Ns = Ns Ar date
+Print
+.Ar date
+instead of the current time.
+The date is read in many forms, see
+.Sx Input formats .
+.It Fl f Ar file , Fl \-file Ns = Ns Ar file
+Print the time of each line of
+.Ar file ,
+as with
+.Fl d .
+.It Xo
+.Fl I Ns Op Ar precision ,
+.Fl \-iso-8601 Ns Op = Ns Ar precision
+.Xc
+Print in the ISO 8601 form.
+.Ar precision
+is
+.Cm d
+(date only, the default),
+.Cm h
+(hours),
+.Cm m
+(minutes),
+.Cm s
+(seconds) or
+.Cm n
+(nanoseconds).
+.It Fl R , Fl \-rfc-email
+Print in the form of RFC 5322, as
+.Ql Thu, 02 Jan 2020 03:04:05 +0000 .
+.It Fl r Ar file , Fl \-reference Ns = Ns Ar file
+Print the time of last modification of
+.Ar file .
+.It Fl s Ar date , Fl \-set Ns = Ns Ar date
+Set the clock to
+.Ar date .
+.It Fl u , Fl \-utc , Fl \-universal
+Use UTC and not the local time zone.
+.It Fl \-rfc-3339 Ns = Ns Ar precision
+Print in the form of RFC 3339.
+.Ar precision
+is
+.Cm date ,
+.Cm seconds
+or
+.Cm ns .
+.El
+.Pp
+The options
+.Fl d ,
+.Fl f ,
+.Fl r
+and
+.Fl s
+cannot be combined.
+.Ss Input formats
+A date for
+.Fl d
+and
+.Fl s
+can be written as:
+.Bl -tag -width "YYYY-MM-DD hh:mm:ss" -compact -offset indent
+.It Ql @ Ns Ar seconds
+the number of seconds since 1970-01-01 00:00:00 UTC, with an optional
+fraction
+.It Ql YYYY-MM-DD hh:mm:ss
+the ISO 8601 form; the time part is optional
+.It Ql hh:mm:ss
+a time today, in 24 hour form
+.It Ql Jan 2 2020 , 2 Jan 2020 , 01/02/2020 , 20200102
+a date with month names, or with slashes, or in eight digits
+.It Ql now , yesterday , tomorrow , noon , midnight
+words for times
+.It Ql Monday , next monday
+a day of the week
+.It Ql +1 day , 3 weeks ago , next month
+a time relative to the rest of the string
+.El
+.Pp
+A time zone can follow: a name such as
+.Ql UTC ,
+or an offset such as
+.Ql -0800 .
+A fraction of a second can be added.
+A date that does not exist, like
+.Ql 2021-02-29 ,
+is an error.
+The form
+.Ql MMDDhhmm[[CC]YY][.ss]
+of POSIX is accepted for setting the clock.
+The input can start with
+.Ql TZ="name"
+to give the zone of the input separately from the output zone.
+.Ss Output format
+The operand
+.Cm + Ns Ar format
+is printed with these conversions, among the others of
+.Xr strftime 3 :
+.Bl -tag -width "%XXX" -compact -offset indent
+.It Cm \&%%
+a percent sign
+.It Cm \&%a , Cm \&%A
+the name of the day of the week, short and long
+.It Cm \&%b , Cm \&%B
+the name of the month, short and long
+.It Cm \&%d , Cm \&%e
+the day of the month
+.It Cm \&%F
+.Ql %Y-%m-%d
+.It Cm \&%H , Cm \&%M , Cm \&%S
+hours, minutes and seconds
+.It Cm \&%N
+nanoseconds
+.It Cm \&%s
+seconds since the epoch
+.It Cm \&%T
+.Ql %H:%M:%S
+.It Cm \&%Y , Cm \&%m
+the year and the month
+.It Cm \&%z , Cm \&%:z
+the zone as
+.Ql -0800
+and as
+.Ql -08:00
+.It Cm \&%Z
+the name of the zone
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ date +%Y-%m-%d
+2026-11-25
+$ date -u -d @0 -I
+1970-01-01
+$ date -d 'next friday' +%F
+.Ed
+.Sh SEE ALSO
+.Xr touch 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the operand
+.Cm + Ns Ar format ,
+the option
+.Fl u
+and the setting of the time.
+The other options are extensions.
+.Sh DIFFERENCES
+With
+.Fl d ,
+a string that has an explicit date and also a word such as
+.Ql next friday
+applies the word; GNU ignores it (the date
+.Ql 2020-01-01 next friday
+is 2020-01-01).
+The GNU option
+.Fl \-debug
+is not accepted.
+.Fl \-version
+prints the version of curio and not that of GNU
+.Nm .

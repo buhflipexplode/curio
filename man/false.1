@@ -1,0 +1,38 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt FALSE 1
+.Os
+.Sh NAME
+.Nm false
+.Nd do nothing, unsuccessfully
+.Sh SYNOPSIS
+.Nm
+.Op Ar argument ...
+.Sh DESCRIPTION
+The
+.Nm
+utility ignores its arguments and exits with status 1.
+It writes nothing.
+It is used in shell scripts where a command that always fails is needed.
+.Sh EXIT STATUS
+The
+.Nm
+utility always exits 1.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+if false; then echo "not reached"; fi
+.Ed
+.Sh SEE ALSO
+.Xr test 1 ,
+.Xr true 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+None.
+Unlike the GNU program, curio's
+.Nm
+does not print a usage text for
+.Fl \-help .

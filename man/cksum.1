@@ -1,0 +1,88 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CKSUM 1
+.Os
+.Sh NAME
+.Nm cksum
+.Nd print checksums and sizes of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl HILNP
+.Op Fl a Ar algorithm
+.Op Fl \-untagged
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility computes a checksum for each
+.Ar file ,
+or for the standard input.
+By default it prints the CRC checksum of POSIX, as a decimal number, then the
+size of the file in bytes, and the name of the file.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a Ar algorithm , Fl \-algorithm Ns = Ns Ar algorithm
+Use another algorithm:
+.Bl -tag -width "sha224" -compact -offset indent
+.It Cm crc
+the CRC of POSIX (the default)
+.It Cm crc32b
+the CRC-32 of the zlib library
+.It Cm sysv
+the checksum of System V
+.It Cm bsd
+the checksum of BSD
+.It Cm md5 , sha1 , sha224 , sha256 , sha384 , sha512
+the digests of the programs of the same names
+.El
+.Pp
+The digests are printed in the BSD style,
+.Ql SHA256 (FILE) = HASH ,
+unless
+.Fl \-untagged
+is given, which prints
+.Ql HASH\ \ FILE .
+.It Fl H
+Print the checksum in hexadecimal and not in decimal.
+.It Fl I
+Do not invert the checksum at the end.
+.It Fl L
+Use the little endian byte order.
+The default is big endian.
+.It Fl N
+Do not include the length in the calculation, and do not print it.
+.It Fl P
+Invert the checksum at the start.
+.It Fl \-untagged
+Print the digests of
+.Fl a
+without the tag.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ cksum file
+2418082923 2 file
+.Ed
+.Sh SEE ALSO
+.Xr md5sum 1 ,
+.Xr sha256sum 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the output with no options.
+The options are extensions.
+.Sh DIFFERENCES
+The GNU program has the options
+.Fl c ,
+.Fl \-check ,
+.Fl \-raw ,
+and the algorithms
+.Cm blake2b
+and
+.Cm sm3 .
+curio does not.

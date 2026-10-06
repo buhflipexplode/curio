@@ -1,0 +1,51 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt WHICH 1
+.Os
+.Sh NAME
+.Nm which
+.Nd locate a command in the search path
+.Sh SYNOPSIS
+.Nm
+.Op Fl a
+.Ar name ...
+.Sh DESCRIPTION
+The
+.Nm
+utility searches the directories of the variable
+.Ev PATH
+for an executable file of each given
+.Ar name ,
+and prints the path of the first one it finds.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Print every match in
+.Ev PATH ,
+not only the first.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "PATH"
+.It Ev PATH
+The list of directories to search.
+.El
+.Sh EXIT STATUS
+The
+.Nm
+utility exits 0 if every
+.Ar name
+was found, and 1 if one or more were not.
+.Sh EXAMPLES
+.Dl $ which -a sh
+.Sh SEE ALSO
+.Xr env 1 ,
+.Xr test 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+For a portable test in scripts use the shell built-in
+.Ic command -v .
+.Sh DIFFERENCES
+None known.

@@ -1,0 +1,96 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt WC 1
+.Os
+.Sh NAME
+.Nm wc
+.Nd count lines, words and bytes
+.Sh SYNOPSIS
+.Nm
+.Op Fl clLmw
+.Op Fl \-total Ns = Ns Ar when
+.Op Fl \-files0-from Ns = Ns Ar file
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility counts the lines, words and bytes of each
+.Ar file ,
+or of the standard input, and prints one line for each file, with the counts
+and the name of the file.
+When more than one file is counted, a line with the totals follows.
+A word is a run of characters that are not white space.
+.Pp
+Without options the counts printed are lines, words and bytes, in this order.
+With options, only the counts asked for are printed, always in the order
+lines, words, characters, bytes, longest line.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c , Fl \-bytes
+Print the number of bytes.
+.It Fl l , Fl \-lines
+Print the number of newline characters.
+.It Fl L , Fl \-max-line-length
+Print the length of the longest line.
+.It Fl m , Fl \-chars
+Print the number of characters.
+Characters are decoded as UTF-8, whatever the locale is.
+.It Fl w , Fl \-words
+Print the number of words.
+.It Fl \-files0-from Ns = Ns Ar file
+Read the names of the files to count from
+.Ar file ,
+where they are separated by NUL bytes.
+A
+.Ar file
+of
+.Ql -
+is the standard input.
+.It Fl \-total Ns = Ns Ar when
+Control the line with the totals:
+.Ql auto
+(the default) prints it when more than one file is counted,
+.Ql always
+prints it also for one file,
+.Ql only
+prints it and no other line, and
+.Ql never
+does not print it.
+.El
+.Pp
+The numbers are padded to the width of the digits of the total size of the
+files (7 for the standard input and for files that are not regular).
+With a single file and a single count, no padding is done.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Count the lines of a file:
+.Pp
+.Dl $ wc -l /etc/passwd
+.Pp
+Count the lines of every file found by
+.Xr find 1 :
+.Pp
+.Dl $ find . -name '*.c' -print0 | wc -l --files0-from=-
+.Sh SEE ALSO
+.Xr cut 1 ,
+.Xr od 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl c ,
+.Fl l ,
+.Fl m
+and
+.Fl w .
+The other options are extensions.
+.Sh DIFFERENCES
+curio always uses a UTF-8 character type, so that
+.Fl m
+counts characters also with
+.Ev LC_ALL=C ,
+where the GNU program counts bytes.

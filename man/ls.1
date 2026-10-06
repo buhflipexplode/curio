@@ -1,0 +1,314 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt LS 1
+.Os
+.Sh NAME
+.Nm ls
+.Nd list directory contents
+.Sh SYNOPSIS
+.Nm
+.Op Fl 1ABCFHLNQRSUXZabcdfghiklmnopqrstuvx
+.Op Fl w Ar columns
+.Op Fl I Ar pattern
+.Op Fl \-block-size Ns = Ns Ar size
+.Op Fl \-color Ns Op = Ns Ar when
+.Op Fl \-hide Ns = Ns Ar pattern
+.Op Fl \-sort Ns = Ns Ar word
+.Op Fl \-time Ns = Ns Ar word
+.Op Fl \-time-style Ns = Ns Ar style
+.Op Ar file ...
+.Sh DESCRIPTION
+For each
+.Ar file
+that is not a directory the
+.Nm
+utility prints its name and the information that the options select.
+For each directory it prints the names of the files in it.
+Without an operand it lists the current directory.
+Names that start with a dot are not listed unless
+.Fl a
+or
+.Fl A
+is given.
+The names are sorted by name, unless an option says otherwise.
+.Pp
+The output goes in columns if it is a terminal and one name to a line if it
+is not.
+.Ss What to list
+.Bl -tag -width Ds
+.It Fl A
+List all files except
+.Ql \&.
+and
+.Ql \&.. .
+.It Fl a
+List all files, including those whose name starts with a dot.
+.It Fl B
+Do not list files whose names end in
+.Ql ~ .
+.It Fl d
+List a directory itself and not what is in it.
+.It Fl f
+Do not sort, and do not filter: list all files in the order of the directory.
+.It Fl H
+Follow symbolic links that are given on the command line.
+.It Fl I Ar pattern , Fl \-ignore Ns = Ns Ar pattern
+Do not list files whose name matches the shell pattern.
+.It Fl L
+Follow all symbolic links.
+.It Fl R
+List the subdirectories too, one after the other.
+Directories are titled by their names as typed on the command line.
+.It Fl \-show-control-chars
+Accepted, and has no effect: the names are printed as they are unless
+.Fl b
+or
+.Fl q
+is given.
+.It Fl \-hide Ns = Ns Ar pattern
+Like
+.Fl I ,
+but not applied when
+.Fl a
+or
+.Fl A
+is given.
+.El
+.Ss How to print the names
+.Bl -tag -width Ds
+.It Fl b
+Print characters that do not print as C style escapes.
+.It Fl F
+Add a character to each name that tells the type:
+.Ql /
+for a directory,
+.Ql *
+for an executable file,
+.Ql @
+for a symbolic link,
+.Ql |
+for a FIFO.
+.It Fl i
+Print the inode number before each name.
+.It Fl N
+Do not escape or change the names, even for a terminal.
+.It Fl p
+Add
+.Ql /
+to the names of directories.
+.It Fl Q
+Put the names in double quotes.
+.It Fl q
+Print characters that do not print as
+.Ql \&? .
+.It Fl s
+Print the space that a file uses, in units of the block size, before each name.
+.It Fl Z
+Print the security context of each file.
+.It Fl \-color Ns Op = Ns Ar when
+Color the names by the type of the file.
+.Ar when
+is
+.Ql always
+(the default if the option is given without a value),
+.Ql auto
+(only if the output is a terminal) or
+.Ql never .
+The colors are: executable green, set-user-ID red, sticky directory on green,
+device yellow, symbolic link turquoise (red if broken), directory blue and
+socket purple.
+Without this option there is no color.
+.It Fl \-block-size Ns = Ns Ar size
+The unit of the sizes of
+.Fl s .
+The default is 1024.
+.It Fl k
+Set the block size back to 1024.
+.It Fl h
+Print sizes with the suffixes K, M, G... in powers of 1024.
+.It Fl \-si
+The same as
+.Fl h ,
+in powers of 1000.
+.El
+.Ss The layout
+.Bl -tag -width Ds
+.It Fl 1
+One name to a line.
+.It Fl C
+Columns, sorted down.
+.It Fl x
+Columns, sorted across.
+.It Fl m
+Names separated by commas, filling the lines.
+.It Fl w Ar columns
+Set the width of the lines.
+The default is the width of the terminal, or 80.
+.It Fl l
+Long format: one line for each file, with the type and the mode, the number of
+links, the owner, the group, the size in bytes, the time, and the name
+(followed by
+.Ql " -> "
+and the target for a symbolic link).
+A total of the blocks is printed above the lines for a directory.
+Given twice
+.Pq Fl ll ,
+or with
+.Fl \-full-time ,
+the times have nanoseconds.
+.It Fl g
+Like
+.Fl l ,
+without the owner.
+.It Fl o
+Like
+.Fl l ,
+without the group.
+.It Fl n
+Like
+.Fl l ,
+with user and group IDs as numbers.
+.It Fl \-full-time
+Same as
+.Fl l \-time-style Ns = Ns Cm full-iso .
+.It Fl \-time-style Ns = Ns Ar style
+The format of the times of the long format:
+.Bl -tag -width "+FORMAT" -compact -offset indent
+.It Cm full-iso
+the full date with nanoseconds and a zone
+.It Cm long-iso
+year, month, day, hour, minute (the default)
+.It Cm iso
+month, day, hour, minute, and the year for old files
+.It Cm locale
+the form of the C library, such as
+.Ql Jan\ \ 1\ \ 2020
+.It Cm + Ns Ar FORMAT
+a
+.Xr strftime 3
+format
+.El
+.El
+.Ss The order
+.Bl -tag -width Ds
+.It Fl c
+Sort by the time of the last change of the status, and show that time with
+.Fl l .
+.It Fl r
+Reverse the order.
+.It Fl S
+Sort by size, the largest first.
+.It Fl t
+Sort by time, the newest first.
+.It Fl U
+Do not sort.
+.It Fl u
+Sort by the time of the last access, and show that time with
+.Fl l .
+.It Fl v
+Sort by name with the numbers in them taken as numbers (natural order).
+.It Fl X
+Sort by the extension of the name.
+.It Fl \-group-directories-first
+List directories before the other files.
+.It Fl \-sort Ns = Ns Ar word
+Sort by
+.Ar word ,
+or by several words separated by commas, with the name as the last key:
+.Cm none ,
+.Cm size ,
+.Cm time ,
+.Cm version ,
+.Cm extension ,
+.Cm ctime ,
+.Cm atime .
+.It Fl \-time Ns = Ns Ar word
+The time to show and to sort by:
+.Cm atime ,
+.Cm access
+and
+.Cm use
+for the access time,
+.Cm ctime
+and
+.Cm status
+for the change time,
+.Cm mtime
+for the modification time, and
+.Cm birth .
+.El
+.Pp
+In the long format the time that is shown is the one that
+.Fl c
+or
+.Fl u
+chose.
+To sort by that time as well, use
+.Fl ltc
+or
+.Fl ltu .
+.Sh EXIT STATUS
+The
+.Nm
+utility exits 0 on success, and 2 when a file could not be accessed, or
+another error occurred.
+.Sh EXAMPLES
+List a directory, long, with the newest files first:
+.Pp
+.Dl $ ls -lt
+.Pp
+List all files with sizes that people can read:
+.Pp
+.Dl $ ls -lah
+.Sh SEE ALSO
+.Xr dir 1 ,
+.Xr du 1 ,
+.Xr stat 1 ,
+.Xr vdir 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl 1 ,
+.Fl A ,
+.Fl C ,
+.Fl F ,
+.Fl H ,
+.Fl L ,
+.Fl R ,
+.Fl S ,
+.Fl a ,
+.Fl c ,
+.Fl d ,
+.Fl f ,
+.Fl g ,
+.Fl i ,
+.Fl k ,
+.Fl l ,
+.Fl m ,
+.Fl n ,
+.Fl o ,
+.Fl p ,
+.Fl q ,
+.Fl r ,
+.Fl s ,
+.Fl t ,
+.Fl u ,
+.Fl x .
+The other options are extensions.
+.Sh DIFFERENCES
+The default time style is the ISO form of
+.Fl \-time-style Ns = Ns Cm long-iso
+and not the one of the GNU program, which depends on the locale and age of
+the file.
+.Fl \-time-style Ns = Ns Cm locale
+prints the form of the GNU program,
+.Ql Jan\ \ 1\ \ 2020 .
+The widths of the columns of
+.Fl C
+with
+.Fl w
+agree with the GNU program in the cases that were compared, and may differ by
+one column when the names fit the width exactly.

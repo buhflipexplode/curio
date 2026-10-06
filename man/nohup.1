@@ -1,0 +1,61 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt NOHUP 1
+.Os
+.Sh NAME
+.Nm nohup
+.Nd run a command that ignores hangup signals
+.Sh SYNOPSIS
+.Nm
+.Ar command
+.Op Ar argument ...
+.Sh DESCRIPTION
+The
+.Nm
+utility runs
+.Ar command
+with the hangup signal
+.Pq Dv SIGHUP
+ignored, so the command keeps running when the terminal it was started from is
+closed.
+.Pp
+If the standard input is a terminal, it is redirected from
+.Pa /dev/null .
+If the standard output is a terminal, the output is appended to the file
+.Pa nohup.out
+in the current directory, or, if that file cannot be created there, in
+.Pa $HOME/nohup.out .
+.Sh FILES
+.Bl -tag -width "nohup.out" -compact
+.It Pa nohup.out
+the output of the command when it would go to a terminal
+.It Pa $HOME/nohup.out
+the same, when the current directory does not allow it
+.El
+.Sh EXIT STATUS
+If
+.Ar command
+runs, the exit status of the utility is the one of the command.
+Otherwise it is one of:
+.Bl -tag -width Ds -compact
+.It 125
+An error in the arguments or in the setup of
+.Nm
+itself.
+.It 126
+The command was found and cannot be run.
+.It 127
+The command was not found.
+.El
+.Sh EXAMPLES
+.Dl $ nohup ./long-job >job.log 2>&1 &
+.Sh SEE ALSO
+.Xr nice 1 ,
+.Xr timeout 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+None known.

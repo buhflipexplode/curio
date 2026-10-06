@@ -1,0 +1,65 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt COMM 1
+.Os
+.Sh NAME
+.Nm comm
+.Nd compare two sorted files line by line
+.Sh SYNOPSIS
+.Nm
+.Op Fl 123
+.Ar file1
+.Ar file2
+.Sh DESCRIPTION
+The
+.Nm
+utility reads two files whose lines are sorted, and writes three columns:
+the lines that only
+.Ar file1
+has, the lines that only
+.Ar file2
+has, and the lines that both have.
+The second column is indented by one tab, and the third by two.
+A
+.Ar file
+of
+.Ql -
+is the standard input.
+.Pp
+The options suppress columns:
+.Bl -tag -width Ds
+.It Fl 1
+Do not print the lines that are only in
+.Ar file1 .
+.It Fl 2
+Do not print the lines that are only in
+.Ar file2 .
+.It Fl 3
+Do not print the lines that are in both files.
+.El
+.Pp
+If the input is not sorted, the output is not meaningful.
+The utility does not check for this.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print the lines that only the second file has:
+.Pp
+.Dl $ comm -13 old.txt new.txt
+.Sh SEE ALSO
+.Xr cut 1 ,
+.Xr uniq 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program has
+.Fl \-check-order ,
+.Fl \-nocheck-order ,
+.Fl \-output-delimiter ,
+.Fl \-total
+and
+.Fl z .
+curio accepts none of them, and does not report input that is not sorted.

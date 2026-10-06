@@ -1,0 +1,31 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt SYNC 1
+.Os
+.Sh NAME
+.Nm sync
+.Nd write cached data to disk
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+The
+.Nm
+utility asks the kernel to write all data that is held in memory for the
+file systems to the storage, and does not return until the kernel has done so.
+It takes no options, and ignores any operands.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr dd 1
+.Sh STANDARDS
+The
+.Nm
+utility is specified by
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program accepts file names and the options
+.Fl d
+and
+.Fl f ,
+to flush only those files.
+curio ignores operands and always flushes everything.

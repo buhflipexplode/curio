@@ -1,0 +1,104 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CAT 1
+.Os
+.Sh NAME
+.Nm cat
+.Nd concatenate files and print them
+.Sh SYNOPSIS
+.Nm
+.Op Fl AbeEnstTuv
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility reads each
+.Ar file
+in turn and writes it to the standard output.
+Without a
+.Ar file ,
+or for a
+.Ar file
+of
+.Ql - ,
+it reads the standard input.
+.Pp
+The options are as follows:
+.Bl -tag -width "Fl b , Fl \-number-nonblank"
+.It Fl A , Fl \-show-all
+Same as
+.Fl vET .
+.It Fl b , Fl \-number-nonblank
+Number the output lines that are not empty.
+This overrides
+.Fl n .
+.It Fl e
+Same as
+.Fl vE .
+.It Fl E , Fl \-show-ends
+Print a
+.Ql $
+at the end of each line.
+.It Fl n , Fl \-number
+Number all output lines.
+.It Fl s , Fl \-squeeze-blank
+Replace a run of empty lines by a single empty line.
+.It Fl t
+Same as
+.Fl vT .
+.It Fl T , Fl \-show-tabs
+Print tab characters as
+.Ql ^I .
+.It Fl u
+Copy one byte at a time.
+The output is the same, and it is slower.
+.It Fl v , Fl \-show-nonprinting
+Show characters that do not print.
+Control characters are shown as
+.Ql ^X ,
+and bytes above 127 with the prefix
+.Ql M- .
+Newline and tab are not changed by this option alone.
+.El
+.Sh EXIT STATUS
+.Ex -std
+An unreadable
+.Ar file
+is reported and the utility goes on with the next one, but the exit status
+is then non-zero.
+.Sh EXAMPLES
+Print two files one after the other:
+.Pp
+.Dl $ cat part1 part2 > whole
+.Pp
+Number the lines and show where each line ends:
+.Pp
+.Dl $ cat -nE file
+.Pp
+Copy standard input to a file:
+.Pp
+.Dl $ cat > notes
+.Sh SEE ALSO
+.Xr head 1 ,
+.Xr tac 1 ,
+.Xr tail 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the option
+.Fl u .
+The other options are extensions.
+.Sh DIFFERENCES
+The options
+.Fl e ,
+.Fl t
+and
+.Fl A
+include
+.Fl v ,
+as in the GNU program.
+The option
+.Fl u
+does not change the output; it only makes the copy slower.

@@ -1,0 +1,210 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PS 1
+.Os
+.Sh NAME
+.Nm ps
+.Nd report the status of processes
+.Sh SYNOPSIS
+.Nm
+.Op Fl AacdefHhjLlMmnTwxZ
+.Op Fl C Ar commands
+.Op Fl G Ar groups
+.Op Fl g Ar groups
+.Op Fl k Ar fields
+.Op Fl O Ar fields
+.Op Fl o Ar fields
+.Op Fl P Ar pids
+.Op Fl p Ar pids
+.Op Fl q Ar pids
+.Op Fl s Ar sids
+.Op Fl t Ar ttys
+.Op Fl U Ar users
+.Op Fl u Ar users
+.Nm
+.Op Cm aAcefhjlnuwx
+.Op Cm o Ar fields
+.Op Cm p Ar pids
+.Sh DESCRIPTION
+The
+.Nm
+utility prints a line for each process that matches the selection, with the
+fields of the chosen format.
+Without a selection it shows the processes of the current user that have the
+same terminal as the process itself.
+.Pp
+The options can be given in the form with a hyphen, or, for the letters shown
+in the second line of the synopsis, without it, as BSD style letters:
+.Ql ps aux
+is the same as the command with
+.Fl a ,
+.Fl u
+and
+.Fl x
+in the BSD sense.
+.Cm o
+and
+.Cm p
+take the next argument.
+.Pp
+In the lists that follow an option, the items can be separated by commas.
+.Ss Which processes
+.Bl -tag -width Ds
+.It Fl A , Fl e
+All processes.
+.It Fl a
+Processes that have a terminal and are not session leaders.
+.It Fl C Ar commands
+Processes with these command names (the name of the thread in the kernel).
+.It Fl d
+All processes except session leaders.
+.It Fl G Ar groups , Fl \-Group Ns = Ns Ar groups
+Processes with these real groups.
+.It Fl g Ar groups , Fl \-group Ns = Ns Ar groups
+Processes with these groups.
+.It Fl P Ar pids , Fl \-ppid Ns = Ns Ar pids
+Processes with these parent process IDs.
+.It Fl p Ar pids , Fl q Ar pids , Fl \-pid Ns = Ns Ar pids
+Processes with these IDs.
+.It Fl s Ar sids , Fl \-sid Ns = Ns Ar sids
+Processes in these sessions.
+.It Fl t Ar ttys , Fl \-tty Ns = Ns Ar ttys
+Processes attached to these terminals.
+.It Fl U Ar users , Fl \-User Ns = Ns Ar users
+Processes of these real users.
+.It Fl u Ar users , Fl \-user Ns = Ns Ar users
+Processes of these users (effective).
+.It Fl x
+In the BSD form, also the processes that have no terminal.
+.El
+.Ss What to print
+.Bl -tag -width Ds
+.It Fl f
+A full listing: the fields
+.Cm USER Ns = Ns Cm UID ,
+.Cm PID ,
+.Cm PPID ,
+.Cm C ,
+.Cm STIME ,
+.Cm TTY ,
+.Cm TIME
+and the arguments of the command.
+.It Fl j
+The jobs format: process, group and session IDs, the terminal, the time and
+the command.
+.It Fl l
+A long listing: flags, state, user, IDs, priority, niceness, size, the place
+where the process waits in the kernel, the terminal, the time and the command.
+.It Fl O Ar fields
+Add the fields to the default ones.
+.It Fl o Ar fields
+Print these fields, in place of the default ones.
+The fields are separated by commas or spaces.
+Each field can have a width and a title:
+.Ql name:width=TITLE .
+The name
+.Ql HELP
+lists the fields.
+.It Fl k Ar fields , Fl \-sort Ns = Ns Ar fields
+Sort by these fields; a hyphen before a name reverses the order.
+.It Fl Z
+Include the security label of the process.
+.It Fl H , Fl \-forest
+Meant to show the tree of the processes.
+It is accepted and in this version it does not indent the lines.
+.It Fl h , Fl \-no-headers , Fl \-no-header
+Do not print the line of titles.
+.It Fl L , Fl T
+Show the threads too.
+.It Fl m
+Accepted and has no effect.
+.It Fl M
+Measure the widths of the fields in advance.
+.It Fl n
+Print user and group IDs as numbers.
+.It Fl w
+Do not truncate the fields to the width of the terminal.
+.It Cm c
+In the BSD form: print the name of the command, and not the line.
+.It Cm u
+In the BSD form: the user format, with the user, the CPU and memory use, and
+the start time.
+.El
+.Pp
+The letters
+.Cm e
+and
+.Cm f
+of the BSD form are accepted and ignored.
+.Pp
+The default fields are
+.Cm PID ,
+.Cm TTY ,
+.Cm TIME
+and
+.Cm CMD .
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ ps aux
+$ ps -eo pid,ppid,comm
+$ ps -p 1 -o pid,etime
+.Ed
+.Sh SEE ALSO
+.Xr pgrep 1 ,
+.Xr pstree 1 ,
+.Xr top 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl A ,
+.Fl a ,
+.Fl d ,
+.Fl e ,
+.Fl f ,
+.Fl G ,
+.Fl g ,
+.Fl l ,
+.Fl o ,
+.Fl p ,
+.Fl t ,
+.Fl U
+and
+.Fl u .
+The other options are extensions, taken from the program of the procps tools
+and from BSD.
+.Sh DIFFERENCES
+The names
+.Cm comm ,
+.Cm args ,
+.Cm command ,
+.Cm cmd
+and
+.Cm tty
+of
+.Fl o
+have the meaning and the title of the procps program
+.Pq Cm COMMAND , TT .
+curio has the fields
+.Cm sid ,
+.Cm tpgid ,
+.Cm nlwp ,
+.Cm lwp ,
+.Cm pmem ,
+.Cm start ,
+.Cm lstart
+and
+.Cm start_time .
+The option
+.Fl \-forest
+does not draw a tree, and the column
+.Cm ADDR
+of
+.Fl l
+and the layout of
+.Fl f
+differ from procps in some details.

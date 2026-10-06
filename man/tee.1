@@ -1,0 +1,58 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TEE 1
+.Os
+.Sh NAME
+.Nm tee
+.Nd copy the standard input to files and to the standard output
+.Sh SYNOPSIS
+.Nm
+.Op Fl ai
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility copies its standard input to the standard output, and also to each
+.Ar file .
+A
+.Ar file
+of
+.Ql -
+means the standard output again, so the data is written there a second time.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Append to the files instead of replacing their contents.
+.It Fl i
+Ignore the interrupt signal
+.Pq Dv SIGINT .
+.El
+.Sh EXIT STATUS
+.Ex -std
+A file that cannot be opened is reported, and the others are still written, but
+the exit status is then 1.
+.Sh EXAMPLES
+Show the output of a build and keep a copy:
+.Pp
+.Dl $ make 2>&1 | tee build.log
+.Sh SEE ALSO
+.Xr cat 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program has
+.Fl p
+and
+.Fl \-output-error
+and the long names
+.Fl \-append
+and
+.Fl \-ignore-interrupts .
+curio accepts only
+.Fl a
+and
+.Fl i .

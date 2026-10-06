@@ -1,0 +1,148 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt DD 1
+.Os
+.Sh NAME
+.Nm dd
+.Nd copy and convert data
+.Sh SYNOPSIS
+.Nm
+.Op Ar operand ...
+.Sh DESCRIPTION
+The
+.Nm
+utility copies its input to its output in blocks, and can convert the data on
+the way.
+The options are operands of the form
+.Ar name=value ,
+and there are no
+.Ql -
+options.
+Numbers can have a suffix:
+.Ql k
+or
+.Ql K
+(1024),
+.Ql M ,
+.Ql G
+and so on, and
+.Ql b
+(512).
+.Pp
+The operands are as follows:
+.Bl -tag -width Ds
+.It Cm if= Ns Ar file
+Read from
+.Ar file
+and not from the standard input.
+.It Cm of= Ns Ar file
+Write to
+.Ar file
+and not to the standard output.
+Unless
+.Cm conv=notrunc
+is given, the file is truncated first.
+.It Cm bs= Ns Ar n
+Set the size of the blocks of input and output to
+.Ar n
+bytes.
+The default is 512.
+.It Cm ibs= Ns Ar n
+Set the size of the input blocks.
+.It Cm obs= Ns Ar n
+Set the size of the output blocks.
+.It Cm count= Ns Ar n
+Copy only
+.Ar n
+input blocks.
+.It Cm skip= Ns Ar n
+Skip
+.Ar n
+input blocks before copying.
+.It Cm seek= Ns Ar n
+Skip
+.Ar n
+output blocks before writing.
+.It Cm iflag= Ns Ar flags
+A list of input flags, separated by commas:
+.Bl -tag -width "skip_bytes" -compact
+.It Cm count_bytes
+.Cm count
+is a number of bytes
+.It Cm skip_bytes
+.Cm skip
+is a number of bytes
+.It Cm direct
+bypass the caches
+.El
+.It Cm oflag= Ns Ar flags
+A list of output flags:
+.Bl -tag -width "seek_bytes" -compact
+.It Cm append
+append to the file
+.It Cm direct
+bypass the caches
+.It Cm seek_bytes
+.Cm seek
+is a number of bytes
+.El
+.It Cm conv= Ns Ar conversions
+A list of conversions:
+.Bl -tag -width "notrunc" -compact
+.It Cm excl
+fail if the output file exists
+.It Cm fsync
+flush the output to the disk at the end
+.It Cm noerror
+go on after a read error
+.It Cm nocreat
+fail if the output file does not exist
+.It Cm notrunc
+do not truncate the output file
+.It Cm sparse
+seek over blocks of zeros in the output
+.It Cm sync
+pad short input blocks with zeros
+.El
+.It Cm status= Ns Ar level
+.Ql noxfer
+does not print the transfer rate.
+.Ql none
+does not print a summary.
+.El
+.Pp
+When done,
+.Nm
+prints to the standard error the numbers of whole and partial blocks read and
+written (as
+.Ql 3+1 ) ,
+the bytes copied, and the speed.
+The operand
+.Cm status
+changes that.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Write an image to a device:
+.Pp
+.Dl # dd if=image.iso of=/dev/sdb bs=4M conv=fsync
+.Sh SEE ALSO
+.Xr cp 1 ,
+.Xr truncate 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the operands it has in common.
+.Sh DIFFERENCES
+The conversions of the character set
+.Pq Cm ascii , ebcdic , ...
+and
+.Cm lcase ,
+.Cm ucase ,
+.Cm swab ,
+.Cm block
+and
+.Cm unblock
+of POSIX and the GNU program are not available.

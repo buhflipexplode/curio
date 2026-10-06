@@ -1,0 +1,51 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt EXPAND 1
+.Os
+.Sh NAME
+.Nm expand
+.Nd convert tabs to spaces
+.Sh SYNOPSIS
+.Nm
+.Op Fl t Ar tablist
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility copies its input, from each
+.Ar file
+or from the standard input, to the standard output, replacing each tab by as
+many spaces as are needed to reach the next tab stop.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl t Ar tablist
+Set the tab stops.
+The default is a tab stop every 8 columns.
+If
+.Ar tablist
+is a single number, the tab stops are at multiples of that number.
+Otherwise it is a list of increasing column numbers, separated by commas (or
+spaces), which are the positions of the tab stops counted from the start of the
+line; a tab after the last stop in the list becomes a single space.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ expand -t 4 Makefile
+.Sh SEE ALSO
+.Xr fold 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program also has
+.Fl i
+(only leading tabs) and the long names
+.Fl \-tabs
+and
+.Fl \-initial .
+curio accepts only
+.Fl t .

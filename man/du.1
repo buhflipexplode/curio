@@ -1,0 +1,161 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt DU 1
+.Os
+.Sh NAME
+.Nm du
+.Nd estimate the disk space that files use
+.Sh SYNOPSIS
+.Nm
+.Op Fl 0abcDHhKkLlmPSsx
+.Op Fl B Ar size
+.Op Fl d Ar depth
+.Op Fl t Ar size
+.Op Fl X Ar file
+.Op Fl \-apparent-size
+.Op Fl \-exclude Ns = Ns Ar pattern
+.Op Fl \-inodes
+.Op Fl \-si
+.Op Fl \-time Ns Op = Ns Ar word
+.Op Fl \-time-style Ns = Ns Ar style
+.Op Ar file ...
+.Nm
+.Op Ar option ...
+.Fl \-files0-from Ns = Ns Ar file
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the disk space used by each
+.Ar file ,
+which is the current directory by default.
+For a directory the space of everything in it is added.
+Files that have several hard links are counted once, unless
+.Fl l
+is given.
+Each line has a size and a name.
+.Pp
+The size is in blocks of 1024 bytes unless an option says otherwise.
+.Ss Units
+.Bl -tag -width Ds
+.It Fl \-apparent-size
+Print the sizes of the data in the files and not the space used on disk.
+.It Fl B Ar size , Fl \-block-size Ns = Ns Ar size
+The size of a block: a number with an optional suffix
+.Ql K ,
+.Ql M ,
+.Ql G
+and so on (powers of 1024), or
+.Ql KB ,
+.Ql MB
+and so on (powers of 1000).
+.It Fl b , Fl \-bytes
+Same as
+.Fl \-apparent-size
+and
+.Fl B Ns Cm 1 .
+.It Fl h , Fl \-human-readable
+Print sizes with suffixes, as
+.Ql 1.5K
+or
+.Ql 243M .
+.It Fl K
+Blocks of 512 bytes (the POSIX unit).
+.It Fl k , Fl \-kilobytes
+Blocks of 1024 bytes (the default).
+.It Fl m , Fl \-megabytes
+Blocks of one megabyte.
+.It Fl \-inodes
+Print the number of inodes and not sizes.
+.It Fl \-si
+With
+.Fl h ,
+use powers of 1000.
+.El
+.Ss What to print
+.Bl -tag -width Ds
+.It Fl 0 , Fl \-null
+End each line with a NUL byte and not a newline.
+.It Fl a , Fl \-all
+Print a line for each file, not only for the directories.
+.It Fl c , Fl \-total
+Print a total at the end.
+.It Fl d Ar depth , Fl \-max-depth Ns = Ns Ar depth
+Print only directories that are at most this many levels below the arguments.
+.It Fl S , Fl \-separate-dirs
+For a directory do not add the space of its subdirectories.
+.It Fl s , Fl \-summarize
+Print only the total for each argument.
+.It Fl t Ar size , Fl \-threshold Ns = Ns Ar size
+Print only entries that are at least this large, or at most this large if
+.Ar size
+is negative.
+.It Fl \-time Ns Op = Ns Ar word
+Also print the latest time of change in the tree.
+.Ar word
+is
+.Ql mtime
+(the default),
+.Ql atime
+or
+.Ql ctime .
+.It Fl \-time-style Ns = Ns Ar style
+The format of the time:
+.Ql full-iso ,
+.Ql long-iso ,
+.Ql iso
+or
+.Ql + Ns Ar format .
+.El
+.Ss Which files
+.Bl -tag -width Ds
+.It Fl D , Fl H , Fl \-dereference-args
+Follow symbolic links that are given on the command line.
+.It Fl L , Fl \-dereference
+Follow all symbolic links.
+.It Fl l , Fl \-count-links
+Count a file once for each hard link to it.
+.It Fl P , Fl \-no-dereference
+Do not follow any symbolic link (the default).
+.It Fl x , Fl \-one-file-system
+Skip directories on other file systems.
+.It Fl \-exclude Ns = Ns Ar pattern
+Skip files whose names match the shell pattern.
+.It Fl X Ar file , Fl \-exclude-from Ns = Ns Ar file
+Skip files that match a pattern from
+.Ar file ,
+one pattern to a line.
+.It Fl \-files0-from Ns = Ns Ar file
+Read the names of the files from
+.Ar file ,
+separated by NUL bytes.
+A
+.Ar file
+of
+.Ql -
+is the standard input.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print the sizes of the directories here, in human readable form:
+.Pp
+.Dl $ du -h -d 1
+.Sh SEE ALSO
+.Xr df 1 ,
+.Xr ls 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl H ,
+.Fl L ,
+.Fl a ,
+.Fl k ,
+.Fl s
+and
+.Fl x .
+The other options are extensions.
+.Sh DIFFERENCES
+None known.

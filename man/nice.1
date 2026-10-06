@@ -1,0 +1,57 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt NICE 1
+.Os
+.Sh NAME
+.Nm nice
+.Nd run a command with a changed scheduling priority
+.Sh SYNOPSIS
+.Nm
+.Op Fl n Ar adjustment
+.Ar command
+.Op Ar argument ...
+.Sh DESCRIPTION
+The
+.Nm
+utility adds
+.Ar adjustment
+to its own niceness value, and runs
+.Ar command
+with the result.
+A larger niceness value gives the process less CPU time; the range is from
+\-20 (the highest priority) to 19 (the lowest).
+Only a privileged user can lower the value.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl n Ar adjustment
+The number to add to the niceness.
+The default is 10.
+.El
+.Pp
+The utility requires a command.
+It does not print the current niceness when none is given.
+.Sh EXIT STATUS
+If
+.Ar command
+runs, the status of the utility is the one of the command.
+It is 127 if the command was not found, and 1 for an error in the arguments.
+.Sh EXAMPLES
+.Dl $ nice -n 19 make -j8
+.Sh SEE ALSO
+.Xr nohup 1 ,
+.Xr ps 1 ,
+.Xr top 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+The GNU program has
+.Fl \-adjustment
+and the obsolete form
+.Ql nice -10 command ,
+and it prints the niceness when no command is given.
+curio accepts only
+.Fl n .

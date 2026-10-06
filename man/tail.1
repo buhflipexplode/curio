@@ -1,0 +1,131 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TAIL 1
+.Os
+.Sh NAME
+.Nm tail
+.Nd print the last part of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl fFqvz
+.Op Fl c Ar number | Fl n Ar number
+.Op Fl s Ar seconds
+.Op Fl \-pid Ns = Ns Ar pid
+.Op Fl \-retry
+.Op Fl \-follow Ns Op = Ns Ar name | descriptor
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the last lines (by default 10) of each
+.Ar file ,
+or of the standard input if no file is given.
+A
+.Ar file
+of
+.Ql -
+is the standard input.
+When more than one file is read, a header
+.Ql ==> name <==
+is printed before the data of each.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c Ar number , Fl \-bytes Ns = Ns Ar number
+Print the last
+.Ar number
+bytes.
+With a leading plus sign, print from byte
+.Ar number
+of the file to its end.
+.It Fl F
+Follow the file by name: keep waiting for new data, and reopen the file when it
+is replaced or does not exist yet.
+.It Fl f
+Follow the file by descriptor: keep waiting for new data that is appended
+to the file.
+.It Fl n Ar number , Fl \-lines Ns = Ns Ar number
+Print the last
+.Ar number
+lines.
+With a leading plus sign, print from line
+.Ar number
+to the end.
+A
+.Ar number
+of 0 prints nothing.
+.It Fl q
+Never print the headers.
+.It Fl s Ar seconds
+With
+.Fl F ,
+sleep this long between attempts to reopen a file.
+The default is 1.
+.It Fl v
+Always print the headers.
+.It Fl z , Fl \-zero-terminated
+The lines end with a NUL byte and not with a newline.
+.It Fl \-follow Ns Op = Ns Ar how
+The same as
+.Fl f ,
+or as
+.Fl F
+when
+.Ar how
+is
+.Ql name .
+.It Fl \-pid Ns = Ns Ar pid
+With
+.Fl f ,
+stop when the process
+.Ar pid
+no longer exists.
+.It Fl \-retry
+With
+.Fl f
+or
+.Fl F ,
+keep trying to open a file that does not exist.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print the last 20 lines of a log:
+.Pp
+.Dl $ tail -n 20 /var/log/messages
+.Pp
+Follow a log as it grows:
+.Pp
+.Dl $ tail -F /var/log/messages
+.Pp
+Print a file from its second line on:
+.Pp
+.Dl $ tail -n +2 data.csv
+.Sh SEE ALSO
+.Xr cat 1 ,
+.Xr head 1 ,
+.Xr tac 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl f ,
+.Fl c
+and
+.Fl n .
+The other options are extensions.
+.Sh DIFFERENCES
+The long names
+.Fl \-quiet ,
+.Fl \-silent
+and
+.Fl \-verbose
+that the GNU program has are not accepted by curio.
+curio's
+.Fl \-follow ,
+.Fl \-pid
+and
+.Fl \-retry
+are as in the GNU program.

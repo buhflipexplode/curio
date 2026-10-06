@@ -1,0 +1,46 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt TAC 1
+.Os
+.Sh NAME
+.Nm tac
+.Nd print files with the records in reverse order
+.Sh SYNOPSIS
+.Nm
+.Op Fl br
+.Op Fl s Ar separator
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility reads each
+.Ar file ,
+or the standard input, and prints the records of the file in reverse order.
+The records are lines unless the separator is changed.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b
+The separator belongs at the start of a record, not at the end.
+.It Fl r , Fl \-regex
+Read the separator as a regular expression.
+.It Fl s Ar separator
+Use
+.Ar separator
+as the separator of the records instead of a newline.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print a file from the last line to the first:
+.Pp
+.Dl $ tac log.txt
+.Sh SEE ALSO
+.Xr cat 1 ,
+.Xr tail 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

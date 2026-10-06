@@ -1,0 +1,65 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt READLINK 1
+.Os
+.Sh NAME
+.Nm readlink
+.Nd print the value of a symbolic link or a canonical path
+.Sh SYNOPSIS
+.Nm
+.Op Fl efmnqvz
+.Ar file ...
+.Sh DESCRIPTION
+Without options the
+.Nm
+utility prints what each symbolic link
+.Ar file
+points to, and fails if
+.Ar file
+is not a symbolic link.
+With
+.Fl e ,
+.Fl f
+or
+.Fl m
+it prints the canonical absolute path of each
+.Ar file :
+a path with no
+.Ql \&. ,
+.Ql \&..
+or symbolic link in it.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl e , Fl \-canonicalize-existing
+Print the canonical path.
+Every component must exist.
+.It Fl f , Fl \-canonicalize
+Print the canonical path.
+All components but the last one must exist.
+.It Fl m , Fl \-canonicalize-missing
+Print the canonical path.
+Components may be missing.
+.It Fl n , Fl \-no-newline
+Do not print the newline at the end.
+.It Fl q , Fl \-quiet , Fl \-silent
+Do not print error messages.
+.It Fl v , Fl \-verbose
+Print error messages (the default).
+.It Fl z , Fl \-zero
+End each output item with a NUL byte instead of a newline.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ readlink -f ../lib/libc.so
+.Sh SEE ALSO
+.Xr ln 1 ,
+.Xr pwd 1 ,
+.Xr realpath 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+None known.

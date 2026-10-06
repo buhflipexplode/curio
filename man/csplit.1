@@ -1,0 +1,98 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt CSPLIT 1
+.Os
+.Sh NAME
+.Nm csplit
+.Nd split a file by context
+.Sh SYNOPSIS
+.Nm
+.Op Fl kqsz
+.Op Fl b Ar format
+.Op Fl f Ar prefix
+.Op Fl n Ar digits
+.Op Fl \-suppress-matched
+.Ar file
+.Ar pattern ...
+.Sh DESCRIPTION
+The
+.Nm
+utility splits the
+.Ar file
+at the places that the
+.Ar pattern
+operands select, and writes the pieces to the files
+.Pa xx00 ,
+.Pa xx01 ,
+and so on.
+It prints the size in bytes of each piece, one number to a line, unless that
+is turned off.
+A
+.Ar file
+of
+.Ql -
+is the standard input.
+The part of the input before the first break is the first piece.
+.Pp
+The patterns are:
+.Bl -tag -width Ds
+.It Ar integer
+Break before this line number.
+.It Ar /regexp/ Ns Op Ar offset
+Break before the next line that matches the regular expression, moved by
+.Ar offset
+lines.
+.It Ar %regexp% Ns Op Ar offset
+Like the above, but do not write what is skipped.
+.It Ar {integer}
+Repeat the previous pattern this many more times.
+.It Ar {*}
+Repeat the previous pattern as often as it matches.
+.El
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl b Ar format , Fl \-suffix-format Ns = Ns Ar format
+The
+.Xr printf 3
+format of the number in the file names.
+The default is
+.Ql %02d .
+.It Fl f Ar prefix , Fl \-prefix Ns = Ns Ar prefix
+The prefix of the file names.
+The default is
+.Ql xx .
+.It Fl k , Fl \-keep-files
+Do not remove the files made so far if there is an error.
+.It Fl n Ar digits , Fl \-digits Ns = Ns Ar digits
+The number of digits of the number in the file names.
+The default is 2.
+.It Fl q , Fl s , Fl \-quiet , Fl \-silent
+Do not print the sizes of the pieces.
+.It Fl z , Fl \-elide-empty-files
+Do not make files that are empty.
+.It Fl \-suppress-matched
+Do not write the line that matched the pattern to either piece.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Split a text at each line that starts with
+.Ql Chapter :
+.Pp
+.Dl $ csplit -z book.txt '/^Chapter/' '{*}'
+.Sh SEE ALSO
+.Xr split 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the options
+.Fl f ,
+.Fl k
+and
+.Fl s .
+The other options are extensions.
+.Sh DIFFERENCES
+None known.

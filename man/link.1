@@ -1,0 +1,41 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt LINK 1
+.Os
+.Sh NAME
+.Nm link
+.Nd create a hard link with the link system call
+.Sh SYNOPSIS
+.Nm
+.Ar file1
+.Ar file2
+.Sh DESCRIPTION
+The
+.Nm
+utility creates the hard link
+.Ar file2
+to the existing file
+.Ar file1 ,
+by calling
+.Xr link 2
+once.
+It takes exactly two operands and no options.
+Unlike
+.Xr ln 1 ,
+it does not look at whether
+.Ar file2
+is a directory, and it fails if
+.Ar file2
+exists.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr ln 1 ,
+.Xr unlink 1
+.Sh STANDARDS
+The
+.Nm
+utility is specified by
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+None known.

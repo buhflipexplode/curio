@@ -1,0 +1,81 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt HEAD 1
+.Os
+.Sh NAME
+.Nm head
+.Nd print the first part of files
+.Sh SYNOPSIS
+.Nm
+.Op Fl qvz
+.Op Fl c Ar number | Fl n Ar number
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the first lines (by default 10) of each
+.Ar file ,
+or of the standard input if no file is given.
+A
+.Ar file
+of
+.Ql -
+is the standard input.
+When more than one file is read, a header
+.Ql ==> name <==
+is printed before the data of each.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c Ar number , Fl \-bytes Ns = Ns Ar number
+Print the first
+.Ar number
+bytes instead of lines.
+.It Fl n Ar number , Fl \-lines Ns = Ns Ar number
+Print the first
+.Ar number
+lines.
+.It Fl q
+Never print the headers.
+.It Fl v
+Always print the headers.
+.It Fl z , Fl \-zero-terminated
+The lines end with a NUL byte and not with a newline.
+.El
+.Pp
+A negative
+.Ar number
+for
+.Fl n
+or
+.Fl c
+means all but the last
+.Ar number
+lines or bytes.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Print the first three lines of a file:
+.Pp
+.Dl $ head -n 3 /etc/passwd
+.Pp
+Print all of a file except its last line:
+.Pp
+.Dl $ head -n -1 notes.txt
+.Sh SEE ALSO
+.Xr cat 1 ,
+.Xr tail 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008
+for the option
+.Fl n .
+The other options are extensions.
+.Sh DIFFERENCES
+The GNU program has long names for
+.Fl q
+and
+.Fl v .
+curio does not accept them.

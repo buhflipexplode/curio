@@ -1,0 +1,55 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PWD 1
+.Os
+.Sh NAME
+.Nm pwd
+.Nd print the working directory
+.Sh SYNOPSIS
+.Nm
+.Op Fl L | Fl P
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the absolute path of the current working directory, followed by
+a newline.
+It takes no operands.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl L
+Print the path in the variable
+.Ev PWD
+when that is an absolute path to the current directory, even if it has symbolic
+links.
+This is the default.
+.It Fl P
+Print the physical path, with no symbolic link in it.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "PWD"
+.It Ev PWD
+The logical path of the working directory, which a shell keeps up to date.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ ln -s /usr/lib /tmp/l; cd /tmp/l
+$ pwd
+/tmp/l
+$ pwd -P
+/usr/lib
+.Ed
+.Sh SEE ALSO
+.Xr readlink 1 ,
+.Xr realpath 1
+.Sh STANDARDS
+The
+.Nm
+utility conforms to
+.St -p1003.1-2008 .
+.Sh DIFFERENCES
+Most shells have a built-in
+.Nm
+that is used in place of this program.

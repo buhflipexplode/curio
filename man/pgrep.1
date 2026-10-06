@@ -1,0 +1,118 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt PGREP 1
+.Os
+.Sh NAME
+.Nm pgrep
+.Nd find processes by name and other attributes
+.Sh SYNOPSIS
+.Nm
+.Op Fl acfilnovx
+.Op Fl d Ar delimiter
+.Op Fl F Ar file
+.Op Fl L Ar signal
+.Op Fl G Ar gids
+.Op Fl g Ar pgids
+.Op Fl P Ar ppids
+.Op Fl r Ar states
+.Op Fl s Ar sids
+.Op Fl t Ar ttys
+.Op Fl U Ar uids
+.Op Fl u Ar euids
+.Op Ar pattern
+.Sh DESCRIPTION
+The
+.Nm
+utility looks at the processes that run now, and prints the ID of each that
+matches all the criteria that are given, one to a line.
+The utility does not report itself.
+At least one criterion, a pattern or one of the options of the second group
+below, is required.
+.Pp
+The
+.Ar pattern
+is an extended regular expression that is matched against the name of the
+command, or, with
+.Fl f ,
+against its whole command line.
+.Pp
+The options that select processes accept lists, separated by commas, and the
+option can be given more than once.
+.Ss What to match
+.Bl -tag -width Ds
+.It Fl f , Fl \-full
+Match the pattern against the whole command line.
+.It Fl G Ar gids , Fl \-group Ns = Ns Ar gids
+Match the real group.
+.It Fl g Ar pgids , Fl \-pgroup Ns = Ns Ar pgids
+Match the process group.
+A group 0 stands for the group of the current process.
+.It Fl i , Fl \-ignore-case
+Ignore case in the pattern.
+.It Fl n , Fl \-newest
+Select only the most recently started of the matches.
+.It Fl o , Fl \-oldest
+Select only the oldest of the matches.
+.It Fl P Ar ppids , Fl \-parent Ns = Ns Ar ppids
+Match the parent process.
+.It Fl r Ar states , Fl \-runstates Ns = Ns Ar states
+Match the state of the process, given as letters such as
+.Ql R
+or
+.Ql S .
+.It Fl s Ar sids , Fl \-session Ns = Ns Ar sids
+Match the session.
+A session 0 stands for the session of the current process.
+.It Fl t Ar ttys , Fl \-terminal Ns = Ns Ar ttys
+Match the terminal.
+.It Fl U Ar uids , Fl \-uid Ns = Ns Ar uids
+Match the real user.
+.It Fl u Ar euids , Fl \-euid Ns = Ns Ar euids
+Match the effective user.
+.It Fl v , Fl \-inverse
+Negate the match: select the processes that do not match.
+.It Fl x , Fl \-exact
+Match the whole name of the command and not a part of it.
+.It Fl F Ar file , Fl \-pidfile Ns = Ns Ar file
+Match the process whose ID is in the file.
+.El
+.Ss What to print
+.Bl -tag -width Ds
+.It Fl a , Fl \-list-full
+Print the whole command line after the ID.
+.It Fl c , Fl \-count
+Print only the number of the matches.
+.It Fl d Ar delimiter , Fl \-delimiter Ns = Ns Ar delimiter
+Separate the IDs with
+.Ar delimiter
+and not with a newline.
+.It Fl L Ar signal
+Send the signal to the processes, instead of printing them.
+.It Fl l , Fl \-list-name
+Print the name of the command after the ID.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds -compact
+.It 0
+One or more processes matched.
+.It 1
+No process matched.
+.It 2
+The options are not valid.
+.El
+.Sh EXAMPLES
+.Dl $ pgrep -l sshd
+.Dl $ pgrep -u root -f 'python.*server'
+.Sh SEE ALSO
+.Xr pidof 1 ,
+.Xr pkill 1 ,
+.Xr ps 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The options and the long names follow the program of the procps tools.
+curio
+.Fl t
+with an unknown terminal prints an error, where the GNU program is quiet.

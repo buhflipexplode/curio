@@ -1,0 +1,40 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt GROUPS 1
+.Os
+.Sh NAME
+.Nm groups
+.Nd print the groups a user is in
+.Sh SYNOPSIS
+.Nm
+.Op Ar user
+.Sh DESCRIPTION
+The
+.Nm
+utility prints the names of the groups of
+.Ar user
+on one line, separated by spaces.
+Without an operand it prints the groups of the current process.
+With an operand the output has the form
+.Ql user : group group ... .
+.Pp
+The utility takes no options.
+It is the same as
+.Ql id -Gn
+for the current user.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ groups
+users wheel audio
+.Ed
+.Sh SEE ALSO
+.Xr id 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+For a user name that does not exist curio's message is not the one of the GNU
+program, but the exit status is 1 in both.

@@ -1,0 +1,86 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd November 25, 2026
+.Dt BASE64 1
+.Os
+.Sh NAME
+.Nm base64
+.Nd encode or decode base64 data
+.Sh SYNOPSIS
+.Nm
+.Op Fl di
+.Op Fl w Ar columns
+.Op Ar file ...
+.Sh DESCRIPTION
+The
+.Nm
+utility reads each
+.Ar file
+in turn, or the standard input if no file is given, and writes the data as
+base64 text (the alphabet of RFC 4648 with
+.Ql =
+padding) to the standard output.
+A
+.Ar file
+of
+.Ql -
+means the standard input.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl d
+Decode instead of encode.
+The input is base64 text and the output is the bytes it stands for.
+.It Fl i
+When decoding, skip input bytes that are not part of the alphabet
+(newlines are always skipped).
+Without this option decoding stops silently at the first other byte.
+Decoding also stops at the first
+.Ql = .
+.It Fl w Ar columns
+Break the encoded output into lines of
+.Ar columns
+characters.
+The default is 76.
+A value of 0 turns the line breaking off, so that the output is a single
+line.
+.El
+.Pp
+.Fl d
+and
+.Fl w
+cannot be given together.
+Encoded output ends with a newline unless the last line is already complete
+or wrapping is off.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+Encode a string:
+.Bd -literal -offset indent
+$ printf 'hello' | base64
+aGVsbG8=
+.Ed
+.Pp
+Decode it again:
+.Bd -literal -offset indent
+$ printf 'aGVsbG8=' | base64 -d
+hello
+.Ed
+.Pp
+Encode a file on one line:
+.Pp
+.Dl $ base64 -w0 image.png
+.Sh SEE ALSO
+.Xr base32 1 ,
+.Xr od 1
+.Sh STANDARDS
+The encoding is the one of RFC 4648.
+The
+.Nm
+utility is not part of POSIX.
+.Sh DIFFERENCES
+The GNU program also accepts the long names
+.Fl \-decode ,
+.Fl \-ignore-garbage
+and
+.Fl \-wrap ;
+curio accepts only the short options listed above.
