@@ -192,14 +192,41 @@ Known differences from GNU
   with ``LC_ALL=C``; GNU counts bytes there.
 * Toybox resets ``SIGPIPE`` to the default in every applet.
 * ``sed --debug`` and ``--posix`` do nothing.
-* Not done (see the Phase 3 plan): GNU options of ``ls`` (``--time-style``,
-  ``-v``, ``-Q``, ``-I``), ``du`` (``-B``, ``--exclude``, ``--time``...) and
-  ``df`` (``-T``, ``-B``, ``--output``), the checksum programs' ``--tag``,
-  ``--quiet`` and ``-z``, ``cut -s``/``-n``, ``uniq``, ``seq``, ``timeout -k``
-  and the other small items of the Phase 3 conformance batch, the remaining
-  options of the process tools (``pgrep -F``, ``killall``, ``uptime``,
-  ``vmstat``, ``top``, ``w``, ``watch``, ``pmap``, ``pwdx``, ``sysctl``), and
-  the new applets ``pstree`` and ``fuser``.
+* ``ls -l`` keeps curio's ISO date by default; ``--time-style=locale`` gives
+  GNU's ``Jan  1  2020`` form.
+* ``fmt`` breaks lines with a cost model fitted to GNU's output, not GNU's
+  own algorithm; a few paragraphs wrap differently. ``top`` shows the procps
+  summary lines but its process rows keep curio's layout. ``watch`` needs a
+  terminal on stdin (as procps does).
+* ``md5sum -b`` is GNU's binary marker, not "brief" as in earlier curio.
+* Column widths of ``ls -C -w N`` at the exact fit follow GNU on the cases
+  that were compared, not necessarily on every width.
+
+Phase 3 additions (part 2)
+==========================
+
+New applets: ``pstree`` (``-a -A -c -g -G -h -H -l -n -p -s -t -T -u -U -Z``,
+PID or USER argument) and ``fuser`` (``-k -i -m -M -n -s -u -v -w -SIGNAL``,
+``tcp``/``udp`` names), written from the man pages and checked against
+procps/psmisc output. ``dir`` and ``vdir`` are links to ``ls`` (``ls -C -b`` and
+``ls -l -b``).
+
+Rewritten or extended, with GNU options and messages:
+
+* process tools: ``killall``, ``uptime``, ``w``, ``pwdx``, ``pmap`` (``-x -X
+  -XX -d -q -p -A``), ``vmstat``, ``sysctl``, ``watch``, ``top`` (``-c -S -i
+  -E -e -U -w -1 -V``), ``pgrep``/``pkill`` (``-F -r``, ``-v`` over selectors
+  and pattern, ``-g`` is the process group).
+* ``ls`` (``-Q -I --hide -B --si -v --sort=version --time --time-style``,
+  GNU columns with tabs), ``du`` (``-B -S -t -0 -X --exclude --time
+  --files0-from --inodes --apparent-size --si``), ``df`` (``-T -B -m --total
+  --output -l -x``).
+* ``md5sum`` and the ``sha*sum`` programs (``--tag --quiet --ignore-missing
+  --warn --strict -z -t``), ``cksum -a``, ``cut`` (``-s``, ``--complement``,
+  ``-z``), ``uniq`` (``-D --group --all-repeated``), ``seq``, ``timeout``,
+  ``tail`` (``--pid --retry --follow``), ``od`` (``-a -S --endian``, ``z``),
+  ``split`` (``-C -d -x -e -n K/N l/N r/N -t -u --filter --verbose
+  --additional-suffix``), ``csplit`` and ``fmt`` (``-w -g -u -s -c -t -p``).
 
 Unchanged
 =========
