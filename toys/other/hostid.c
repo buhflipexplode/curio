@@ -11,7 +11,7 @@ USE_HOSTID(NEWTOY(hostid, ">0", TOYFLAG_USR|TOYFLAG_BIN))
 
 config HOSTID
   bool "hostid"
-  default n
+  default y
   help
     usage: hostid
 
@@ -22,5 +22,5 @@ config HOSTID
 
 void hostid_main(void)
 {
-  xprintf("%08lx\n", gethostid());
+  xprintf("%08x\n", (unsigned)gethostid());
 }

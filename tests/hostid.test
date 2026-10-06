@@ -1,0 +1,9 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+testing "eight hex digits" "hostid | grep -cx '[0-9a-f]\{8\}'" "1\n" "" ""
+testing "rejects operands" "hostid x 2>/dev/null; echo \$?" "1\n" "" ""
