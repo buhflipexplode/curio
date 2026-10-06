@@ -110,3 +110,35 @@ testing "-R trailing slash" "ls -R lsr/" "lsr/:\nsub\n\nlsr/sub:\nf\n" "" ""
 testing "-R no trailing slash" "ls -R lsr" "lsr:\nsub\n\nlsr/sub:\nf\n" "" ""
 testing "-R double slash" "ls -R lsr//sub/" "lsr//sub/:\nf\n" "" ""
 rm -rf lsr
+
+# GNU options: -Q -I --hide -B --si --sort=version -v -X --time --time-style
+# -C/-x columns (tabs as GNU does), dir and vdir
+mkdir -p lsg/d
+(cd lsg; touch -d '2020-01-01 00:00:00' a.txt b.c 'sp ace.txt'; touch 'bk~' 'x2' 'x10' 'x1'; : > 'new
+line.txt'; printf '%02048d' 0 > k.bin)
+testing "-Q" "ls -Q lsg/b.c lsg/'sp ace.txt'" "\"lsg/b.c\"\n\"lsg/sp ace.txt\"\n" "" ""
+testing "-Q escapes" "ls -Q lsg/new*" "\"lsg/new\\\\nline.txt\"\n" "" ""
+testing "-I" "ls -I '*.txt' -I 'x*' -I 'bk*' -I k.bin lsg" "b.c\nd\n" "" ""
+testing "--hide" "ls --hide='*.txt' --hide='x*' --hide='bk*' --hide=k.bin lsg" "b.c\nd\n" "" ""
+testing "--hide is overridden by -a" "ls -a --hide='*.txt' lsg | grep -c txt" "3\n" "" ""
+testing "-B" "ls -B lsg | grep -c '~'" "0\n" "" ""
+testing "-v" "ls -v lsg/x*" "lsg/x1\nlsg/x2\nlsg/x10\n" "" ""
+testing "--sort=version" "ls --sort=version lsg/x*" "lsg/x1\nlsg/x2\nlsg/x10\n" "" ""
+testing "-X" "ls -X lsg | tr '\n' ' '; echo" "bk~ d x1 x10 x2 k.bin b.c a.txt new line.txt sp ace.txt \n" "" ""
+testing "--si" "ls -l --si lsg/k.bin | awk '{print \$5}'" "2.1k\n" "" ""
+testing "-h rounds up" "ls -lh lsg/k.bin | awk '{print \$5}'" "2.0K\n" "" ""
+testing "--time-style=long-iso" "ls -l --time-style=long-iso lsg/b.c | awk '{print \$6, \$7}'" "2020-01-01 00:00\n" "" ""
+testing "--time-style=iso" "ls -l --time-style=iso lsg/b.c | awk '{print \$6}'" "2020-01-01\n" "" ""
+testing "--time-style=locale" "ls -l --time-style=locale lsg/b.c | awk '{print \$6, \$7, \$8}'" "Jan 1 2020\n" "" ""
+testing "--time-style=full-iso" "ls -l --time-style=full-iso lsg/b.c | awk '{print \$6, \$7}'" "2020-01-01 00:00:00.000000000\n" "" ""
+testing "--time-style=+FORMAT" "ls -l --time-style=+%Y lsg/b.c | awk '{print \$6}'" "2020\n" "" ""
+testing "--time-style invalid" "ls -l --time-style=bogus lsg/b.c 2>&1 | head -1; echo rc=\${PIPESTATUS[0]}" "ls: invalid argument 'bogus' for 'time style'\nrc=2\n" "" ""
+testing "--time=atime" "ls -l --time=atime lsg/b.c >/dev/null; echo \$?" "0\n" "" ""
+testing "--time invalid" "ls --time=bogus lsg 2>&1 | head -1" "ls: invalid argument 'bogus' for '--time'\n" "" ""
+testing "-C uses tabs like GNU" "(cd lsg/d; touch aaaaaa bbbbbb cccccc; ls -C | tr '\\t' T; rm aaaaaa bbbbbb cccccc)" "aaaaaaTbbbbbbTcccccc\n" "" ""
+testing "-x fills across" "ls -x -w 20 lsg/x1 lsg/x2 lsg/x10 | tr '\\t' T" "lsg/x1Tlsg/x10\nlsg/x2\n" "" ""
+testing "-C fills down" "ls -C -w 20 lsg/x1 lsg/x2 lsg/x10 | tr '\\t' T" "lsg/x1T lsg/x2\nlsg/x10\n" "" ""
+testing "dir" "dir lsg/b.c lsg/'sp ace.txt'" "lsg/b.c  lsg/sp\\\\ ace.txt\n" "" ""
+testing "vdir" "vdir lsg/b.c | cut -c1-10" "-rw-r--r--\n" "" ""
+testing "missing file" "ls lsg/nofile 2>&1; echo rc=\$?" "ls: cannot access 'lsg/nofile': No such file or directory\nrc=2\n" "" ""
+rm -rf lsg

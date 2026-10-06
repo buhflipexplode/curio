@@ -13,24 +13,29 @@
  * Deviations from gnu: -N switches off -q (no --show-control-chars)
  *   No --quoting-style=shell-escape, mostly because no short or long opt for it
 
-USE_LS(NEWTOY(ls, "(sort):(color):;(full-time)(show-control-chars)\377(block-size)#=1024<1\241(group-directories-first)\376ZgoACFHLNRSUXabcdfhikl@mnpqrstuw#=80<0x1[-Cxm1][-Cxml][-Cxmo][-Cxmg][-cu][-ftS][-HL][-Nqb][-k\377]", TOYFLAG_BIN))
+USE_LS(NEWTOY(ls, "(hide)*(time):(time-style):(si)(sort):(color):;(full-time)(show-control-chars)\377(block-size)#=1024<1\241(group-directories-first)\376ZgoACFHLNRSUXabcdfhikl@mnpqrstuw#=80<0x1I*(ignore)BvQ[-Cxm1][-Cxml][-Cxmo][-Cxmg][-cu][-ftS][-HL][-Nqb][-k\377]", TOYFLAG_BIN))
+USE_LS(OLDTOY(dir, ls, TOYFLAG_BIN))
+USE_LS(OLDTOY(vdir, ls, TOYFLAG_BIN))
 
 config LS
   bool "ls"
   default y
   help
-    usage: ls [-1ACFHLNRSUXZabcdfghilmnopqrstuwx] [--color[=auto]] [FILE...]
+    usage: ls [-1ABCFHILNQRSUXZabcdfghilmnopqrstuvwx] [--color[=auto]] [FILE...]
 
     List files
 
     what to show:
     -A  all files except . and ..      -a  all files including .hidden
+    -B  skip names ending in ~         -I PATTERN  skip names matching PATTERN
+    --hide=PATTERN  skip matching names (not with -a or -A)
     -b  escape nongraphic chars        -d  directory, not contents
     -F  append /dir *exe @sym |FIFO    -f  files (no sort/filter/format)
     -H  follow command line symlinks   -i  inode number
     -L  follow symlinks                -N  no escaping, even on tty
     -p  put '/' after dir names        -q  unprintable chars as '?'
     -R  recursively list in subdirs    -s  storage used (units of --block-size)
+    -Q  quote names with ""            --si  -h with powers of 1000
     -Z  security context
 
     output formats:
@@ -44,7 +49,10 @@ config LS
 
     sort by:  (also --sort=longname,longname... ends with alphabetical)
     -c  ctime      -r  reverse    -S  size     -t  time    -u  atime    -U  none
-    -X  extension  -!  dirfirst   -~  nocase
+    -X  extension  -!  dirfirst   -~  nocase   -v  version (natural) order
+
+    --time=WORD  show/sort atime, ctime or mtime (access use status birth)
+    --time-style=full-iso|long-iso|iso|locale|+FORMAT (default long-iso)
 
     --block-size N	block size for -s (default 1024, -k resets to 1024)
     --color  =always (default)  =auto (when stdout is tty) =never
@@ -56,20 +64,40 @@ config LS
 
 #define FOR_ls
 #include "toys.h"
+#include <fnmatch.h>
 
 // test sst output (suid/sticky in ls flaglist)
 
 // ls -lR starts .: then ./subdir:
 
 GLOBALS(
+  struct arg_list *I;
   long w, l, block_size;
   char *color, *sort;
+  char *time_style, *time;
+  struct arg_list *hide;
 
   struct dirtree *files, *singledir;
   unsigned screen_width;
   int nl_title;
   char *escmore;
 )
+
+static char *progname = "ls";
+
+// error message with the name we were run as (a single applet build knows
+// dir and vdir too)
+static void ls_error(char *fmt, ...)
+{
+  va_list va;
+
+  fprintf(stderr, "%s: ", progname);
+  va_start(va, fmt);
+  vfprintf(stderr, fmt, va);
+  va_end(va);
+  fputc('\n', stderr);
+  toys.exitval = 1;
+}
 
 // Callback from crunch_str to represent unprintable chars
 static int crunch_qb(FILE *out, int cols, int wc)
@@ -78,11 +106,17 @@ static int crunch_qb(FILE *out, int cols, int wc)
   char buf[32];
 
   if (FLAG(q)) *buf = '?';
-  else {
+  else if (wc<32 && !FLAG(b) && !FLAG(Q)) {
+    // raw control characters take no columns
+    *buf = wc;
+    if (out) fwrite(buf, 1, 1, out);
+
+    return 0;
+  } else {
     if (wc<256) *buf = wc;
     // scrute the inscrutable, eff the ineffable, print the unprintable
     else if ((len = wcrtomb(buf, wc, 0) ) == -1) len = 1;
-    if (FLAG(b)) {
+    if (FLAG(b)||FLAG(Q)) {
       char *to = buf, *from = buf+24;
       int i, j;
 
@@ -128,10 +162,31 @@ static int numlen(long long ll)
   return snprintf(0, 0, "%llu", ll);
 }
 
+// Sizes for -h and --si: tenths of a unit, rounded up
+static int ls_human(char *s, unsigned long long n, int si)
+{
+  unsigned long long base = si ? 1000 : 1024, d = base;
+  char *units = si ? "kMGTPEZY" : "KMGTPEZY";
+  int u;
+
+  if (n < base) return sprintf(s, "%llu", n);
+  for (u = 0; u<7; u++, d *= base) {
+    unsigned long long whole = n/d, rem = n%d, tenths;
+
+    // tenths = ceil(10*n/d) without overflowing
+    tenths = whole*10+(rem*10+d-1)/d;
+    if (tenths < 100) return sprintf(s, "%llu.%llu%c", tenths/10, tenths%10,
+                                     units[u]);
+    if ((tenths+9)/10 < base) return sprintf(s, "%llu%c", (tenths+9)/10, units[u]);
+  }
+
+  return sprintf(s, "%llu%c", n/(d/base), units[6]);
+}
+
 static int print_with_h(char *s, long long value, int blocks)
 {
   if (blocks) value = (value * 1024) / TT.block_size;
-  if (FLAG(h)) return human_readable(s, value, 0);
+  if (FLAG(h)||FLAG(si)) return ls_human(s, value, FLAG(si));
   else return sprintf(s, "%lld", value);
 }
 
@@ -143,6 +198,7 @@ static void entrylen(struct dirtree *dt, unsigned *len)
   char tmp[64];
 
   *len = strwidth(dt->name);
+  if (FLAG(Q)) *len += 2;
   if (endtype(st)) ++*len;
   if (FLAG(m)) ++*len;
 
@@ -160,6 +216,36 @@ static void entrylen(struct dirtree *dt, unsigned *len)
 
   len[6] = FLAG(s) ? print_with_h(tmp, st->st_blocks, 1) : 0;
   len[7] = FLAG(Z) ? strwidth((char *)dt->extra) : 0;
+}
+
+// Natural ("version") comparison: digit runs compare as numbers
+static int vercmp(char *a, char *b)
+{
+  while (*a && *b) {
+    if (isdigit(*a) && isdigit(*b)) {
+      char *ea = a, *eb = b;
+      int la, lb;
+
+      while (*a == '0' && isdigit(a[1])) a++;
+      while (*b == '0' && isdigit(b[1])) b++;
+      ea = a;
+      eb = b;
+      while (isdigit(*ea)) ea++;
+      while (isdigit(*eb)) eb++;
+      la = ea-a;
+      lb = eb-b;
+      if (la != lb) return la < lb ? -1 : 1;
+      if (memcmp(a, b, la)) return memcmp(a, b, la);
+      a = ea;
+      b = eb;
+    } else {
+      if (*a != *b) return (unsigned char)*a < (unsigned char)*b ? -1 : 1;
+      a++;
+      b++;
+    }
+  }
+
+  return (unsigned char)*a - (unsigned char)*b;
 }
 
 // Perform one or more comparisons on a pair of files.
@@ -197,6 +283,8 @@ static int do_compare(struct dirtree *a, struct dirtree *b, long long flags)
     s2 = strrchr(b->name, '.');
     if (s2 && !s1) return -1;
     if (s1 && !s2) return 1;
+    if (s1 && (ret = strcmp(s1, s2))) return ret;
+    s1 = 0;
     if (!(flags&FLAG_X7E)) flags |= FLAG_a;
   }
   if (!s1) {
@@ -205,6 +293,7 @@ static int do_compare(struct dirtree *a, struct dirtree *b, long long flags)
   }
 
   // case insensitive sort falls back to case sensitive sort when equal
+  if (flags&FLAG_v) return vercmp(s1, s2);
   ret = (flags&FLAG_X7E) ? strcasecmp(s1, s2) : 0;
   if (!ret && (flags&FLAG_a)) ret = strcmp(s1, s2);
 
@@ -237,6 +326,7 @@ static int compare(void *a, void *b)
     else if (comma_start(&ss, "atime")) ll = FLAG_u;
     else if (comma_start(&ss, "nocase")) ll = FLAG_X7E;
     else if (comma_start(&ss, "extension")) ll = FLAG_X;
+    else if (comma_start(&ss, "version")) ll = FLAG_v;
     else if (comma_start(&ss, "dirfirst")) ll = FLAG_X21;
     else error_exit("bad --sort %s", ss);
 
@@ -302,33 +392,24 @@ static int filter(struct dirtree *new)
   if (FLAG(c)) new->st.st_mtime = new->st.st_ctime;
   new->st.st_blocks >>= 1; // Use 1KiB blocks rather than 512B blocks.
 
+  if (!FLAG(f) || !strcmp(new->name, ".")) {
+    struct arg_list *al;
+
+    for (al = TT.I; al; al = al->next)
+      if (!fnmatch(al->arg, new->name, 0)) return 0;
+  }
+  if (!FLAG(a) && !FLAG(A) && !FLAG(f)) {
+    struct arg_list *hl;
+
+    for (hl = TT.hide; hl; hl = hl->next)
+      if (!fnmatch(hl->arg, new->name, 0)) return 0;
+    if (FLAG(B) && *new->name && new->name[strlen(new->name)-1] == '~')
+      return 0;
+  }
   if (FLAG(a)||FLAG(f)) return DIRTREE_SAVE;
   if (!FLAG(A) && *new->name=='.') return 0;
 
   return dirtree_notdotdot(new) & DIRTREE_SAVE;
-}
-
-// For column view, calculate horizontal position (for padding) and return
-// index of next entry to display.
-
-static unsigned long next_column(unsigned long ul, unsigned long dtlen,
-  unsigned columns, unsigned *xpos)
-{
-  unsigned height, extra;
-
-  // Horizontal sort is easy
-  if (!FLAG(C)) {
-    *xpos = ul % columns;
-    return ul;
-  }
-
-  // vertical sort (-x), uneven rounding goes along right edge
-  height = (dtlen+columns-1)/columns; // round up
-  extra = dtlen%height; // how many rows are wider?
-  if (extra && ul >= extra*columns) ul -= extra*columns--;
-  else extra = 0;
-
-  return (*xpos = ul % columns)*height + extra + ul/columns;
 }
 
 static int color_from_mode(mode_t mode)
@@ -361,12 +442,16 @@ static void listfiles(int dirfd, struct dirtree *indir)
 {
   struct dirtree *dt, **sort;
   unsigned long dtlen, ul = 0;
-  unsigned width, totals[8], len[8], totpad = 0,
-    *colsizes = (unsigned *)toybuf, columns = sizeof(toybuf)/4;
+  unsigned width, totals[8], len[8], totpad = 0, pos = 0, *colw, *colof, *ew;
+  unsigned long nd, *order;
   char tmp[64];
 
   if (-1 == dirfd) {
-    perror_msg_raw(indir->name);
+    char *path = title_path(indir);
+
+    ls_error("cannot open directory '%s': %s", path, strerror(errno));
+    free(path);
+    if (indir->parent && !indir->parent->parent) toys.exitval = 2;
 
     return;
   }
@@ -430,61 +515,105 @@ static void listfiles(int dirfd, struct dirtree *indir)
     }
   }
 
-  // Find largest entry in each field for display alignment
-  if (FLAG(C)||FLAG(x)) {
+  // Entries to show (directories named on the command line are listed
+  // separately), and their position in the columns
+  {
+    unsigned long k, *disp = xmalloc((dtlen+1)*sizeof(long));
 
-    // columns can't be more than toybuf can hold, or more than files,
-    // or > 1/2 screen width (one char filename, one space).
-    if (columns > TT.screen_width/2) columns = TT.screen_width/2;
-    if (columns > dtlen) columns = dtlen;
-
-    // Try to fit as many columns as we can, dropping down by one each time
-    for (;columns > 1; columns--) {
-      unsigned c, cc, totlen = columns;
-
-      memset(colsizes, 0, columns*sizeof(unsigned));
-      for (ul = 0; ul<dtlen; ul++) {
-        cc = next_column(ul, dtlen, columns, &c);
-        if (cc>=dtlen) break; // tilt: remainder bigger than height
-        entrylen(sort[cc], len);
-        if (c<columns-1) *len += totpad+2;  // 2 spaces between filenames
-        // Expand this column if necessary, break if that puts us over budget
-        if (*len > colsizes[c]) {
-          totlen += (*len)-colsizes[c];
-          colsizes[c] = *len;
-          if (totlen > TT.screen_width) break;
-        }
-      }
-      // If everything fit, stop here
-      if (ul == dtlen) break;
+    nd = 0;
+    for (ul = 0; ul<dtlen; ul++)
+      if (!(S_ISDIR(sort[ul]->st.st_mode) && !indir->parent && !FLAG(d)))
+        disp[nd++] = ul;
+    order = xmalloc((nd+1)*sizeof(long));
+    colof = xmalloc((nd+1)*sizeof(unsigned));
+    colw = xzalloc((nd+2)*sizeof(unsigned));
+    ew = xmalloc((nd+1)*sizeof(unsigned));
+    for (k = 0; k<nd; k++) {
+      entrylen(sort[disp[k]], len);
+      ew[k] = *len+totpad;
+      order[k] = disp[k];
+      colof[k] = 0;
     }
+
+    // Columns, as many as fit: -C fills down, -x fills across
+    if ((FLAG(C)||FLAG(x)) && nd) {
+      unsigned long cols, rows = nd, used = 1;
+
+      for (cols = nd; cols>1; cols--) {
+        unsigned long total = 0, c;
+
+        if (cols > (TT.screen_width+2)/3) continue;
+        rows = (nd+cols-1)/cols;
+        used = FLAG(C) ? (nd+rows-1)/rows : cols;
+        memset(colw, 0, (used+1)*sizeof(unsigned));
+        for (k = 0; k<nd; k++) {
+          c = FLAG(C) ? k/rows : k%cols;
+          if (ew[k] > colw[c]) colw[c] = ew[k];
+        }
+        for (c = 0; c<used; c++) total += colw[c];
+        total += 2*(used-1);
+        // (the reference needs one more column when the last one is short)
+        if (FLAG(C) && used*rows != nd) total++;
+        if (total <= TT.screen_width) break;
+      }
+      if (cols <= 1) {
+        cols = 1;
+        rows = nd;
+        used = 1;
+        memset(colw, 0, sizeof(unsigned));
+        for (k = 0; k<nd; k++) if (ew[k] > colw[0]) colw[0] = ew[k];
+      }
+      // print order and column number of each position
+      if (FLAG(C)) {
+        unsigned long r, c, n = 0;
+
+        for (r = 0; r<rows; r++) for (c = 0; c<used; c++)
+          if (c*rows+r < nd) {
+            order[n] = disp[c*rows+r];
+            colof[n++] = c;
+          }
+      } else for (k = 0; k<nd; k++) colof[k] = k%cols;
+    }
+    free(disp);
   }
 
   // Loop through again to produce output.
   width = 0;
-  for (ul = 0; ul<dtlen; ul++) {
+  for (ul = 0; ul<nd; ul++) {
     int ii, zap;
-    unsigned curcol, lastlen = *len, color = 0;
-    struct stat *st = &((dt = sort[next_column(ul,dtlen,columns,&curcol)])->st);
+    unsigned curcol = colof[ul], lastlen = *len, color = 0;
+    struct stat *st = &((dt = sort[order[ul]])->st);
     mode_t mode = st->st_mode;
     char et = endtype(st), *ss;
 
     // If we couldn't stat, output ? for most fields
     zap = !st->st_blksize && !st->st_dev && !st->st_ino;
 
-    // Skip directories at the top of the tree when -d isn't set
-    if (S_ISDIR(mode) && !indir->parent && !FLAG(d)) continue;
     TT.nl_title=1;
 
     // Handle padding and wrapping for display purposes
     entrylen(dt, len);
+    (void)lastlen;
     if (ul) {
       if (FLAG(m)) xputc(',');
       if (FLAG(C)||FLAG(x)) {
-        if (!curcol) xputc('\n');
-        else {
-          if (ul) next_column(ul-1, dtlen, columns, &curcol);
-          printf("%*c", colsizes[ul ? curcol : 0]-lastlen-totpad, ' ');
+        if (!curcol) {
+          xputc('\n');
+          pos = 0;
+        } else {
+          unsigned start = 0, cc;
+
+          for (cc = 0; cc<curcol; cc++) start += colw[cc]+2;
+          // pad with tabs where a tab stop is reached, then spaces
+          while (pos < start) {
+            if (start/8 > (pos+1)/8) {
+              xputc('\t');
+              pos += 8-pos%8;
+            } else {
+              xputc(' ');
+              pos++;
+            }
+          }
         }
       } else if (FLAG(1) || width+1+*len > TT.screen_width) {
         xputc('\n');
@@ -495,6 +624,7 @@ static void listfiles(int dirfd, struct dirtree *indir)
       }
     }
     width += *len;
+    pos += *len+totpad;
 
     if (FLAG(i)) zprint(zap, "lu ", totals[1], st->st_ino);
 
@@ -541,16 +671,43 @@ static void listfiles(int dirfd, struct dirtree *indir)
         zprint(zap, "s", totals[5]+1, (unsigned long)tmp);
       }
 
-      // print time, always in --time-style=long-iso
-      tm = localtime(&(st->st_mtime));
-      strftime(tmp, sizeof(tmp), " %F %H:%M", tm);
-      if (TT.l>1) {
-        char *s = tmp+strlen(tmp);
+      // print the time in the chosen style (default long-iso)
+      {
+        time_t t = st->st_mtime, now = time(0);
+        char *st_name = TT.time_style ? TT.time_style : "long-iso", *fmt;
+        int old_file;
 
-        s += sprintf(s, ":%02d.%09d ", tm->tm_sec, (int)st->st_mtim.tv_nsec);
-        strftime(s, sizeof(tmp)-(s-tmp), "%z", tm);
+        if (!strncmp(st_name, "posix-", 6)) st_name += 6;
+        old_file = t > now || now-t > 15778476;
+        tm = localtime(&t);
+        if (!TT.time_style) fmt = TT.l>1 ? "full" : "%F %H:%M";
+        else if (!strcmp(st_name, "full-iso")) fmt = "full";
+        else if (!strcmp(st_name, "long-iso")) fmt = "%F %H:%M";
+        else if (!strcmp(st_name, "iso")) fmt = old_file ? "%F " : "%m-%d %H:%M";
+        else if (!strcmp(st_name, "locale"))
+          fmt = old_file ? "%b %e  %Y" : "%b %e %H:%M";
+        else {
+          fmt = st_name+1;
+          // "+RECENT\nOLD": the second format is for old files
+          if (strchr(fmt, '\n')) {
+            char *nl = strchr(fmt, '\n');
+
+            fmt = old_file ? nl+1 : xstrndup(fmt, nl-fmt);
+          }
+        }
+        if (!strcmp(fmt, "full")) {
+          char *s = tmp+sprintf(tmp, "%04d-%02d-%02d %02d:%02d:%02d.%09d ",
+            tm->tm_year+1900, tm->tm_mon+1, tm->tm_mday, tm->tm_hour,
+            tm->tm_min, tm->tm_sec, (int)st->st_mtim.tv_nsec);
+
+          strftime(s, sizeof(tmp)-(s-tmp), "%z", tm);
+        } else {
+          strftime(tmp, sizeof(tmp), fmt, tm);
+          if (!*tmp && *fmt) strcpy(tmp, "?");
+        }
+        if (zap) strcpy(tmp, "?");
+        printf(" %s ", tmp);
       }
-      zprint(zap, "s ", 17+(TT.l>1)*13, (unsigned long)tmp);
     }
 
     if (FLAG(color)) {
@@ -559,7 +716,9 @@ static void listfiles(int dirfd, struct dirtree *indir)
     }
 
     ss = dt->name;
+    if (FLAG(Q)) putchar('"');
     crunch_str(&ss, INT_MAX, stdout, TT.escmore, crunch_qb);
+    if (FLAG(Q)) putchar('"');
     if (color) printf("\e[0m");
 
     if ((FLAG(l)||FLAG(o)||FLAG(n)||FLAG(g)) && S_ISLNK(mode)) {
@@ -593,6 +752,10 @@ static void listfiles(int dirfd, struct dirtree *indir)
     free((void *)sort[ul]->extra);
   }
   free(sort);
+  free(order);
+  free(colof);
+  free(colw);
+  free(ew);
   if (dirfd != AT_FDCWD) close(dirfd);
 }
 
@@ -600,14 +763,65 @@ void ls_main(void)
 {
   char **s, *noargs[] = {".", 0};
   struct dirtree *dt;
+  int dirvdir = 0;
+  char *me;
 
   if (FLAG(full_time)) {
     toys.optflags |= FLAG_l;
     TT.l = 2;
   }
+  if (TT.time) {
+    char *w = TT.time;
+
+    if (!strncmp(w, "posix-", 6)) w += 6;
+    if (!strcmp(w, "atime") || !strcmp(w, "access") || !strcmp(w, "use"))
+      toys.optflags |= FLAG_u;
+    else if (!strcmp(w, "ctime") || !strcmp(w, "status"))
+      toys.optflags |= FLAG_c;
+    else if (strcmp(w, "mtime") && strcmp(w, "modification") &&
+             strcmp(w, "birth") && strcmp(w, "creation")) {
+      ls_error("invalid argument '%s' for '--time'\nValid arguments are:\n"
+        "  - [posix-]atime, access, use\n  - [posix-]ctime, status\n"
+        "  - [posix-]mtime, modification\n  - [posix-]birth, creation", TT.time);
+      toys.exitval = 2;
+      return;
+    }
+  }
+  if (TT.time_style) {
+    char *st = TT.time_style;
+
+    if (!strncmp(st, "posix-", 6)) st += 6;
+    if (*st != '+' && strcmp(st, "full-iso") && strcmp(st, "long-iso") &&
+        strcmp(st, "iso") && strcmp(st, "locale")) {
+      ls_error("invalid argument '%s' for 'time style'\nValid arguments are:\n"
+        "  - [posix-]full-iso\n  - [posix-]long-iso\n  - [posix-]iso\n"
+        "  - [posix-]locale\n  - +FORMAT (e.g., +%%H:%%M) for a 'date'-style format",
+        TT.time_style);
+      toys.exitval = 2;
+      return;
+    }
+    if (!strcmp(st, "full-iso")) TT.l = 2;
+    else if (!strcmp(st, "long-iso")) TT.l = 1;
+  }
+
+  // dir and vdir are ls with different defaults
+  me = getbasename(toys.argv[0]);
+  // (a single applet build lists dir and vdir first, error messages say ls)
+  progname = me;
+  if (*me == 'd' || *me == 'v') {
+    int fmt = FLAG(1)||FLAG(l)||FLAG(o)||FLAG(n)||FLAG(g)||FLAG(m)||FLAG(x)||
+              FLAG(C);
+
+    toys.optflags |= FLAG_b;
+    if (!fmt) toys.optflags |= *me == 'd' ? FLAG_C : FLAG_l;
+    dirvdir = 1;
+  }
 
   // Do we have an implied -1
-  if (isatty(1)) {
+  if (dirvdir) {
+    if (FLAG(l)||FLAG(o)||FLAG(n)||FLAG(g)) toys.optflags |= FLAG_1;
+    if (TT.color) toys.optflags ^= FLAG_color;
+  } else if (isatty(1)) {
     if (!FLAG(show_control_chars)) toys.optflags |= FLAG_b;
     if (FLAG(l)||FLAG(o)||FLAG(n)||FLAG(g)) toys.optflags |= FLAG_1;
     else if (!(FLAG(1)||FLAG(x)||FLAG(m))) toys.optflags |= FLAG_C;
@@ -620,10 +834,11 @@ void ls_main(void)
   if (FLAG(N)) toys.optflags &= ~FLAG_b;
 
   TT.screen_width = 80;
-  if (FLAG(w)) TT.screen_width = TT.w+2;
+  if (FLAG(w) && TT.w) TT.screen_width = TT.w;
   else terminal_size(&TT.screen_width, NULL);
   if (TT.screen_width<2) TT.screen_width = 2;
   if (FLAG(b)) TT.escmore = " \\";
+  if (FLAG(Q)) TT.escmore = "\\\"";
 
   // The optflags parsing infrastructure should really do this for us,
   // but currently it has "switch off when this is set", so "-dR" and "-Rd"
@@ -643,7 +858,8 @@ void ls_main(void)
     // note: double_list->prev temporarily goes in dirtree->parent
     if (dt) {
       if (dt->again&DIRTREE_STATLESS) {
-        perror_msg_raw(*s);
+        ls_error("cannot access '%s': %s", *s, strerror(errno));
+        toys.exitval = 2;
         free(dt);
       } else dlist_add_nomalloc((void *)&TT.files->child, (void *)dt);
     } else toys.exitval = 1;

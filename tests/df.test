@@ -1,0 +1,30 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+testing "header" "df . | head -1 | sed 's/  */ /g'" "Filesystem 1K-blocks Used Available Use% Mounted on\n" "" ""
+testing "-P header" "df -P . | head -1 | sed 's/  */ /g'" "Filesystem 1024-blocks Used Available Capacity Mounted on\n" "" ""
+testing "-T" "df -T . | head -1 | sed 's/  */ /g'" "Filesystem Type 1K-blocks Used Available Use% Mounted on\n" "" ""
+testing "-h" "df -h . | head -1 | sed 's/  */ /g'" "Filesystem Size Used Avail Use% Mounted on\n" "" ""
+testing "-i" "df -i . | head -1 | sed 's/  */ /g'" "Filesystem Inodes IUsed IFree IUse% Mounted on\n" "" ""
+testing "-B1M" "df -B1M . | head -1 | sed 's/  */ /g'" "Filesystem 1M-blocks Used Available Use% Mounted on\n" "" ""
+testing "-BM keeps the suffix" "df -BM . | tail -1 | awk '{print (\$2 ~ /M\$/)}'" "1\n" "" ""
+testing "-B1000" "df -B1000 . | head -1 | sed 's/  */ /g'" "Filesystem 1kB-blocks Used Available Use% Mounted on\n" "" ""
+testing "-B 512" "df -B 512 . | head -1 | sed 's/  */ /g'" "Filesystem 512B-blocks Used Available Use% Mounted on\n" "" ""
+testing "bad -B" "df -B 0 . 2>&1" "df: invalid -B argument '0'\n" "" ""
+testing "bad -B suffix" "df -B 1X . 2>&1" "df: invalid suffix in -B argument '1X'\n" "" ""
+testing "--total" "df --total . | tail -1 | awk '{print \$1, \$NF}'" "total -\n" "" ""
+testing "--output" "df --output=source,target . | head -1 | sed 's/  */ /g'" "Filesystem Mounted on\n" "" ""
+testing "--output=file" "df --output=file . | tail -1" ".\n" "" ""
+testing "--output all" "df --output . | head -1 | sed 's/  */ /g'" "Filesystem Type Inodes IUsed IFree IUse% 1K-blocks Used Avail Use% File Mounted on\n" "" ""
+testing "--output unknown" "df --output=bogus . 2>&1 | head -1" "df: option --output: field 'bogus' unknown\n" "" ""
+testing "--output twice" "df --output=size,size . 2>&1 | head -1" "df: option --output: field 'size' used more than once\n" "" ""
+testing "-t and -x" "df -t no-such-type -x also-none . 2>&1; echo rc=\$?" "df: no file systems processed\nrc=1\n" "" ""
+testing "-t -x same type" "df -t tmpfs -x tmpfs . 2>&1" "df: file system type 'tmpfs' both selected and excluded\n" "" ""
+testing "-l" "df -l . >/dev/null; echo \$?" "0\n" "" ""
+testing "missing file" "df nofile-x 2>&1; echo rc=\$?" "df: nofile-x: No such file or directory\nrc=1\n" "" ""
+testing "columns are right aligned" "df -k . | sed -n 2p | awk '{print NF}'" "6\n" "" ""
+testing "use percentage" "df . | tail -1 | awk '{print (\$5 ~ /^[0-9]+%\$/)}'" "1\n" "" ""
