@@ -37,3 +37,24 @@ testing "--status fail" "md5sum --status -c badlist ; echo \$?" "1\n" "" ""
 testing "-c multiple" "md5sum -c list badlist --status ; echo \$?" "1\n" "" ""
 
 rm empty list badlist
+
+# GNU output and check options
+printf 'hello\n' > gnusum.txt
+H=b1946ac92492d2347c6235b4d2611184
+testing "text mode" "md5sum -t gnusum.txt" "$H  gnusum.txt\n" "" ""
+testing "binary mode" "md5sum -b gnusum.txt" "$H *gnusum.txt\n" "" ""
+testing "--tag" "md5sum --tag gnusum.txt" "MD5 (gnusum.txt) = $H\n" "" ""
+testing "--tag in the sha family" "sha1sum --tag gnusum.txt | cut -c1-17" "SHA1 (gnusum.txt)\n" "" ""
+testing "-z" "md5sum -z gnusum.txt | tr '\\0' N" "$H  gnusum.txtN" "" ""
+testing "check a binary line" "md5sum -b gnusum.txt > gnusum.list; md5sum -c gnusum.list" "gnusum.txt: OK\n" "" ""
+testing "check a --tag line" "md5sum --tag gnusum.txt > gnusum.list; md5sum -c gnusum.list" "gnusum.txt: OK\n" "" ""
+testing "check from stdin" "md5sum gnusum.txt | md5sum -c" "gnusum.txt: OK\n" "" ""
+testing "--quiet" "md5sum gnusum.txt > gnusum.list; md5sum -c --quiet gnusum.list; echo rc=\$?" "rc=0\n" "" ""
+testing "failure summary" "printf 'hello\n' > gnusum.txt; md5sum gnusum.txt > gnusum.list; echo x >> gnusum.txt; md5sum -c gnusum.list 2>&1; echo rc=\$?" "gnusum.txt: FAILED\nmd5sum: WARNING: 1 computed checksum did NOT match\nrc=1\n" "" ""
+testing "--ignore-missing" "printf '$H  gnusum.txt\n$H  nonexistent-x\n' > gnusum.list; printf 'hello\n' > gnusum.txt; md5sum -c --ignore-missing gnusum.list 2>&1; echo rc=\$?" "gnusum.txt: OK\nrc=0\n" "" ""
+testing "missing file" "printf '%s  nonexistent-x\n' $H > gnusum.list; md5sum -c gnusum.list 2>&1; echo rc=\$?" "md5sum: nonexistent-x: No such file or directory\nnonexistent-x: FAILED open or read\nmd5sum: WARNING: 1 listed file could not be read\nrc=1\n" "" ""
+testing "bad lines" "printf 'garbage\n' > gnusum.list; md5sum -c --warn gnusum.list 2>&1; echo rc=\$?" "md5sum: gnusum.list: 1: improperly formatted MD5 checksum line\nmd5sum: gnusum.list: no properly formatted checksum lines found\nrc=1\n" "" ""
+: > 'gnu\sum.txt'
+testing "backslash in a name" "md5sum 'gnu\\sum.txt'" "\\\\d41d8cd98f00b204e9800998ecf8427e  gnu\\\\\\\\sum.txt\n" "" ""
+testing "directory" "md5sum . 2>&1; echo rc=\$?" "md5sum: .: Is a directory\nrc=1\n" "" ""
+rm -f gnusum.txt gnusum.list 'gnu\sum.txt'

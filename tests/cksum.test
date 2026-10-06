@@ -27,3 +27,14 @@ toyonly testing "on no data pre+post-inversion" "echo -n "" | cksum -P" "0 0\n" 
 toyonly testing "on no data no inversion" "echo -n "" | cksum -I" "0 0\n" "" ""
 # Two wrongs make a right.
 toyonly testing "on no data pre-inversion" "echo -n "" | cksum -PI" "4294967295 0\n" "" ""
+
+# -a
+printf 'hello\n' > cksum_a.txt
+testing "-a md5" "cksum -a md5 cksum_a.txt" "MD5 (cksum_a.txt) = b1946ac92492d2347c6235b4d2611184\n" "" ""
+testing "-a sha256" "cksum -a sha256 cksum_a.txt | cut -c1-30" "SHA256 (cksum_a.txt) = 5891b5b\n" "" ""
+testing "-a md5 --untagged" "cksum -a md5 --untagged cksum_a.txt" "b1946ac92492d2347c6235b4d2611184  cksum_a.txt\n" "" ""
+testing "-a crc32b" "cksum -a crc32b cksum_a.txt" "909783072 6 cksum_a.txt\n" "" ""
+testing "-a sysv" "cksum -a sysv cksum_a.txt" "542 1 cksum_a.txt\n" "" ""
+testing "-a bsd" "cksum -a bsd cksum_a.txt" "36979     1 cksum_a.txt\n" "" ""
+testing "-a bad" "cksum -a nosuch cksum_a.txt 2>&1" "cksum: invalid argument 'nosuch' for '--algorithm'\n" "" ""
+rm -f cksum_a.txt
