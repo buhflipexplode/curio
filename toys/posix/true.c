@@ -20,5 +20,7 @@ config TRUE
 
 void true_main(void)
 {
-  return;
+  // "true --version" (as the only argument; ":" shares this function)
+  if (!strcmp(toys.which->name, "true") && toys.argv[1] && !toys.argv[2] &&
+      !strcmp(toys.argv[1], "--version")) show_version();
 }

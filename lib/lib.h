@@ -307,6 +307,7 @@ int crunch_rev_escape(FILE *out, int cols, int wc);
 int crunch_str(char **str, int width, FILE *out, char *escmore,
   int (*escout)(FILE *out, int cols, int wc));
 int draw_str(char *start, int width);
+int locale_is_utf8(void);
 int utf8len(char *str);
 int utf8skip(char *str, int width);
 int draw_trim_esc(char *str, int padto, int width, char *escmore,
@@ -413,6 +414,7 @@ void list_signals(void);
 unsigned string_to_mode(char *mode_str, unsigned base);
 void mode_to_string(unsigned mode, char *buf);
 char *getbasename(char *name);
+void show_version(void);
 char *fileunderdir(char *file, char *dir);
 void *mepcpy(void *from, void *to, unsigned long len);
 char *relative_path(char *from, char *to, int abs);

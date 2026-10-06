@@ -1093,6 +1093,22 @@ void mode_to_string(unsigned mode, char *buf)
 
 // basename() can modify its argument or return a pointer to a constant string
 // This just gives after the last '/' or the whole stirng if no /
+// Print the version line of the running applet, "NAME (curio) VERSION" (the
+// multiplexer itself: "curio VERSION"). Every --version or -V uses this.
+void show_version(void)
+{
+  if (toys.which == toy_list) xprintf(CURIO_NAME" %s\n", toybox_version);
+  else {
+    xprintf("%s (" CURIO_NAME ") %s", getbasename(toys.argv[0]), toybox_version);
+    // Lie to autoconf when it asks stupid questions, so configure regexes
+    // that look for "GNU sed version %f" greater than some old buggy number
+    // don't fail us for not matching their narrow expectations.
+    if (toys.which->flags&TOYFLAG_AUTOCONF)
+      xprintf(" (is not GNU %s 9.0)", toys.which->name);
+    xputc('\n');
+  }
+}
+
 char *getbasename(char *name)
 {
   char *s = strrchr(name, '/');

@@ -1,0 +1,9 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+
+testing "--version version line" "false --version | sed 's/ [0-9][0-9.]*$//'" "false (curio)\n" "" ""
+testing "--version status" "false --version >/dev/null; echo \$?" "0\n" "" ""
+testing "--version with other arguments" "false --version x >/dev/null; echo \$?" "1\n" "" ""

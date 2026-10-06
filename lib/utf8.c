@@ -71,6 +71,19 @@ int draw_str(char *start, int width)
   return crunch_str(&start, width, stdout, 0, crunch_rev_escape);
 }
 
+// True if the locale named by the environment (LC_ALL, LC_CTYPE, LANG) is a
+// UTF-8 one. curio's own character type is always UTF-8 (ADR 0028); this is
+// for output that GNU programs only produce in a UTF-8 locale (curly quotes).
+int locale_is_utf8(void)
+{
+  char *s = getenv("LC_ALL");
+
+  if (!s || !*s) s = getenv("LC_CTYPE");
+  if (!s || !*s) s = getenv("LANG");
+
+  return s && (strcasestr(s, "utf-8") || strcasestr(s, "utf8"));
+}
+
 // Return utf8 columns
 int utf8len(char *str)
 {

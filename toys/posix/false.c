@@ -19,5 +19,8 @@ config FALSE
 
 void false_main(void)
 {
-  toys.exitval = 1;
+  // "false --version" as the only argument prints the version and succeeds
+  if (toys.argv[1] && !toys.argv[2] && !strcmp(toys.argv[1], "--version"))
+    show_version();
+  else toys.exitval = 1;
 }
