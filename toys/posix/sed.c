@@ -22,7 +22,7 @@
  * print, l escapes \n
  * Added --tarxform mode to support tar --xform
 
-USE_SED(NEWTOY(sed, "(help)(version)(tarxform)(debug)(sandbox)(posix)(follow-symlinks)l#e*(expression)f*(file)i(in-place):;n(quiet)(silent)E(regexp-extended)rz(null-data)s(separate)ub[+Er]", TOYFLAG_BIN|TOYFLAG_AUTOCONF))
+USE_SED(NEWTOY(sed, "(help)(version)(tarxform)(debug)(sandbox)(posix)(follow-symlinks)l#(line-length)e*(expression)f*(file)i(in-place):;n(quiet)(silent)E(regexp-extended)rz(null-data)s(separate)ub[+Er]", TOYFLAG_BIN|TOYFLAG_AUTOCONF))
 
 config SED
   bool "sed"
@@ -47,7 +47,8 @@ config SED
 
     The GNU long options --in-place, --quiet, --silent, --expression, --file,
     --regexp-extended, --null-data, --separate, --line-length, --debug and
-    --posix are accepted (the last two do nothing), --follow-symlinks edits
+    --posix are accepted (--posix does nothing; --debug prints the program and
+    a trace of every cycle), --follow-symlinks edits
     the target of a symlink with -i and --sandbox rejects the e r w commands.
     A script starting with the line "#n" works as -n.
 
@@ -192,6 +193,7 @@ struct sedcmd {
   unsigned sflags; // s///flag bits, see SFLAG macros below
   long step, mult;  // first~step, addr,~mult
   int zero;         // 0,/regex/
+  int dbgi;         // --debug: index of the text of this command
   char c; // action
 };
 
@@ -389,6 +391,171 @@ static char *run_command(char *line, long *len, int replace)
 }
 
 // Apply pattern to line from input file
+
+// --debug: the program as GNU prints it ("SED PROGRAM:") and a trace of every
+// cycle. Only the commands are traced, not the regex registers.
+static char *dbg_script, **dbg_text;
+static int *dbg_depth, dbg_n;
+
+static void dbg_add(char *text, int depth)
+{
+  dbg_text = xrealloc(dbg_text, (dbg_n+1)*sizeof(char *));
+  dbg_depth = xrealloc(dbg_depth, (dbg_n+1)*sizeof(int));
+  dbg_text[dbg_n] = text;
+  dbg_depth[dbg_n++] = depth;
+}
+
+// copy up to the unescaped delimiter d (not included) and step past it
+static char *dbg_delim(char **ps, char d)
+{
+  char *s = *ps, *start = s;
+
+  while (*s && *s != d) {
+    if (*s == '\\' && s[1]) s++;
+    s++;
+  }
+  start = xstrndup(start, s-start);
+  if (*s) s++;
+  *ps = s;
+
+  return start;
+}
+
+static void debug_program(char *s)
+{
+  int depth = 0;
+
+  while (*s) {
+    char *start, *addr, *text, c;
+    int n;
+
+    while (isspace(*s) || *s == ';') s++;
+    if (!*s) break;
+    if (*s == '#') {
+      while (*s && *s != '\n') s++;
+      continue;
+    }
+
+    // addresses
+    start = s;
+    for (n = 0; n<2; n++) {
+      if (isdigit(*s)) {
+        while (isdigit(*s)) s++;
+        if (*s == '~') for (s++; isdigit(*s); s++);
+      } else if (*s == '$') s++;
+      else if (*s == '/' || *s == '\\') {
+        char d = *s++;
+
+        if (d == '\\') d = *s++;
+        free(dbg_delim(&s, d));
+        while (*s == 'I' || *s == 'M') s++;
+      } else if (n && (*s == '+' || *s == '~')) for (s++; isdigit(*s); s++);
+      else break;
+      if (*s != ',') break;
+      s++;
+    }
+    addr = xstrndup(start, s-start);
+    while (isspace(*s)) s++;
+    while (*s == '!') {
+      addr = xrealloc(addr, strlen(addr)+2);
+      strcat(addr, "!");
+      for (s++; isspace(*s); s++);
+    }
+    if (!(c = *s)) break;
+    s++;
+    start = s;
+    text = 0;
+    if (c == '}') depth--;
+    if (c == 's' || c == 'y') {
+      char d = *s++, *a, *b, *f;
+
+      a = dbg_delim(&s, d);
+      b = dbg_delim(&s, d);
+      start = s;
+      if (c == 's') {
+        while (*s && !strchr(";}\n", *s) && !isspace(*s)) {
+          if (*s == 'w') {
+            while (*s && *s != '\n') s++;
+            break;
+          }
+          s++;
+        }
+      }
+      f = xstrndup(start, s-start);
+      text = xmprintf("%c%c%s%c%s%c%s", c, d, a, d, b, d, f);
+      free(a);
+      free(b);
+      free(f);
+    } else if (strchr("aic", c)) {
+      char *e;
+
+      while (*s == ' ' || *s == '\t') s++;
+      if (*s == '\\') {
+        s++;
+        if (*s == '\n') s++;
+      }
+      for (e = s; *e && !(*e == '\n' && e[-1] != '\\'); e++);
+      text = xmprintf("%c\\%.*s\n", c, (int)(e-s), s);
+      s = e;
+    } else if (strchr("rRwWbtT:", c)) {
+      char *e;
+
+      while (*s == ' ') s++;
+      for (e = s; *e && *e != '\n' && (strchr("rRwW", c) || !strchr(";}", *e)); e++);
+      while (e>s && isspace(e[-1])) e--;
+      text = xmprintf("%c%s%.*s", c, c == ':' ? "" : *s ? " " : "", (int)(e-s), s);
+      s = e;
+    } else if (strchr("lLqQ", c)) {
+      char *e;
+
+      while (*s == ' ') s++;
+      for (e = s; isdigit(*e); e++);
+      text = xmprintf("%c%s%.*s", c, e>s ? " " : "", (int)(e-s), s);
+      s = e;
+    } else text = xmprintf("%c", c);
+    if (*addr && c != ':') {
+      char *t = xmprintf("%s %s", addr, text);
+
+      free(text);
+      text = t;
+    }
+    free(addr);
+    dbg_add(text, depth);
+    if (c == '{') depth++;
+  }
+}
+
+static void dbg_print_program(void)
+{
+  int i;
+
+  puts("SED PROGRAM:");
+  for (i = 0; i<dbg_n; i++) printf("  %*s%s\n", 2*dbg_depth[i], "", dbg_text[i]);
+  fflush(stdout);
+}
+
+static void dbg_command(struct sedcmd *command)
+{
+  if (command->dbgi<dbg_n) {
+    printf("COMMAND: %*s%s\n", 2*dbg_depth[command->dbgi], "",
+      dbg_text[command->dbgi]);
+    fflush(stdout);
+  }
+}
+
+static void dbg_pattern(char *line, long len)
+{
+  long i;
+
+  fputs("PATTERN: ", stdout);
+  for (i = 0; i<len; i++) {
+    if (line[i] == '\n') fputs("\\n", stdout);
+    else putchar(line[i]);
+  }
+  putchar('\n');
+  fflush(stdout);
+}
+
 static void sed_line(char **pline, long plen)
 {
   struct append {
@@ -434,6 +601,15 @@ static void sed_line(char **pline, long plen)
     line[len] = 0;
   }
   TT.count++;
+  if (FLAG(debug)) {
+    // (a line read by N continues the cycle)
+    if (!TT.restart) {
+      printf("INPUT:   '%s' line %ld\n", TT.fname && strcmp(TT.fname, "-") ?
+        TT.fname : "STDIN", TT.count);
+      fflush(stdout);
+    }
+    dbg_pattern(line, len);
+  }
 
   // To prevent N as last command from restarting script, we added 1 to restart
   // so we'd use it here even when NULL. Alas, compilers that think C has
@@ -446,6 +622,8 @@ static void sed_line(char **pline, long plen)
 
   while (command) {
     char *str, c = command->c;
+
+    if (FLAG(debug) && line) dbg_command(command);
 
     // Have we got a line or regex matching range for this rule?
     if (*command->lmatch || *command->rmatch || command->step || command->zero) {
@@ -505,6 +683,7 @@ static void sed_line(char **pline, long plen)
             if (command->c == '{') curly++;
             if (command->c == '}') curly--;
           }
+          if (FLAG(debug) && line) dbg_command(command);
         }
         command = command->next;
         continue;
@@ -561,6 +740,7 @@ static void sed_line(char **pline, long plen)
       } else {
         line[len] = 0;
         command = (void *)TT.pattern;
+        if (FLAG(debug)) dbg_pattern(line, len);
       }
       continue;
     } else if (c=='g') {
@@ -879,10 +1059,15 @@ writenow:
       } else line = run_command(line, &len, 1);
     }
 
+    if (FLAG(debug) && line && strchr("synGgxze", c)) dbg_pattern(line, len);
     command = command->next;
   }
 
 done:
+  if (FLAG(debug) && !TT.restart) {
+    puts("END-OF-CYCLE:");
+    fflush(stdout);
+  }
   if (line && !FLAG(n)) emit(line, len, eol);
 
   // TODO: should "sed -z ax" use \n instead of NUL?
@@ -1079,6 +1264,7 @@ static void parse_pattern(char **pline, long len)
 
   line = errstart = pline ? *pline : "";
   if (len && line[len-1]=='\n') line[--len] = 0;
+  if (FLAG(debug) && pline) dbg_script = xmprintf("%s%s\n", dbg_script ? : "", line);
 
   // A script starting with the line "#n" is the same as -n
   if (!TT.gotscript++ && pline && line[0]=='#' && line[1]=='n'
@@ -1461,6 +1647,14 @@ void sed_main(void)
 
     // 0,/regex/ starts out inside the range
     for (; command; command = command->next) command->hit = command->zero;
+  }
+  if (FLAG(debug)) {
+    struct sedcmd *command = (void *)TT.pattern;
+    int i = 0;
+
+    if (dbg_script) debug_program(dbg_script);
+    for (; command; command = command->next) command->dbgi = i++;
+    dbg_print_program();
   }
 
   TT.fdout = 1;

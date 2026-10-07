@@ -135,3 +135,17 @@ printf '@0\n@86400\n' > dates
 testing "-f" "date -u -f dates +%F" "1970-01-01\n1970-01-02\n" "" ""
 testing "--reference" "touch -d @86400 dateref; date -u --reference=dateref +%F" "1970-01-02\n" "" ""
 rm -f dates dateref
+
+# weekday words with an explicit date are ignored, as GNU does
+testing "next weekday after a date" "date -u -d '2020-01-01 next friday' +%F" "2020-01-01\n" "" ""
+testing "last weekday after a date" "date -u -d '2020-01-01 last friday' +%F" "2020-01-01\n" "" ""
+testing "weekday after a date" "date -u -d '2020-01-01 friday' +%F" "2020-01-01\n" "" ""
+testing "weekday before a date" "date -u -d 'friday 2020-01-01' +%F" "2020-01-01\n" "" ""
+testing "weekday in a header date" "date -u -d 'Mon, 03 Jan 2020' +%F" "2020-01-03\n" "" ""
+testing "relative with ignored weekday" "date -u -d '2020-01-01 -1 week next friday' +%F" "2019-12-25\n" "" ""
+testing "tomorrow keeps the date" "date -u -d '2020-01-01 tomorrow friday' +%F" "2020-01-02\n" "" ""
+testing "two weekdays" "date -u -d 'next friday next friday' 2>&1 | sed 's/^[^:]*: //'" "invalid date 'next friday next friday'\n" "" ""
+testing "weekday then relative" "[ \"\$(date -u -d 'friday +1 day' +%F)\" = \"\$(date -u -d \"\$(date -u -d friday +%F) +1 day\" +%F)\" ] && echo same" "same\n" "" ""
+testing "--version" "date --version | head -n 1 | sed 's/ [0-9][0-9.]*\$//'" "date (curio)\n" "" ""
+testing "--debug epoch" "LC_ALL=C date -u --debug -d @0 2>&1 | head -n 4" "date: parsed number of seconds part: number of seconds: 0\ndate: input timezone: '@timespec' - always UTC\ndate: timezone: Universal Time\ndate: final: 0.000000000 (epoch-seconds)\n" "" ""
+testing "--debug format" "LC_ALL=C date --debug +%Y 2>&1 >/dev/null" "date: output format: '%Y'\n" "" ""

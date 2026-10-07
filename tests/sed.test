@@ -264,7 +264,20 @@ testing "--follow-symlinks" "cp sedten sedi; ln -s sedi sedl; sed -i --follow-sy
 testing "--quiet --expression" "sed --quiet --expression=1p sedten" "ten\n" "" ""
 testing "--silent --file" "echo 1p > sedf; sed --silent --file=sedf sedten" "ten\n" "" ""
 testing "--regexp-extended" "echo foo123 | sed --regexp-extended 's/[a-z]+([0-9]+)/\\1/'" "123\n" "" ""
-testing "-u -b --posix --debug are accepted" "echo a | sed -u -b --posix --debug -n p 2>&1 | head -n 1" "a\n" "" ""
+testing "-u -b --posix are accepted" "echo a | sed -u -b --posix -n p 2>&1 | head -n 1" "a\n" "" ""
 testing "--sandbox" "sed --sandbox 'w x' sedten 2>&1 | sed 's/^[^:]*: //;s/.*: //'" "e/r/w commands disabled in sandbox mode\n" "" ""
 testing "y with utf8" "LC_ALL=C.UTF-8 sed 'y/a/é/' <<< caf" "céf\n" "" ""
 rm -rf sedten sedi sedl sedf sedw sedn.sed orig_sedi sedi.bak abc.txt
+
+# -l / --line-length
+testing "--line-length" "printf 'apple\n' | sed -n --line-length=5 l" "appl\\\\\ne\$\n" "" ""
+testing "-l" "printf 'apple\n' | sed -n -l 5 l" "appl\\\\\ne\$\n" "" ""
+# --debug
+testing "--debug program" "printf 'a\n' | sed --debug p | head -n 3" "SED PROGRAM:\n  p\nINPUT:   'STDIN' line 1\n" "" ""
+testing "--debug trace" "printf 'a\n' | sed --debug p | tail -n 5" "PATTERN: a\nCOMMAND: p\na\nEND-OF-CYCLE:\na\n" "" ""
+testing "--debug address" "printf 'a\nb\n' | sed -n --debug 2p | sed -n 2,3p" "  2 p\nINPUT:   'STDIN' line 1\n" "" ""
+testing "--debug block" "printf 'a\n' | sed --debug -n '/a/{p;=}' | sed -n 2,5p" "  /a/ {\n    p\n    =\n  }\n" "" ""
+testing "--debug substitute" "printf 'a\n' | sed --debug 's/a/b/g' | sed -n 2p" "  s/a/b/g\n" "" ""
+testing "--version" "sed --version | head -n 1 | sed 's/ [0-9][0-9.]* .*//'" "sed (curio)\n" "" ""
+
+testing "--help describes --debug" "sed --help | grep -c -e '--debug prints the program'" "1\n" "" ""

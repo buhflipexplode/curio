@@ -216,6 +216,7 @@ static int gd_parse(struct gd *g, char *s)
         g->have_mon = g->have_date = 1;
         // "Jan 2 2020" "Jan 2, 2020" "Jan 2020" handled by number rules below
       } else if (len>=3 && (i = word_idx(w, len, days, 3))>=0) {
+        if (g->have_wd) return -1;
         g->have_wd = g->have_date = 1;
         g->wd = i;
       } else if ((i = zone_name(w, len, &mult))) {
@@ -249,6 +250,7 @@ static int gd_parse(struct gd *g, char *s)
         while (isspace(*s)) s++;
         for (w = s; isalpha(*s); s++);
         if ((i = word_idx(w, s-w, days, 3))>=0 && s-w>=3) {
+          if (g->have_wd) return -1;
           g->have_wd = g->have_date = 1;
           g->wd = i;
           g->wdord = ord ? ord : 2; // 2: this
@@ -478,17 +480,11 @@ int parse_gnudate(char *str, time_t *t, unsigned *nano)
   if (g.have_day && (g.day<1 || g.day>dim(tm.tm_year+1900, tm.tm_mon))) return -2;
   if (g.have_time && (g.hour>24 || g.min>59 || g.sec>60)) return -2;
 
-  // Relative items
-  tm.tm_year += g.rel[R_YEAR];
-  tm.tm_mon += g.rel[R_MON];
-  tm.tm_mday += g.rel[R_DAY]+7*g.rel[R_WEEK];
-  tm.tm_hour += g.rel[R_HOUR];
-  tm.tm_min += g.rel[R_MIN];
-  tm.tm_sec += g.rel[R_SEC];
-
   // Weekday: "monday" is today or later, "next monday" after today, "last
-  // monday" before today, "this monday" today or later
-  if (g.have_wd) {
+  // monday" before today, "this monday" today or later. It is found from the
+  // date before the relative items are added, and a date with a day of the
+  // month in it (as GNU) leaves it out.
+  if (g.have_wd && !g.have_day) {
     time_t tmp;
     struct tm t2 = tm;
     int diff;
@@ -501,6 +497,14 @@ int parse_gnudate(char *str, time_t *t, unsigned *nano)
     else if (g.wdord==-1) diff = diff ? diff-7 : -7;
     tm.tm_mday += diff;
   }
+
+  // Relative items
+  tm.tm_year += g.rel[R_YEAR];
+  tm.tm_mon += g.rel[R_MON];
+  tm.tm_mday += g.rel[R_DAY]+7*g.rel[R_WEEK];
+  tm.tm_hour += g.rel[R_HOUR];
+  tm.tm_min += g.rel[R_MIN];
+  tm.tm_sec += g.rel[R_SEC];
 
   if (g.have_zone) *t = timegm(&tm)-g.zone*60;
   else {
