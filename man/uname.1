@@ -36,7 +36,7 @@ Print the hardware name, for example
 .It Fl o
 Print the userspace type.
 curio prints
-.Ql Toybox
+.Ql Linux
 here.
 .It Fl p
 Print the processor type.
@@ -79,13 +79,18 @@ and the hardware platform for
 In curio
 .Fl o
 prints
-.Ql Toybox ,
+.Ql Linux ,
 .Fl p
 prints
 .Ql unknown ,
 and
 .Fl i
 is not accepted.
+The last word of the output of
+.Fl a
+is
+.Ql Linux
+too.
 A script that tests the output of
 .Ql uname -o
 for

@@ -7,10 +7,13 @@
 .Nd send a signal to processes by name and other attributes
 .Sh SYNOPSIS
 .Nm
-.Op Fl fionvxV
-.Op Fl Ar signal | Fl l Ar signal
+.Op Fl AcefHinovVx
+.Op Fl Ar signal | Fl l Ar signal | Fl \-signal Ar signal
 .Op Fl d Ar delimiter
+.Op Fl \-env Ar name Ns Op = Ns Ar value ...
 .Op Fl F Ar file
+.Op Fl O Ar seconds
+.Op Fl q Ar value
 .Op Fl G Ar gids
 .Op Fl g Ar pgids
 .Op Fl P Ar ppids
@@ -35,15 +38,48 @@ At least one criterion is required.
 The options are as follows:
 .Bl -tag -width Ds
 .It Fl Ar signal
-The signal to send, by number or by name, with or without the prefix
+The signal to send, by number or by name in capitals, with or without the
+prefix
 .Ql SIG :
-.Fl 9
+.Fl 9 ,
+.Fl HUP
 or
-.Fl HUP .
-.It Fl l Ar signal
+.Fl SIGKILL .
+It can be anywhere on the command line, also after other options.
+.It Fl \-signal Ar signal
 The same, as an option with an argument.
+.It Fl l Ar signal
+An older way to give the signal, as an option with an argument.
+.It Fl A
+Leave out the ancestors of the
+.Nm
+process.
+.It Fl c , Fl \-count
+Print the number of the processes that matched.
+The signal is sent too.
+.It Fl e , Fl \-echo
+Print the name and the ID of each process that is signaled, as
+.Ql sleep killed (pid 5) .
+.It Fl H
+Signal only the processes that have a handler for the signal.
+.It Fl O Ar seconds
+Signal only the processes that are older than this number of seconds.
+.It Fl q Ar value
+Send the signal with
+.Xr sigqueue 3 ,
+with
+.Ar value
+as the data.
 .It Fl V
-Print the processes that are signaled.
+Print a line with the name and the version of curio, and stop.
+.It Fl \-env Ar name Ns Op = Ns Ar value
+Signal the processes that have the variable
+.Ar name ,
+or
+.Ar name
+with this
+.Ar value ,
+in their environment.
 .El
 .Pp
 Other options select the processes:
@@ -106,13 +142,8 @@ The
 .Nm
 utility is not part of POSIX.
 .Sh DIFFERENCES
-curio does not accept an option such as
-.Fl 0
-after the signal when it is combined with
-.Fl F ,
-as in
-.Ql pkill -0 -F file ,
-and has no
-.Fl e
-and no
-.Fl c .
+curio has no
+.Fl \-cgroup ,
+.Fl \-ns
+and
+.Fl \-nslist .

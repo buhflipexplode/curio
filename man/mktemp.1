@@ -21,11 +21,13 @@ a directory, with a name that has not been used, and prints its name.
 The
 .Ar template
 is the name of the file.
-Its last six characters have to be
-.Ql X ,
-and they are replaced by random characters.
+It has to end with a run of at least three
+.Ql X
+characters, and all of the characters of that run are replaced by random
+characters.
 The default is
-.Ql tmp.XXXXXXXXXX .
+.Ql tmp.XXXXXXXXXX ,
+which gives ten random characters.
 The file is made with the mode 600, and the directory with 700.
 .Pp
 The options are as follows:
@@ -59,7 +61,7 @@ This is not safe.
 Put
 .Ar suffix
 at the end of the name.
-The X characters of the template are then before it.
+The run of X characters of the template is then before it.
 .El
 .Sh ENVIRONMENT
 .Bl -tag -width "TMPDIR"
@@ -82,8 +84,4 @@ The
 .Nm
 utility is not part of POSIX.
 .Sh DIFFERENCES
-curio replaces only the last six X characters of the template.
-The GNU program replaces all of them, so that the default name of curio looks
-like
-.Ql tmp.XXXXa1b2c3 .
-A template with fewer than six X characters is an error.
+None known.

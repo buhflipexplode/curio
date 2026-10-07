@@ -144,6 +144,13 @@ Names separated by commas, filling the lines.
 .It Fl w Ar columns
 Set the width of the lines.
 The default is the width of the terminal, or 80.
+With
+.Fl C
+and
+.Fl x
+each column but the last needs the width of its longest name plus two, and
+the last one the width of its longest name plus one, so the text of a line
+must be at least one column shorter than the width.
 .It Fl l
 Long format: one line for each file, with the type and the mode, the number of
 links, the owner, the group, the size in bytes, the time, and the name
@@ -151,10 +158,8 @@ links, the owner, the group, the size in bytes, the time, and the name
 .Ql " -> "
 and the target for a symbolic link).
 A total of the blocks is printed above the lines for a directory.
-Given twice
-.Pq Fl ll ,
-or with
-.Fl \-full-time ,
+With
+.Fl \-full-time
 the times have nanoseconds.
 .It Fl g
 Like
@@ -177,12 +182,16 @@ The format of the times of the long format:
 .It Cm full-iso
 the full date with nanoseconds and a zone
 .It Cm long-iso
-year, month, day, hour, minute (the default)
+year, month, day, hour, minute
 .It Cm iso
-month, day, hour, minute, and the year for old files
+month, day, hour and minute, and the year, month and day only for old files
 .It Cm locale
-the form of the C library, such as
+month, day, hour and minute for a recent file, as
+.Ql Nov\ 24\ 23:58 ,
+and month, day and year for a file older than six months or with a time in the
+future, as
 .Ql Jan\ \ 1\ \ 2020
+(the default)
 .It Cm + Ns Ar FORMAT
 a
 .Xr strftime 3
@@ -299,16 +308,12 @@ for the options
 .Fl x .
 The other options are extensions.
 .Sh DIFFERENCES
-The default time style is the ISO form of
-.Fl \-time-style Ns = Ns Cm long-iso
-and not the one of the GNU program, which depends on the locale and age of
-the file.
-.Fl \-time-style Ns = Ns Cm locale
-prints the form of the GNU program,
-.Ql Jan\ \ 1\ \ 2020 .
 The widths of the columns of
 .Fl C
+and
+.Fl x
 with
 .Fl w
-agree with the GNU program in the cases that were compared, and may differ by
-one column when the names fit the width exactly.
+agree with the GNU program for every width that was tried with sets of
+generated names, except for names of mixed length when one column is a single
+character wide, where the rule that curio uses is an approximation.

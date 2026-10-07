@@ -7,15 +7,14 @@
 .Nd show the activity of processes
 .Sh SYNOPSIS
 .Nm
-.Op Fl 1bcHhiqSV
+.Op Fl 1bcHhiOqSV
 .Op Fl d Ar seconds
 .Op Fl E Ar scale
 .Op Fl e Ar scale
 .Op Fl k Ar fields
 .Op Fl m Ar lines
 .Op Fl n Ar count
-.Op Fl O Ar fields
-.Op Fl o Ar fields
+.Op Fl o Ar field
 .Op Fl p Ar pids
 .Op Fl s Ar number
 .Op Fl U Ar users
@@ -28,19 +27,41 @@ utility shows a summary of the system, and a list of the processes, which it
 updates every few seconds.
 The summary has the time, the uptime and load, the number of tasks by state,
 the use of the CPUs, and the use of memory and swap.
-The processes are listed with the rows of curio, which are not the same as the
-rows of the procps program.
+.Pp
+The rows of the processes have the columns
+.Cm PID , USER , PR , NI , VIRT , RES , %CPU , %MEM , TIME+ , S
+and
+.Cm COMMAND ,
+as the procps program.
+The default order is that of the process tree: a child follows its parent,
+with the mark
+.Ql `-
+in front of the command, and four columns more for each level.
+The command is the command line, cut to the width with a
+.Ql +
+at the cut, and the memory is written as
+.Ql 226.9m
+or
+.Ql 3.0g .
 .Pp
 The options are as follows:
 .Bl -tag -width Ds
 .It Fl 1
 Show one line for all the CPUs.
 The default is a line for each CPU.
+The bars of the summary follow the width, with at most 100 characters
+when this option is used.
 .It Fl b
 Batch mode: write the pages to the standard output, as text, without a
 terminal.
-.It Fl c , Fl i , Fl S
-Accepted for compatibility with other programs, and ignored.
+The width is
+.Fl w ,
+or the value of the environment variable
+.Ev COLUMNS ,
+or 80.
+There is one blank line between two pages.
+.It Fl c
+Show the name of the process instead of the command line.
 .It Fl d Ar seconds
 The delay between updates.
 The default is 3.
@@ -55,44 +76,64 @@ and
 .Cm e .
 .It Fl H
 Show threads.
+The first column is then the ID of the thread.
 .It Fl h
-Ignored.
+Print the usage text and stop.
+.It Fl i
+Do not show the processes that did not use the CPU in the last interval.
 .It Fl k Ar fields
 The fields to sort by when the first one is equal.
-The default is the state, the CPU use, the elapsed time and the ID.
+The default is the CPU use, the elapsed time and the ID, each from the
+highest.
 .It Fl m Ar lines
 Show at most this many tasks.
 .It Fl n Ar count
 Stop after
 .Ar count
 updates.
-.It Fl O Ar fields
-Add fields to the defaults, replacing
-.Cm PR , NI , VIRT , RES , SHR
-and
-.Cm S .
-.It Fl o Ar fields
-Show these fields.
-The default is
-.Cm PID , USER , PR , NI , VIRT , RES , SHR , S , %CPU , %MEM , TIME+
-and
-.Cm CMDLINE .
+.It Fl O
+Print the names of the fields that
+.Fl o
+accepts, one per line, and stop.
+.It Fl o Ar field
+Sort by this field, the highest value first, and show the list without the
+process tree.
+A
+.Ql \-
+before the name gives the lowest value first, a
+.Ql +
+is the default.
 .It Fl p Ar pids
 Show only these processes.
 .It Fl q
 Do not print the header lines.
+.It Fl S
+Add the time of the children to the
+.Cm TIME+
+of a process.
 .It Fl s Ar number
-Sort by the field with this number.
-The default is 9.
+The number of the column that the interactive sort starts with.
+The default is 7, the column
+.Cm %CPU .
+It takes a number and is not the secure mode of the procps program.
 .It Fl U Ar users , Fl \-filter-any-user Ns = Ns Ar users
 Show only the processes of these real users.
 .It Fl u Ar users
 Show only the processes of these users.
 .It Fl V
-Print the version.
+Print a line with the name and the version of curio, and stop.
 .It Fl w Ar columns
 The width of the output in batch mode.
 .El
+.Pp
+The options also have the long names of the procps program, such as
+.Fl \-batch-mode ,
+.Fl \-delay ,
+.Fl \-iterations ,
+.Fl \-pid ,
+.Fl \-sort-override
+and
+.Fl \-width .
 .Pp
 In the interactive mode the cursor keys up and down, and left and right,
 move through the list; shift with left or right changes the field of the
@@ -116,13 +157,13 @@ The
 .Nm
 utility is not part of POSIX.
 .Sh DIFFERENCES
-The summary lines have the layout of the procps program, but the rows of the
-processes keep the layout of curio.
-In the procps program
-.Fl o
-means a field to sort by, and in curio it selects the fields to show.
-The meaning of
-.Fl h
-differs too: it is ignored.
-The program passes 16 of the 28 cases that were compared with the procps
-program.
+curio uses
+.Fl s
+for the number of the sort column, and the procps program for the secure mode.
+In curio
+.Fl w
+needs a number.
+The column
+.Cm TIME+
+is shown only as
+.Ql M:SS.hh .

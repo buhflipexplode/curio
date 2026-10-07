@@ -10,10 +10,19 @@
 .Sh DESCRIPTION
 The
 .Nm
-utility prints the name of the user whose ID is the effective user ID of
-the process, followed by a newline.
-It is the same as
-.Ql id -un .
+utility prints the name that the user logged in with, as the C library
+function
+.Xr getlogin 3
+reports it, followed by a newline.
+If there is no login name, it prints the message
+.Ql logname: no login name
+and exits with a non-zero status.
+The name is not changed by
+.Xr su 1
+or
+.Xr sudo 8 ;
+for the name of the effective user use
+.Xr whoami 1 .
 The utility takes no options and no operands.
 .Sh EXIT STATUS
 .Ex -std
@@ -28,12 +37,4 @@ utility is specified by
 .St -p1003.1-2008 ,
 which says it prints the name the user logged in with.
 .Sh DIFFERENCES
-The POSIX program, and the GNU program, report the login name recorded for the
-terminal session.
-curio does not look at the session: it prints the name of the effective user,
-so after
-.Xr su 1
-or
-.Xr sudo 8
-it prints the new user's name, and in a container without a login it still
-prints a name.
+None known.

@@ -54,14 +54,14 @@ to the end.
 A
 .Ar number
 of 0 prints nothing.
-.It Fl q
+.It Fl q , Fl \-quiet , Fl \-silent
 Never print the headers.
 .It Fl s Ar seconds
 With
 .Fl F ,
 sleep this long between attempts to reopen a file.
 The default is 1.
-.It Fl v
+.It Fl v , Fl \-verbose
 Always print the headers.
 .It Fl z , Fl \-zero-terminated
 The lines end with a NUL byte and not with a newline.
@@ -117,15 +117,4 @@ and
 .Fl n .
 The other options are extensions.
 .Sh DIFFERENCES
-The long names
-.Fl \-quiet ,
-.Fl \-silent
-and
-.Fl \-verbose
-that the GNU program has are not accepted by curio.
-curio's
-.Fl \-follow ,
-.Fl \-pid
-and
-.Fl \-retry
-are as in the GNU program.
+None known.

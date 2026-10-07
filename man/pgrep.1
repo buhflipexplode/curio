@@ -7,10 +7,12 @@
 .Nd find processes by name and other attributes
 .Sh SYNOPSIS
 .Nm
-.Op Fl acfilnovx
+.Op Fl AacfHilnoVvwx
 .Op Fl d Ar delimiter
+.Op Fl \-env Ar name Ns Op = Ns Ar value ...
 .Op Fl F Ar file
 .Op Fl L Ar signal
+.Op Fl O Ar seconds
 .Op Fl G Ar gids
 .Op Fl g Ar pgids
 .Op Fl P Ar ppids
@@ -40,8 +42,26 @@ The options that select processes accept lists, separated by commas, and the
 option can be given more than once.
 .Ss What to match
 .Bl -tag -width Ds
+.It Fl A
+Leave out the ancestors of the
+.Nm
+process.
+.It Fl \-env Ar name Ns Op = Ns Ar value
+Match the processes that have the variable
+.Ar name ,
+or
+.Ar name
+with this
+.Ar value ,
+in their environment.
+The list can have more items, separated by commas.
 .It Fl f , Fl \-full
 Match the pattern against the whole command line.
+.It Fl H
+Match only the processes that have a handler for the signal: the one of
+.Fl L ,
+or
+.Dv SIGTERM .
 .It Fl G Ar gids , Fl \-group Ns = Ns Ar gids
 Match the real group.
 .It Fl g Ar pgids , Fl \-pgroup Ns = Ns Ar pgids
@@ -51,6 +71,8 @@ A group 0 stands for the group of the current process.
 Ignore case in the pattern.
 .It Fl n , Fl \-newest
 Select only the most recently started of the matches.
+.It Fl O Ar seconds
+Match only the processes that are older than this number of seconds.
 .It Fl o , Fl \-oldest
 Select only the oldest of the matches.
 .It Fl P Ar ppids , Fl \-parent Ns = Ns Ar ppids
@@ -65,12 +87,17 @@ Match the session.
 A session 0 stands for the session of the current process.
 .It Fl t Ar ttys , Fl \-terminal Ns = Ns Ar ttys
 Match the terminal.
+A terminal that does not exist matches nothing, and is not an error.
 .It Fl U Ar uids , Fl \-uid Ns = Ns Ar uids
 Match the real user.
 .It Fl u Ar euids , Fl \-euid Ns = Ns Ar euids
 Match the effective user.
 .It Fl v , Fl \-inverse
 Negate the match: select the processes that do not match.
+.It Fl V
+Print a line with the name and the version of curio, and stop.
+.It Fl w , Fl \-lightweight
+Accepted and ignored.
 .It Fl x , Fl \-exact
 Match the whole name of the command and not a part of it.
 .It Fl F Ar file , Fl \-pidfile Ns = Ns Ar file
@@ -112,7 +139,10 @@ The
 .Nm
 utility is not part of POSIX.
 .Sh DIFFERENCES
-The options and the long names follow the program of the procps tools.
-curio
-.Fl t
-with an unknown terminal prints an error, where the GNU program is quiet.
+curio has no
+.Fl \-cgroup ,
+.Fl \-ns
+and
+.Fl \-nslist .
+.Fl w
+is accepted without effect.

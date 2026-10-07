@@ -13,9 +13,14 @@ The
 utility prints the name of the user whose ID is the effective user ID of
 the process, followed by a newline.
 It is the same as
-.Ql id -un
-and, in curio, the same as
-.Xr logname 1 .
+.Ql id -un .
+It does not read the login name: after
+.Xr su 1
+or
+.Xr sudo 8
+it prints the name of the new user, and
+.Xr logname 1
+does not.
 The utility takes no options and no operands.
 .Sh EXIT STATUS
 .Ex -std

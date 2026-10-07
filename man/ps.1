@@ -81,20 +81,44 @@ In the BSD form, also the processes that have no terminal.
 .Bl -tag -width Ds
 .It Fl f
 A full listing: the fields
-.Cm USER Ns = Ns Cm UID ,
+.Cm UID ,
 .Cm PID ,
 .Cm PPID ,
 .Cm C ,
 .Cm STIME ,
 .Cm TTY ,
 .Cm TIME
-and the arguments of the command.
+and the arguments of the command, with the layout of the procps program.
+.Cm UID
+is 8 characters wide.
+.Cm C
+is 2 characters wide.
+.Cm STIME
+is the start time as
+.Ql HH:MM
+for a process that started today, and as
+.Ql MonDD
+for an older one.
 .It Fl j
 The jobs format: process, group and session IDs, the terminal, the time and
 the command.
 .It Fl l
-A long listing: flags, state, user, IDs, priority, niceness, size, the place
+A long listing, with the header
+.Ql F S UID PID PPID C PRI NI ADDR SZ WCHAN TTY TIME CMD :
+flags, state, user, IDs, priority, niceness, the address, the size, the place
 where the process waits in the kernel, the terminal, the time and the command.
+.Cm PRI
+is the priority of the kernel plus 60, and
+.Cm WCHAN
+is cut to six characters.
+A field that has no value is printed as a hyphen.
+With
+.Fl f
+the line has the form of
+.Ql ps -lf
+of the procps program: the user name,
+.Cm STIME
+and the arguments of the command.
 .It Fl O Ar fields
 Add the fields to the default ones.
 .It Fl o Ar fields
@@ -105,13 +129,43 @@ Each field can have a width and a title:
 The name
 .Ql HELP
 lists the fields.
+The names
+.Cm comm ,
+.Cm args ,
+.Cm command ,
+.Cm cmd
+and
+.Cm tty
+have the meaning and the titles of the procps program
+.Pq Cm COMMAND , TT ,
+and there are the fields
+.Cm sid ,
+.Cm tpgid ,
+.Cm nlwp ,
+.Cm lwp ,
+.Cm pmem ,
+.Cm start ,
+.Cm lstart
+and
+.Cm start_time .
 .It Fl k Ar fields , Fl \-sort Ns = Ns Ar fields
 Sort by these fields; a hyphen before a name reverses the order.
 .It Fl Z
 Include the security label of the process.
-.It Fl H , Fl \-forest
-Meant to show the tree of the processes.
-It is accepted and in this version it does not indent the lines.
+.It Fl H
+Show the tree of the processes: the lines are in the order of the tree, and
+the command is indented by two spaces for each level.
+.It Fl \-forest
+Show the tree of the processes, with a mark in front of the command: a child
+has
+.Ql \e_
+and a bar
+.Ql |
+is drawn for a branch that goes on.
+The children of the process 1 start the trees.
+In the BSD form the letter
+.Cm f
+does the same.
 .It Fl h , Fl \-no-headers , Fl \-no-header
 Do not print the line of titles.
 .It Fl L , Fl T
@@ -131,11 +185,9 @@ In the BSD form: the user format, with the user, the CPU and memory use, and
 the start time.
 .El
 .Pp
-The letters
+The letter
 .Cm e
-and
-.Cm f
-of the BSD form are accepted and ignored.
+of the BSD form is accepted and ignored.
 .Pp
 The default fields are
 .Cm PID ,
@@ -178,33 +230,10 @@ and
 The other options are extensions, taken from the program of the procps tools
 and from BSD.
 .Sh DIFFERENCES
-The names
-.Cm comm ,
-.Cm args ,
-.Cm command ,
-.Cm cmd
+The options
+.Fl F
 and
-.Cm tty
-of
-.Fl o
-have the meaning and the title of the procps program
-.Pq Cm COMMAND , TT .
-curio has the fields
-.Cm sid ,
-.Cm tpgid ,
-.Cm nlwp ,
-.Cm lwp ,
-.Cm pmem ,
-.Cm start ,
-.Cm lstart
-and
-.Cm start_time .
-The option
-.Fl \-forest
-does not draw a tree, and the column
-.Cm ADDR
-of
-.Fl l
-and the layout of
-.Fl f
-differ from procps in some details.
+.Fl y
+are not accepted, and
+.Ql ps -ef ww
+does not have the form of the procps program.

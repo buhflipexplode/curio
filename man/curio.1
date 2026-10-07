@@ -38,17 +38,34 @@ List the names of the utilities with the directories in which they are linked.
 .It Nm Fl \-help
 Print the usage and the version of curio.
 .It Nm Fl \-version
-Print the version.
+Print the version, as
+.Ql curio 0.8.15 .
 .El
 .Pp
 Every utility accepts
 .Fl \-help ,
 which prints the name and the version of curio and a usage text, and
 .Fl \-version ,
-which prints the version.
+which prints the name of the utility and the version in the form
+.Ql NAME (curio) 0.8.15 ,
+for example
+.Ql ls (curio) 0.8.15 .
+The line of
+.Xr sed 1
+has the text
+.Ql (is not GNU sed 9.0)
+after the version, because configure scripts look in it for a GNU version.
 A few utilities have help text of their own, or take no
 .Fl \-help
 option.
+The utilities that also take
+.Fl V
+print the same line for it.
+.Xr test 1 ,
+.Ql \&[
+and
+.Xr nologin 8
+print no version line.
 .Pp
 The name
 .Ql toybox

@@ -28,22 +28,26 @@ unless
 is given.
 A terminal is needed on the standard input.
 .Pp
+The first line is a header.
+On its left is
+.Ql Every 2.0s: command
+with the interval in seconds, and on its right the name of the host, a colon
+and the time, as
+.Ql host: 09:42:24 .
+When the width of the screen is too small, the command on the left is cut, and
+in a locale with UTF-8 the cut ends with an ellipsis.
+.Pp
 The options are as follows:
 .Bl -tag -width Ds
 .It Fl b , Fl \-beep
 Make a sound if the command exits with a non-zero status.
-.It Fl C , Fl \-no-color
-Do not interpret color and style sequences.
-.It Fl c , Fl \-color
-Interpret color and style sequences of ANSI.
+.It Fl c , Fl \-color , Fl C , Fl \-no-color
+Accepted and ignored: curio does not show colors and styles.
 .It Xo
 .Fl d Ns Op = Ns Ar permanent ,
 .Fl \-differences Ns Op = Ns Ar permanent
 .Xc
-Highlight what changed between updates.
-With
-.Cm permanent
-the highlight stays.
+Accepted and ignored: curio does not highlight what changed.
 .It Fl e , Fl \-errexit
 Stop if the command exits with a non-zero status.
 .It Fl g , Fl \-chgexit
@@ -52,17 +56,18 @@ Stop when the output of the command changes.
 The time to wait between the updates.
 The default is 2.
 .It Fl p , Fl \-precise
-Make the interval include the time that the command needs to run.
+Accepted and ignored.
 .It Fl q Ar cycles , Fl \-equexit Ns = Ns Ar cycles
 Stop when the output of the command has not changed for this many cycles.
 .It Fl r , Fl \-no-rerun
-Do not run the command again when the window changes its size.
+Accepted and ignored.
+It is a flag and does not take an argument.
 .It Fl s Ar directory , Fl \-shotsdir Ns = Ns Ar directory
-The directory in which to put screenshots.
+Accepted and ignored.
 .It Fl t , Fl \-no-title
 Do not show the header.
 .It Fl w , Fl \-no-wrap
-Do not wrap long lines.
+Accepted and ignored.
 .It Fl x , Fl \-exec
 Pass the command to the system call
 .Xr exec 3
@@ -89,7 +94,6 @@ The
 .Nm
 utility is not part of POSIX.
 .Sh DIFFERENCES
-The header of curio is its own and not the line
-.Ql hostname: time
-of the procps program.
 curio, like the procps program, needs a terminal on the standard input.
+It does not draw the line of procps that tells how long the command took, as
+.Ql in 0.002s (0) .

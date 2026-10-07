@@ -7,6 +7,7 @@
 .Nd print or set the date and time
 .Sh SYNOPSIS
 .Nm
+.Op Fl \-debug
 .Op Fl uR
 .Op Fl I Ns Op Ar precision
 .Op Fl \-rfc-3339 Ns = Ns Ar precision
@@ -32,6 +33,13 @@ the system.
 .Pp
 The options are as follows:
 .Bl -tag -width Ds
+.It Fl \-debug
+Print to the standard error how the date was read, then print the result as
+usual.
+For a date of the form
+.Ql @ Ns Ar seconds
+every step is shown; for other strings the lines show the time zone, the
+result and the output format, but not how the string was split.
 .It Fl D Ar format
 The format that
 .Fl d
@@ -77,6 +85,10 @@ Set the clock to
 .Ar date .
 .It Fl u , Fl \-utc , Fl \-universal
 Use UTC and not the local time zone.
+.It Fl \-version
+Print
+.Ql date (curio) 0.8.15
+and stop.
 .It Fl \-rfc-3339 Ns = Ns Ar precision
 Print in the form of RFC 3339.
 .Ar precision
@@ -114,6 +126,15 @@ a date with month names, or with slashes, or in eight digits
 words for times
 .It Ql Monday , next monday
 a day of the week
+(the words
+.Ql next ,
+.Ql last ,
+.Ql this
+and the names of the days are ignored when the string has a day of the month,
+as in
+.Ql 2020-01-01 next friday ,
+which is 2020-01-01; when it has none, the day of the week is found before the
+relative items are added; two such words are an error)
 .It Ql +1 day , 3 weeks ago , next month
 a time relative to the rest of the string
 .El
@@ -191,15 +212,7 @@ and the setting of the time.
 The other options are extensions.
 .Sh DIFFERENCES
 With
-.Fl d ,
-a string that has an explicit date and also a word such as
-.Ql next friday
-applies the word; GNU ignores it (the date
-.Ql 2020-01-01 next friday
-is 2020-01-01).
-The GNU option
 .Fl \-debug
-is not accepted.
-.Fl \-version
-prints the version of curio and not that of GNU
-.Nm .
+the program shows how a string was read only for
+.Ql @ Ns Ar seconds ;
+for other strings it prints the time zone, the result and the format.

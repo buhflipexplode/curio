@@ -10,6 +10,7 @@
 .Op Fl Enrsuz
 .Op Fl i Ns Op Ar suffix
 .Op Fl l Ar n
+.Op Fl \-debug
 .Op Fl \-follow-symlinks
 .Op Fl \-sandbox
 .Fl e Ar script ...
@@ -60,7 +61,7 @@ makes
 .Pa bak_file .
 This implies
 .Fl s .
-.It Fl l Ar n
+.It Fl l Ar n , Fl \-line-length Ns = Ns Ar n
 Wrap the output of the command
 .Ic l
 at
@@ -77,8 +78,24 @@ do.
 Treat the files as separate: addresses like
 .Ql $
 mean the last line of each file.
-.It Fl u , Fl b , Fl \-posix , Fl \-debug
+.It Fl \-debug
+Print the program in a canonical form, then a trace: for each cycle the
+input and the number of the line, the pattern space, and each command that
+is run, with the new pattern space after a command that changes it.
+The listing and the trace go to the standard output, mixed with the lines that
+the program prints.
+The name of the standard input is shown as
+.Ql STDIN .
+The lines of the matched regular expression registers of the GNU program are
+not printed.
+.It Fl u , Fl b , Fl \-posix
 Accepted, and have no effect.
+.It Fl \-version
+Print
+.Ql sed (curio) 0.8.15 (is not GNU sed 9.0)
+and stop.
+The text after the version is there for the scripts that look for the GNU
+version.
 .It Fl z , Fl \-null-data
 The lines end with a NUL byte and not with a newline.
 .It Fl \-follow-symlinks
@@ -354,12 +371,13 @@ utility conforms to
 .St -p1003.1-2008 .
 The GNU commands and options above are extensions.
 .Sh DIFFERENCES
-The options
-.Fl \-debug
-and
+The option
 .Fl \-posix
-do nothing.
-.Fl \-version
-prints the version of curio.
+does nothing.
+With
+.Fl \-debug
+the lines
+.Dq MATCHED REGEX REGISTERS
+of the GNU program are not printed.
 In the C locale curio counts characters in UTF-8, so a dot matches a UTF-8
 character and not a byte; the GNU program works on bytes there.
