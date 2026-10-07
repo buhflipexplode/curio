@@ -8,8 +8,8 @@
  * Deviations from posix:
  *   add -b (as default instead of -q: -b is unambiguous without collisions)
  *   add -Z -ll --color
- *   Posix says the -l date format should vary based on how recent it is
- *   and we do --time-style=long-iso instead
+ *   Posix says the -l date format should vary based on how recent it is;
+ *   the default style is the GNU one (locale: Mon DD HH:MM or Mon DD  YYYY)
  * Deviations from gnu: -N switches off -q (no --show-control-chars)
  *   No --quoting-style=shell-escape, mostly because no short or long opt for it
 
@@ -52,7 +52,7 @@ config LS
     -X  extension  -!  dirfirst   -~  nocase   -v  version (natural) order
 
     --time=WORD  show/sort atime, ctime or mtime (access use status birth)
-    --time-style=full-iso|long-iso|iso|locale|+FORMAT (default long-iso)
+    --time-style=full-iso|long-iso|iso|locale|+FORMAT (default locale)
 
     --block-size N	block size for -s (default 1024, -k resets to 1024)
     --color  =always (default)  =auto (when stdout is tty) =never
@@ -550,10 +550,21 @@ static void listfiles(int dirfd, struct dirtree *indir)
           c = FLAG(C) ? k/rows : k%cols;
           if (ew[k] > colw[c]) colw[c] = ew[k];
         }
-        for (c = 0; c<used; c++) total += colw[c];
-        total += 2*(used-1);
-        // (the reference needs one more column when the last one is short)
-        if (FLAG(C) && used*rows != nd) total++;
+        // GNU's rule, found by comparing where the number of columns
+        // changes: every column but the last takes its width plus 2; the
+        // last takes one more than its width, at least 4 when another column
+        // is wider than one character, and 1 when it is at most 3 wide and
+        // the others are one character
+        {
+          int wide = 0;
+
+          for (c = 0; c<used-1; c++) {
+            total += colw[c]+2;
+            if (colw[c]>1) wide = 1;
+          }
+          if (wide) total += colw[used-1]+1 < 4 ? 4 : colw[used-1]+1;
+          else total += colw[used-1] <= 3 ? 1 : colw[used-1]+1;
+        }
         if (total <= TT.screen_width) break;
       }
       if (cols <= 1) {
@@ -671,16 +682,16 @@ static void listfiles(int dirfd, struct dirtree *indir)
         zprint(zap, "s", totals[5]+1, (unsigned long)tmp);
       }
 
-      // print the time in the chosen style (default long-iso)
+      // print the time in the chosen style (default locale)
       {
         time_t t = st->st_mtime, now = time(0);
-        char *st_name = TT.time_style ? TT.time_style : "long-iso", *fmt;
+        char *st_name = TT.time_style ? TT.time_style : "locale", *fmt;
         int old_file;
 
         if (!strncmp(st_name, "posix-", 6)) st_name += 6;
         old_file = t > now || now-t > 15778476;
         tm = localtime(&t);
-        if (!TT.time_style) fmt = TT.l>1 ? "full" : "%F %H:%M";
+        if (!TT.time_style && TT.l>1) fmt = "full";
         else if (!strcmp(st_name, "full-iso")) fmt = "full";
         else if (!strcmp(st_name, "long-iso")) fmt = "%F %H:%M";
         else if (!strcmp(st_name, "iso")) fmt = old_file ? "%F " : "%m-%d %H:%M";

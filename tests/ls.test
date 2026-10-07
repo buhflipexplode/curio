@@ -142,3 +142,19 @@ testing "dir" "dir lsg/b.c lsg/'sp ace.txt'" "lsg/b.c  lsg/sp\\\\ ace.txt\n" "" 
 testing "vdir" "vdir lsg/b.c | cut -c1-10" "-rw-r--r--\n" "" ""
 testing "missing file" "ls lsg/nofile 2>&1; echo rc=\$?" "ls: cannot access 'lsg/nofile': No such file or directory\nrc=2\n" "" ""
 rm -rf lsg
+
+# default time style of -l (GNU: recent "Mon DD HH:MM", old or future "Mon DD  YYYY")
+touch -d '2020-01-01 10:00' lstold; touch -d '2099-02-03 10:00' lstfut; touch lstrec
+testing "-l old file" "ls -l lstold | awk '{print \$6, \$7, \$8}'" "Jan 1 2020\n" "" ""
+testing "-l future file" "ls -l lstfut | awk '{print \$6, \$7, \$8}'" "Feb 3 2099\n" "" ""
+testing "-l old file columns" "ls -l lstold | grep -c ' Jan  1  2020 lstold\$'" "1\n" "" ""
+testing "-l recent file" "ls -l lstrec | awk '{print (\$8 ~ /^[0-9][0-9]:[0-9][0-9]\$/)}'" "1\n" "" ""
+rm -f lstold lstfut lstrec
+
+# exact fit of columns with -w (GNU wants one column more than the text)
+mkdir lsfit; touch lsfit/aa lsfit/bb lsfit/cc lsfit/dd
+testing "-C -w exact fit too narrow" "ls -C -w 7 lsfit" "aa\nbb\ncc\ndd\n" "" ""
+testing "-C -w exact fit" "ls -C -w 8 lsfit" "aa  cc\nbb  dd\n" "" ""
+testing "-x -w exact fit too narrow" "ls -x -w 7 lsfit" "aa\nbb\ncc\ndd\n" "" ""
+testing "-x -w exact fit" "ls -x -w 8 lsfit" "aa  bb\ncc  dd\n" "" ""
+rm -rf lsfit
