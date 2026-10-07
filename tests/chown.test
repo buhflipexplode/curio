@@ -46,3 +46,7 @@ touch chownf
 testing "--from no match" "chown --from=nobody 0:0 chownf; stat -c %u:%g chownf" "$(id -u):$(id -g)\n" "" ""
 testing "-v retained" "chown -v \$(id -u) chownf | sed 's/retained as .*/retained as X/'" "ownership of 'chownf' retained as X\n" "" ""
 rm -f chownf
+
+touch chownl
+testing "OWNER: sets the login group" "chown \$USR:\$GRP chownl && chown root: chownl && stat --format '%U %G' chownl" "root root\n" "" ""
+rm -f chownl

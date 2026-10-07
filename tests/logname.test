@@ -1,0 +1,11 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+# logname is the login name (getlogin), whoami the effective user
+testing "whoami" "whoami" "$(id -un)\n" "" ""
+testing "logname is quiet about arguments" "logname x 2>&1 | head -n 1 | grep -c logname" "1\n" "" ""
+testing "logname status" "logname >/dev/null 2>&1; [ \$? -le 1 ] && echo ok" "ok\n" "" ""

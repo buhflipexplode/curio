@@ -117,6 +117,16 @@ void chgrp_main(void)
 
   if (TT.group_name && *TT.group_name)
     TT.group = xgetgid(TT.group_name);
+  // "chown OWNER:" also sets the group, to the login group of OWNER
+  else if (ischown && *TT.group_name == 0 && TT.owner != -1 &&
+           strchr(*toys.optargs, ':') && *own) {
+    struct passwd *pw = getpwuid(TT.owner);
+    struct group *gr;
+
+    if (!pw) error_exit("invalid user: '%s'", own);
+    TT.group = pw->pw_gid;
+    if ((gr = getgrgid(TT.group))) TT.group_name = xstrdup(gr->gr_name);
+  }
 
   TT.from_owner = TT.from_group = -1;
   if (TT.from) {

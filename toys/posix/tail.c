@@ -7,7 +7,7 @@
  *
  * Deviations from posix: -f waits for pipe/fifo on stdin (nonblock?).
 
-USE_TAIL(NEWTOY(tail, "?(pid):(retry)(follow):;fFs:c(bytes)-n(lines)-qvz(zero-terminated)[-cn][-fF]", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_LINEBUF))
+USE_TAIL(NEWTOY(tail, "?(pid):(retry)(follow):;fFs:c(bytes)-n(lines)-q(quiet)(silent)v(verbose)z(zero-terminated)[-cn][-fF]", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_LINEBUF))
 
 config TAIL
   bool "tail"

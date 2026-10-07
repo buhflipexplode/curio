@@ -30,7 +30,7 @@ config UNAME
     -m	Machine (hardware) name
     -a	All of the above (in order)
 
-    -o	Userspace type
+    -o	Operating system (Linux)
 */
 
 #define FOR_uname
@@ -45,7 +45,7 @@ void uname_main(void)
   uname((void *)toybuf);
   if (!toys.optflags) toys.optflags = FLAG_s;
   for (i=0; i<6; i++) if (toys.optflags & ((1<<i)|FLAG_a)) {
-    if (i==5) c = " Toybox"+!needspace;
+    if (i==5) c = " Linux"+!needspace;
     else {
       c = toybuf+sizeof(((struct utsname *)0)->sysname)*i;
       if (needspace++) *(--c)=' '; // Can't decrement first entry

@@ -40,7 +40,7 @@ static void fill_x(char *template, int len)
   char *s = template+len;
 
   xgetrandom(&rr, sizeof(rr));
-  while (--s>template) {
+  while (s-- > template) {
     if (*s != 'X') break;
     *s = '-'+(rr&63);
     if (*s>'.') ++*s;
@@ -59,6 +59,25 @@ static int make_dir(char *template, char *orig, int len)
     strcpy(template, orig);
     fill_x(template, len);
     if (!mkdir(template, 0700)) return 0;
+    if (errno != EEXIST) break;
+  }
+
+  return 1;
+}
+
+// mkstemps() only replaces the last six X's; GNU replaces all of the run.
+static int make_file(char *template, char *orig, int len)
+{
+  int i, fd;
+
+  for (i = 0; i<100; i++) {
+    strcpy(template, orig);
+    fill_x(template, len);
+    if (-1 != (fd = open(template, O_RDWR|O_CREAT|O_EXCL, 0600))) {
+      close(fd);
+
+      return 0;
+    }
     if (errno != EEXIST) break;
   }
 
@@ -101,8 +120,8 @@ void mktemp_main(void)
   // In theory you just xputs(mktemp(template)) for -u, in practice there's
   // link-time deprecation warnings if you do that. So we fake up our own:
   if (FLAG(u)) fill_x(template, len);
-  else if (FLAG(d) ? (suflen ? make_dir(template, orig, len) : !mkdtemp(template))
-    : mkstemps(template, suflen) == -1) {
+  else if (FLAG(d) ? make_dir(template, orig, len)
+    : make_file(template, orig, len)) {
     if (FLAG(q)) {
       toys.exitval = 1;
       return;

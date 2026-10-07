@@ -97,3 +97,9 @@ testing "--pid" "sleep 1 & p=\$!; tail -f --pid=\$p tail_a.txt; echo done" "1\n2
 testing "--follow=name" "timeout 1 tail --follow=name tail_a.txt; echo rc=\$?" "1\n2\n3\nrc=124\n" "" ""
 testing "--follow invalid" "tail --follow=x tail_a.txt 2>&1 | head -1" "tail: invalid argument 'x' for '--follow'\n" "" ""
 rm -f tail_a.txt
+
+printf 'x\n' > tail_q1.txt; printf 'y\n' > tail_q2.txt
+testing "--quiet" "tail --quiet tail_q1.txt tail_q2.txt" "x\ny\n" "" ""
+testing "--silent" "tail --silent tail_q1.txt tail_q2.txt" "x\ny\n" "" ""
+testing "--verbose" "tail --verbose tail_q1.txt" "==> tail_q1.txt <==\nx\n" "" ""
+rm -f tail_q1.txt tail_q2.txt

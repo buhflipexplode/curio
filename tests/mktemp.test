@@ -34,3 +34,7 @@ testing "--tmpdir can have argument" \
 testing "--suffix" "mktemp --suffix=.txt ./helloXXXXXX | grep -q '^\./hello......\.txt\$' && echo yes; rm -f hello*" "yes\n" "" ""
 testing "--suffix directory" "d=\$(mktemp -d --suffix=.dd ./helloXXXXXX); [ -d \$d ] && echo \$d | grep -q '\.dd\$' && echo yes; rmdir \$d" "yes\n" "" ""
 testing "too few X" "mktemp ./tmp.XX 2>&1 | sed 's/^[^:]*: //'" "too few X's in template './tmp.XX'\n" "" ""
+
+testing "default template replaces all X" "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do mktemp -u ./aXXXXXXXXXX | cut -c4-7; done | grep -c XXXX" "0\n" "" ""
+testing "default template length" "TMPDIR=/tmp mktemp -u | awk '{print length(\$0)}'" "19\n" "" ""
+testing "file with a long X run" "f=\$(mktemp ./mkXXXXXXXXXX) && [ -f \$f ] && echo \$f | grep -c 'XXXXXXXX'; rm -f mk*" "0\n" "" ""

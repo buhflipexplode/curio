@@ -1,0 +1,10 @@
+#!/bin/bash
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+testing "-o" "uname -o" "Linux\n" "" ""
+testing "-s" "uname -s" "$(uname -s)\n" "" ""
+testing "-a ends with the system" "uname -a | awk '{print \$NF}'" "Linux\n" "" ""

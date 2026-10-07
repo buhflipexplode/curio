@@ -40,7 +40,7 @@ config LOGNAME
   help
     usage: logname
 
-    Print the current user name.
+    Print the name of the user that logged in (from the login records).
 
 config WHOAMI
   bool "whoami"
@@ -169,6 +169,15 @@ void groups_main(void)
 
 void logname_main(void)
 {
+  // whoami is the effective user, logname the user that logged in
+  if (!strcmp(toys.which->name, "logname")) {
+    char *s = getlogin();
+
+    if (!s || !*s) error_exit("no login name");
+    xputs(s);
+
+    return;
+  }
   toys.optflags = FLAG_u|FLAG_n;
   id_main();
 }
