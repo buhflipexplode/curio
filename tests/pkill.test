@@ -8,6 +8,10 @@ killall yes >/dev/null 2>&1
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "pkill -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "pkill (curio)\n" "" ""
+testing "--version version line" "pkill --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "pkill (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 # Testcases for pkill command
@@ -105,3 +109,22 @@ killall yes >/dev/null 2>&1
 testing "return failure" "pkill almost-certainly-not || echo failure" \
     "failure\n" "" ""
 
+
+# the signal can come after other options, and -F, -e, -c, -q, --signal
+ln -s "$(which sleep)" pkillsl
+(./pkillsl 20 & echo $! > pkill.pid)
+sleep 0.2; ID=$(cat pkill.pid)
+testing "-0 -x" "pkill -0 -x pkillsl; echo rc=\$?" "rc=0\n" "" ""
+testing "option then signal" "pkill -x pkillsl -0; echo rc=\$?" "rc=0\n" "" ""
+testing "-0 -F" "pkill -0 -F pkill.pid; echo rc=\$?" "rc=0\n" "" ""
+testing "--signal" "pkill --signal 0 -x pkillsl; echo rc=\$?" "rc=0\n" "" ""
+testing "--signal=" "pkill --signal=0 -x pkillsl; echo rc=\$?" "rc=0\n" "" ""
+testing "-e" "pkill -0 -e -x pkillsl" "pkillsl killed (pid $ID)\n" "" ""
+testing "-c" "pkill -0 -c -x pkillsl" "1\n" "" ""
+testing "-q" "pkill -q 3 -0 -x pkillsl; echo rc=\$?" "rc=0\n" "" ""
+testing "-O" "pkill -0 -O 100 -x pkillsl; echo rc=\$?" "rc=1\n" "" ""
+testing "-A" "pkill -0 -A -x pkillsl; echo rc=\$?" "rc=0\n" "" ""
+testing "no match" "pkill -9 -x nosuchprocess_x; echo rc=\$?" "rc=1\n" "" ""
+testing "-V" "pkill -V | cut -c1-6" "pkill \n" "" ""
+testing "kills" "pkill -TERM -x pkillsl; sleep 0.2; pgrep -x pkillsl; echo rc=\$?" "rc=1\n" "" ""
+rm -f pkillsl pkill.pid

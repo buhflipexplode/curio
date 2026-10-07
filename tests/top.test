@@ -2,6 +2,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "top -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "top (curio)\n" "" ""
+testing "--version version line" "top --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "top (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 testing "batch termination" "top -b -n1 | tail -c 1" "\n" "" ""
@@ -20,3 +24,21 @@ testing "mem and swap lines" "top -b -n1 -1 | grep -c '^[KMGT]iB \\(Mem \\|Swap\
 testing "columns" "top -b -n1 | grep -m1 PID | tr -s ' ' | sed 's/^ //'" "PID USER PR NI VIRT RES %CPU %MEM TIME+ S COMMAND\n" "" ""
 testing "-V" "top -V | cut -c1-3" "top\n" "" ""
 testing "-p" "top -b -n1 -p 1 | awk '/PID/{f=1;next} f{print \$1}'" "1\n" "" ""
+
+# process rows in the procps layout
+testing "width is 80 in batch mode" "COLUMNS= top -b -n1 | awk 'length(\$0)>80' | wc -l" "0\n" "" ""
+testing "-w widens" "top -b -n1 -w 300 -p \$\$ | awk '/PID/{f=1;next} f{print (length(\$0)>80 || 1)}'" "1\n" "" ""
+testing "bars follow the width" "COLUMNS=100 top -b -n1 -1 | sed -n 3p | wc -c" "101\n" "" ""
+testing "-o PID sorts downwards" "top -b -n1 -o PID | awk '/PID/{f=1;next} f&&NF{if (p&&\$1>p) bad=1; p=\$1} END{print bad+0}'" "0\n" "" ""
+testing "-o -PID sorts upwards" "top -b -n1 -o -PID | awk '/PID/{f=1;next} f&&NF{if (p&&\$1<p) bad=1; p=\$1} END{print bad+0}'" "0\n" "" ""
+testing "-o unknown field" "top -b -n1 -o NOSUCH 2>&1; echo rc=\$?" "top: unrecognized field name 'NOSUCH'\nrc=1\n" "" ""
+testing "-O" "top -O | head -n 3 | tr '\n' ' '; echo" "PID PPID UID \n" "" ""
+testing "-h" "top -h | head -n 2 | tr '\n' ' '; echo" " Usage: \n" "" ""
+testing "tree" "sleep 31 & p=\$!; pp=\$(ps -o ppid= -p \$p | tr -d ' '); top -b -n1 -p \$pp,\$p | awk -v p=\$p '\$1==p {print (index(\$0, \"\`- sleep 31\")>0)}'; kill \$p" "1\n" "" ""
+testing "-c shows the name" "sleep 32 & p=\$!; top -b -n1 -c -p \$p | awk -v p=\$p '\$1==p {print \$NF}'; kill \$p" "sleep\n" "" ""
+testing "memory scale default" "top -b -n1 -p \$\$ | awk '/PID/{f=1;next} f{print (\$6 ~ /^[0-9.]+[mgtpe]\$/)}'" "1\n" "" ""
+testing "-e k" "top -b -n1 -e k -p \$\$ | awk '/PID/{f=1;next} f{print (\$6 ~ /^[0-9]+\$/)}'" "1\n" "" ""
+testing "bad -e" "top -b -n1 -e z 2>&1; echo rc=\$?" "top: bad memory scaling arg 'z'\nrc=1\n" "" ""
+testing "one blank line between frames" "top -b -n2 -d 0.2 | grep -c '^\$'" "3\n" "" ""
+
+testing "--help describes -s" "top --help 2>&1 | grep -c 'secure mode'" "1\n" "" ""

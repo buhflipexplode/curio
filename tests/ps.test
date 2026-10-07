@@ -2,6 +2,9 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "--version version line" "ps --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "ps (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 ln -s "$(which sleep)" xiphoid
@@ -28,3 +31,18 @@ NOSPACE=1 testing "-C" "ps -C xiphoid2 -o pid=" "$ID\n" "" ""
 NOSPACE=1 testing "-q" "ps -q $ID -o pid=" "$ID\n" "" ""
 NOSPACE=1 testing "last header column has no padding" "ps -o pid,stat -p $ID | head -n 1 | tr -d '\n' | tail -c 1" "T" "" ""
 kill "$ID"
+
+# procps layouts
+testing "-l header" "ps -l | head -n 1 | tr -s ' ' | sed 's/^ //'" "F S UID PID PPID C PRI NI ADDR SZ WCHAN TTY TIME CMD\n" "" ""
+testing "-lf header" "ps -lf | head -n 1 | tr -s ' '" "F S UID PID PPID C PRI NI ADDR SZ WCHAN STIME TTY TIME CMD\n" "" ""
+testing "-f header" "ps -f | head -n 1 | tr -s ' '" "UID PID PPID C STIME TTY TIME CMD\n" "" ""
+testing "-l row" "ps -l | awk 'NR==2{print \$7, \$9}'" "80 -\n" "" ""
+sleep 40 & ID=$!
+PP=$(ps -o ppid= -p $ID | tr -d ' ')
+testing "--forest" "ps --forest -o pid=,args= -p $PP,$ID | awk -v p=$ID '\$1==p {print \$2, \$3, \$4}'" "\\\\_ sleep 40\n" "" ""
+testing "-H" "ps -H -o pid=,comm= -p $PP,$ID | sed -n \"s/^ *$ID //p\"" "  sleep\n" "" ""
+testing "f" "ps f -o pid=,args= -p $PP,$ID | awk -v p=$ID '\$1==p {print \$2, \$3, \$4}'" "\\\\_ sleep 40\n" "" ""
+kill $ID
+
+testing "--help describes -H" "ps --help | grep -c 'no indentation'" "0\n" "" ""
+testing "--help names --forest" "ps --help | grep -c 'Process tree, two spaces per level'" "1\n" "" ""

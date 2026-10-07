@@ -195,16 +195,12 @@ void check_help(char **arg)
   }
 
   if (!strcmp(*arg, "--version")) {
-    // Lie to autoconf when it asks stupid questions, so configure regexes
-    // that look for "GNU sed version %f" greater than some old buggy number
-    // don't fail us for not matching their narrow expectations.
-    *toybuf = 0;
-    if (flags&TOYFLAG_AUTOCONF)
-      sprintf(toybuf, " (is not GNU %s 9.0)", toys.which->name);
-    xprintf(CURIO_NAME" %s%s\n", toybox_version, toybuf);
+    show_version();
     xexit();
   }
 }
+
+USE_PKILL(void pkill_prescan(char **argv);)
 
 // Setup toybox global state for this command.
 void toy_singleinit(struct toy_list *which, char *argv[])
@@ -213,6 +209,7 @@ void toy_singleinit(struct toy_list *which, char *argv[])
   toys.argv = argv;
   toys.toycount = ARRAY_LEN(toy_list);
 
+  USE_PKILL(if (!strcmp(which->name, "pkill")) pkill_prescan(argv);)
   if (NEED_OPTIONS && which->options) get_optflags();
   else {
     check_help(toys.optargs = argv+1);

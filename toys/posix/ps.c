@@ -45,14 +45,14 @@
  * TODO: pgrep -f only searches the amount of cmdline that fits in toybuf.
  * TODO: pgrep qemu-system-i386 never matches because one char too long
 
-USE_PS(NEWTOY(ps, "C*q*k(sort)*P(ppid)*aAdeflMno*O*p(pid)*s(sid)*t(tty)*Tu(user)*U(User)*g(group)*G(Group)*wZh(no-headers)(no-header)xcH(forest)Lmj[!ol][+Ae][!oO]", TOYFLAG_BIN))
+USE_PS(NEWTOY(ps, "(forest)C*q*k(sort)*P(ppid)*aAdeflMno*O*p(pid)*s(sid)*t(tty)*Tu(user)*U(User)*g(group)*G(Group)*wZh(no-headers)(no-header)xcHLmj[!ol][+Ae][!oO]", TOYFLAG_BIN))
 // stayroot because iotop needs root to read other process' proc/$$/io
 // TOP and IOTOP have a large common option block used for common processing,
 // the default values are different but the flags are in the same order.
-USE_TOP(NEWTOY(top, ">0cSiE:e:U*(filter-any-user)w#V1O*h" "Hk*o*p*u*s#<1d%<100=3000m#n#<1bq[!oO]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_TOP(NEWTOY(top, ">0c(cmdline-toggle)S(accum-time-toggle)i(idle-toggle)E:(scale-summary-mem)e:(scale-task-mem)U*(filter-any-user)w#(width)V(version)1(single-cpu-toggle)O(list-fields)h(help)" "H(threads-show)k*o*(sort-override)p*(pid)u*(filter-only-euser)s#<1d%<100=3000(delay)m#n#<1(iterations)b(batch-mode)q", TOYFLAG_USR|TOYFLAG_BIN))
 USE_IOTOP(NEWTOY(iotop, ">0AaKO" "Hk*o*p*u*s#<1=7d%<100=3000m#n#<1bq", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_STAYROOT))
-USE_PGREP(NEWTOY(pgrep, "F:(pidfile)r:(runstates)a(list-full)c(count)l(list-name)d:(delimiter)u*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)L:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
-USE_PKILL(NEWTOY(pkill,    "?F:(pidfile)r:(runstates)QRVd:(delimiter)u*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)l:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_PGREP(NEWTOY(pgrep, "(signal):(env)*AO:HVq:(queue)w(lightweight)F:(pidfile)r:(runstates)a(list-full)c(count)l(list-name)d:(delimiter)u*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)L:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_PKILL(NEWTOY(pkill,    "(signal):(env)*AO:HVq:(queue)w(lightweight)F:(pidfile)r:(runstates)Qc(count)e(echo)d:(delimiter)u*(euid)U*(uid)t*(terminal)s*(session)P*(parent)g*(pgroup)G*(group)f(full)n(newest)o(oldest)v(inverse)x(exact)l:i(ignore-case)[-no]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config PS
   bool "ps"
@@ -64,8 +64,8 @@ config PS
     List processes. Arguments without a dash are BSD style letters: a (all
     with a terminal), x (without a terminal; with no a, only your own),
     u (user format), l (long), j (jobs), c (command name only), h (no header),
-    n (numeric), w (wide), e and f are accepted and ignored; o and p take the
-    next argument.
+    n (numeric), w (wide), f (process tree, as --forest), e is accepted and
+    ignored; o and p take the next argument.
 
     Which processes to show (-gGuUpPt selections may be comma separated lists):
 
@@ -80,7 +80,8 @@ config PS
 
     Output modifiers:
 
-    -h  No header line (--no-headers)	-H  Accepted (--forest), no indentation
+    -h  No header line (--no-headers)	-H  Process tree, two spaces per level
+    --forest  Process tree drawn with \_ (BSD letter f)
     -j  Jobs format (PID,PGID,SID,TTY,TIME,CMD)
     -L  Show threads (like -T)		-m  Accepted and ignored
     -k  Sort FIELDs (-FIELD to reverse)	-M  Measure/pad future field widths
@@ -88,7 +89,7 @@ config PS
 
     Which FIELDs to show. (-o HELP for list, default = -o PID,TTY,TIME,CMD)
 
-    -f  Full listing (-o USER:12=UID,PID,PPID,C,STIME,TTY,TIME,ARGS=CMD)
+    -f  Full listing (-o USER:8=UID,PID,PPID,C,START=STIME,TTY,TIME,ARGS=CMD)
     -l  Long listing (-o F,S,UID,PID,PPID,C,PRI,NI,ADDR,SZ,WCHAN,TTY,TIME,CMD)
     -o  Output FIELDs instead of defaults, each with optional :size and =title
         (the list may be comma or space separated; COMM, ARGS, TTY, ETIME,
@@ -100,29 +101,34 @@ config TOP
   bool "top"
   default y
   help
-    usage: top [-HhbqcSiV1] [-E SCALE] [-e SCALE] [-U USER,] [-w COLUMNS] [-k FIELD,] [-o FIELD,] [-s SORT] [-n NUMBER] [-m LINES] [-d SECONDS] [-p PID,] [-u USER,]
+    usage: top [-bcHhiOqSs1V] [-d SECS] [-E SCALE] [-e SCALE] [-m LINES] [-n NUM] [-o FIELD] [-p PIDS] [-U USER] [-u USER] [-w COLUMNS]
 
-    Show process activity in real time.
+    Show process activity in real time. The summary and the process rows have
+    the layout of procps top: PID USER PR NI VIRT RES %CPU %MEM TIME+ S COMMAND,
+    in the order of the process tree, or sorted by the field of -o.
 
-    -H	Show threads
-    -h	(ignored)
-    -k	Fallback sort FIELDS (default -S,-%CPU,-ETIME,-PID)
-    -o	Show FIELDS (def PID,USER,PR,NI,VIRT,RES,SHR,S,%CPU,%MEM,TIME+,CMDLINE)
-    -O	Add FIELDS (replacing PR,NI,VIRT,RES,SHR,S from default)
-    -s	Sort by field number (1-X, default 9)
-    -b	Batch mode (no tty)
+    -b	Batch mode (no tty); the width is -w, $COLUMNS or 80
+    -c	Show the process name instead of the command line
     -d	Delay SECONDS between each cycle (default 3)
+    -E -e	Memory scale of the summary and the tasks (k m g t p e)
+    -H	Show threads
+    -h	Show a short help text
+    -i	Hide the processes that did not use the CPU
     -m	Maximum number of tasks to show
     -n	Exit after NUMBER iterations
+    -O	List the field names and exit
+    -o	Sort by FIELD (a leading - sorts upwards), no process tree
     -p	Show these PIDs
-    -u	Show these USERs
     -q	Quiet (no header lines)
-    -U	Show these real USERs
-    -w	Batch mode output width
-    -E -e	Memory scale of the summary and the tasks (k m g t p e)
-    -1	One line for all CPUs (default: one per CPU)
-    -c -S -i	Accepted for compatibility with other top programs
+    -S	Add the time of the children to TIME+
+    -s	Number of the column that the interactive sort starts on (default 7,
+	%CPU), -o overrides it; this is not procps' secure mode
+    -U	Show these USERs (any of the user ids)
+    -u	Show these USERs (effective user id)
     -V	Show the version
+    -w	Output width (batch mode)
+    -1	One line for all CPUs (default: one per CPU)
+    -k	Fallback sort FIELDS (default -%CPU,-ETIME,-PID)
 
     Cursor UP/DOWN or LEFT/RIGHT to move list, SHIFT LEFT/RIGHT to change sort,
     space to force update, R to reverse sort, Q to exit.
@@ -159,14 +165,16 @@ config PGREP
   bool "pgrep"
   default y
   help
-    usage: pgrep [-aciflnovx] [-d DELIM] [-L SIGNAL] [PATTERN] [-G GID,] [-g PGRP,] [-P PPID,] [-s SID,] [-t TERM,] [-U UID,] [-u EUID,]
+    usage: pgrep [-aAcfilnovxw] [-d DELIM] [-L SIGNAL] [-O SECS] [-F FILE] [PATTERN] [-G GID,] [-g PGRP,] [-P PPID,] [-s SID,] [-t TERM,] [-U UID,] [-u EUID,] [--env NAME=VAL,]
 
     Search for process(es). PATTERN is an extended regular expression checked
     against command names.
 
     -a	Show the full command line
+    -A	Leave out the ancestors of this process
     -c	Show only count of matches
     -d	Use DELIM instead of newline
+    -F	Take the PIDs from FILE
     -L	Send SIGNAL instead of printing name
     -l	Show command name
     -f	Check full command line for PATTERN
@@ -175,30 +183,44 @@ config PGREP
     -g	Match Process Group(s) (0 is current user)
     -n	Newest match only
     -o	Oldest match only
+    -O	Only processes older than SECS seconds
     -P	Match Parent Process ID(s)
+    -r	Match run states (D,S,Z...)
     -s	Match Session ID(s) (0 for current)
-    -t	Match Terminal(s)
+    -t	Match Terminal(s); an unknown terminal matches nothing
     -U	Match real User ID(s)
     -u	Match effective User ID(s)
     -v	Negate the match
+    -w	Accepted (threads are not listed)
     -x	Match whole command (not substring)
+    --env	Match processes with NAME=VALUE (or NAME) in the environment
 
 config PKILL
   bool "pkill"
   default y
   help
-    usage: pkill [-finovx] [-SIGNAL|-l SIGNAL] [PATTERN] [-G GID,] [-g PGRP,] [-P PPID,] [-s SID,] [-t TERM,] [-U UID,] [-u EUID,]
+    usage: pkill [-SIGNAL] [-AcefHinovx] [-q VALUE] [-O SECS] [-F FILE] [PATTERN] [-G GID,] [-g PGRP,] [-P PPID,] [-s SID,] [-t TERM,] [-U UID,] [-u EUID,] [--signal SIGNAL] [--env NAME=VAL,]
 
-    -l	Send SIGNAL (default SIGTERM)
-    -V	Verbose
+    Send a signal (default SIGTERM) to the processes that match, selected as
+    with pgrep. The signal is a number or a name in capitals (-9, -KILL,
+    -SIGKILL) and may be given after other options, or as --signal SIGNAL.
+
+    -A	Leave out the ancestors of this process
+    -c	Show the count of matches (the signal is sent too)
+    -e	Show what is killed ("NAME killed (pid N)")
+    -F	Take the PIDs from FILE
     -f	Check full command line for PATTERN
+    -H	Only processes that have a handler for the signal
+    -l SIG	Send SIG (an older way to give the signal)
+    -O	Only processes older than SECS seconds
+    -q	Send the signal with VALUE (sigqueue)
     -G	Match real Group ID(s)
     -g	Match Process Group(s) (0 is current user)
     -n	Newest match only
     -o	Oldest match only
     -P	Match Parent Process ID(s)
     -s	Match Session ID(s) (0 for current)
-    -t	Match Terminal(s)
+    -t	Match Terminal(s); an unknown terminal matches nothing
     -U	Match real User ID(s)
     -u	Match effective User ID(s)
     -v	Negate the match
@@ -215,7 +237,7 @@ GLOBALS(
     } ps;
     struct {
       long n, m, d, s;
-      struct arg_list *u, *p, *o, *k, *O;
+      struct arg_list *u, *p, *o, *k;
       long w;
       struct arg_list *U;
       char *e, *E;
@@ -223,7 +245,9 @@ GLOBALS(
     struct {
       char *L;
       struct arg_list *G, *g, *P, *s, *t, *U, *u;
-      char *d, *r, *F;
+      char *d, *r, *F, *q, *O;
+      struct arg_list *env;
+      char *sig;
 
       void *regexes, *snapshot;
       int signal;
@@ -431,6 +455,9 @@ struct typography {
   {"PCY", "Android scheduling policy", 3, XX|SLOT_pcy},
 );
 
+static struct procpid **top_tree_order(struct procpid **tb, int n, int **depth,
+  int init_roots);
+
 // Show sorted "-o help" text for fields listed in toybuf[len]
 static void help_fields(int len, int multi)
 {
@@ -536,6 +563,35 @@ static int ps_match_process(long long *slot)
   return 1;
 }
 
+// top shows its rows in the procps layout; these are its state
+static int top_accum, top_forest;
+static char *tree_prefix; // drawn before the command of a row (ps, top)
+static char top_scale; // -e: k m g t p e, or 0 for "m, then as needed"
+
+static int top_mode(void)
+{
+  return *toys.which->name == 't';
+}
+
+// KiB value as procps top writes it: the scale unit with one decimal, a larger
+// unit when the number does not fit the column
+static char *top_mem(char *out, long long kib, int width)
+{
+  char *units = "kmgtpe";
+  int i = top_scale ? stridx(units, top_scale) : 1;
+  double v;
+
+  for (;; i++) {
+    v = kib;
+    for (int j = 0; j<i; j++) v /= 1024;
+    if (!i) sprintf(out, "%lld", kib);
+    else sprintf(out, "%.1f%c", v, units[i]);
+    if (strlen(out)<=width || i>=5) break;
+  }
+
+  return out;
+}
+
 // Generate display string (260 bytes at end of toybuf) from struct ofield
 static char *string_field(struct procpid *tb, struct ofields *field)
 {
@@ -547,8 +603,8 @@ static char *string_field(struct procpid *tb, struct ofields *field)
   if (which <= PS_BIT) {
     char *fmt = "%lld";
 
-    if (which==PS_PRI) ll = 39-ll;
-    if (which==PS_ADDR) fmt = "%llx";
+    if (which==PS_PRI) ll = field->reverse==2 ? ll+60 : 39-ll;
+    if (which==PS_ADDR) fmt = "-";
     else if (which==PS_SZ) ll >>= 12;
     else if (which==PS_RSS) ll <<= 2;
     else if (which==PS_VSZ) ll >>= 10;
@@ -562,7 +618,7 @@ static char *string_field(struct procpid *tb, struct ofields *field)
     sl *= -1;
     // First string slot has offset 0, others are offset[-slot-2]
     if (--sl) out += tb->offset[--sl];
-    if (which==PS_ARGS || which==PS_COMM) {
+    if ((which==PS_ARGS && !top_mode()) || which==PS_COMM) {
       int i;
 
       s = out;
@@ -570,7 +626,26 @@ static char *string_field(struct procpid *tb, struct ofields *field)
         if (out[i] == '/') s = out+i+1;
       out = s;
     }
-    if (which>=PS_COMM && !*out) sprintf(out = buf, "[%s]", tb->str);
+    if (which>=PS_COMM && !*out)
+      sprintf(out = buf, top_mode() ? "%s" : "[%s]", tb->str);
+    // ps --forest, ps -H and top draw the process tree in the command column
+    if (tree_prefix && *tree_prefix && (which==PS_ARGS || which==PS_CMD ||
+        which==PS_COMM || which==PS_COMMAND || which==PS_CMDLINE ||
+        which==PS_NAME)) {
+      char tmp[260];
+
+      snprintf(tmp, sizeof(tmp), "%s", out);
+      snprintf(buf, 260, "%s%s", tree_prefix, tmp);
+      out = buf;
+    }
+    // procps shows no wait channel as "-" and cuts the name to the column
+    if (which==PS_WCHAN && !top_mode()) {
+      if (!strcmp(out, "0")) out = "-";
+      if (strlen(out)>abs(field->len)) {
+        snprintf(buf, 260, "%.*s", abs(field->len), out);
+        out = buf;
+      }
+    }
 
   // user/group
   } else if (which <= PS_RGROUP) {
@@ -596,6 +671,8 @@ static char *string_field(struct procpid *tb, struct ofields *field)
     else pad = 0;
     // top adjusts slot[SLOT_upticks], we want original meaning.
     if (which==PS_ELAPSED) ll = (slot[SLOT_uptime]*j)-slot[SLOT_starttime];
+    else if (which==PS_TIME_ && top_accum)
+      ll += slot[SLOT_cutime]+slot[SLOT_cstime];
     seconds = ll/j;
 
     // Output days-hours:mins:secs, skipping non-required fields with zero
@@ -622,7 +699,8 @@ static char *string_field(struct procpid *tb, struct ofields *field)
     sl = ll;
     if (which==PS_C) sl += 5;
     sprintf(out, "%d", sl/10);
-    if (which!=PS_C && sl<1000) sprintf(out+strlen(out), ".%d", sl%10);
+    if (which!=PS_C && (sl<1000 || top_mode()))
+      sprintf(out+strlen(out), ".%d", sl%10);
 
   // Human readable
   } else if (which <= PS_DIO) {
@@ -636,7 +714,8 @@ static char *string_field(struct procpid *tb, struct ofields *field)
       if (i>4) i--;
     }
     if (which <= PS_SHR) ll *= sysconf(_SC_PAGESIZE);
-    if (TT.forcek) sprintf(out, "%lldk", ll/1024);
+    if (top_mode() && which <= PS_SHR) top_mem(out = buf, ll/1024, i);
+    else if (TT.forcek) sprintf(out, "%lldk", ll/1024);
     else human_readable_long(s, ll, i-1, 0, 0);
 
   // Posix doesn't specify what flags should say. Man page says
@@ -1269,8 +1348,8 @@ static char *parse_rest(void *data, char *str, int len)
       end = toybuf + sprintf(toybuf, "/dev/%s", num ? "pts/" : "tty");
       memcpy(end, str, len);
       end[len] = 0;
-      xstat(toybuf, &st);
-      ll[pl->len++] = st.st_rdev;
+      // an unknown terminal is not an error, it just matches nothing
+      ll[pl->len++] = stat(toybuf, &st) ? (long)-1 : st.st_rdev;
 
       return 0;
     }
@@ -1445,11 +1524,12 @@ void ps_main(void)
   char **arg;
   struct dirtree *dt;
   char *not_o, bsd_fmt = 0;
-  int i, bsd = 0, bsd_a = 0, bsd_x = 0, bsd_c = 0;
+  int i, bsd = 0, bsd_a = 0, bsd_x = 0, bsd_c = 0, forest = 0;
 
   common_setup();
 
   if (FLAG(L)) toys.optflags |= FLAG_T;
+  if (FLAG(forest)) forest++;
 
   // If we can't query terminal size pad to 80 but do -w
   TT.width = 80;
@@ -1488,7 +1568,8 @@ void ps_main(void)
       else if (*s=='n') toys.optflags |= FLAG_n;
       else if (*s=='w') toys.optflags |= FLAG_w;
       else if (*s=='A') toys.optflags |= FLAG_A;
-      else if (strchr("efrTmHL", *s)) continue;
+      else if (*s=='f') forest++;
+      else if (strchr("erTmHL", *s)) continue;
       else if (strchr("oOp", *s)) {
         if (!*++arg) error_exit("bad %s", s-1);
         if (*s=='p') {
@@ -1526,11 +1607,14 @@ void ps_main(void)
   if (bsd_fmt=='j') not_o = "PPID,%sPGID,SID,TTY,TPGID,STAT,UID,TIME,ARGS=COMMAND";
   if (!bsd_fmt && bsd) not_o = "%sTTY,STAT,TIME,ARGS=COMMAND";
   if (FLAG(j)) not_o = "%sPGID,SID,TTY,TIME,CMD";
-  if (FLAG(f))
+  if (FLAG(f) && FLAG(l))
+    not_o = "F,S,USER:8=UID,%sPPID,C:2,PRI,NI,ADDR:4,SZ,WCHAN:6,START=STIME,TTY,TIME,ARGS=CMD";
+  else if (FLAG(f))
     sprintf(not_o = toybuf+128,
-      "USER:12=UID,%%sPPID,%s,STIME,TTY,TIME,ARGS=CMD", FLAG(T) ? "TCNT" :"C");
+      "USER:8=UID,%%sPPID,%s,START=STIME,TTY,TIME,ARGS=CMD",
+      FLAG(T) ? "TCNT" : "C:2");
   else if (FLAG(l))
-    not_o = "F,S,UID,%sPPID,C,PRI,NI,BIT,SZ,WCHAN,TTY,TIME,CMD";
+    not_o = "F,S,UID,%sPPID,C:2,PRI,NI,ADDR:4,SZ,WCHAN:6,TTY,TIME,CMD";
   else if (CFG_IS_ANDROID) sprintf(not_o = toybuf+128,
     "USER,%%sPPID,VSIZE:10,RSS,WCHAN:10,ADDR:10,S,%s",FLAG(T) ? "CMD" : "NAME");
   sprintf(toybuf, not_o, FLAG(T) ? "PID,TID," : "PID,");
@@ -1548,6 +1632,14 @@ void ps_main(void)
   }
   TT.gnuo = 0;
   dlist_terminate(TT.fields);
+
+  // ps -l shows PRI as the kernel priority plus 60 (80 for a normal process)
+  if (FLAG(l)) {
+    struct ofields *field;
+
+    for (field = TT.fields; field; field = field->next)
+      if (field->which==PS_PRI) field->reverse = 2;
+  }
 
   // BSD "ps c" shows the command name without arguments
   if (bsd_c) {
@@ -1572,13 +1664,13 @@ void ps_main(void)
   // print headers now (for low memory/nommu systems).
   TT.bits = get_headers(TT.fields, toybuf, sizeof(toybuf));
   if (!FLAG(M) && toybuf[strspn(toybuf, " ")]) show_header();
-  if (!(FLAG(k)||FLAG(M))) TT.show_process = show_ps;
+  if (!(FLAG(k)||FLAG(M)||forest||FLAG(H))) TT.show_process = show_ps;
   TT.match_process = ps_match_process;
   dt = dirtree_flagread("/proc", DIRTREE_SHUTUP|DIRTREE_PROC,
     (FLAG(T) || (TT.bits&(_PS_TID|_PS_TCNT)))
       ? get_threads : get_ps);
 
-  if ((dt != DIRTREE_ABORTVAL) && (FLAG(k)||FLAG(M))) {
+  if ((dt != DIRTREE_ABORTVAL) && (FLAG(k)||FLAG(M)||forest||FLAG(H))) {
     struct procpid **tbsort = collate(TT.kcount, dt);
 
     if (FLAG(M)) {
@@ -1598,7 +1690,35 @@ void ps_main(void)
     }
 
     if (FLAG(k)) qsort(tbsort, TT.kcount, sizeof(void *), (void *)ksort);
-    for (i = 0; i<TT.kcount; i++) {
+    if (forest || FLAG(H)) {
+      // process tree order; --forest draws " \_ " lines, -H indents two spaces
+      int *depth, k, l, j, count = TT.kcount;
+      struct procpid **ordered = top_tree_order(tbsort, count, &depth, forest);
+      char pre[1024];
+
+      for (i = 0; i<count; i++) {
+        char *p = pre;
+
+        *pre = 0;
+        if (forest) {
+          for (l = 1; l<depth[i] && p-pre<1000; l++) {
+            for (j = i+1, k = 0; j<count && depth[j]>=l; j++)
+              if (depth[j]==l) {
+                k = 1;
+                break;
+              }
+            p += sprintf(p, k ? " |  " : "    ");
+          }
+          if (depth[i]) strcpy(p, " \\_ ");
+        } else if (depth[i]) sprintf(pre, "%*s", 2*(depth[i]<500 ? depth[i] : 500), "");
+        tree_prefix = pre;
+        show_ps(ordered[i]);
+        tree_prefix = 0;
+      }
+      for (i = 0; i<count; i++) free(tbsort[i]);
+      free(ordered);
+      free(depth);
+    } else for (i = 0; i<TT.kcount; i++) {
       show_ps(tbsort[i]);
       free(tbsort[i]);
     }
@@ -1668,6 +1788,77 @@ static int header_line(int line, int rev)
   return line-1;
 }
 
+static int top_pidcmp(const void *a, const void *b)
+{
+  long long x = (*(struct procpid **)a)->slot[SLOT_tid],
+            y = (*(struct procpid **)b)->slot[SLOT_tid];
+
+  return x<y ? -1 : x>y;
+}
+
+// Processes in process tree order (a parent, then its children by pid, each
+// followed by its own children); depths[] receives the level of each row. A
+// process whose parent is not in the list starts a tree of its own.
+static struct procpid **top_tree_order(struct procpid **tb, int n, int **depth,
+  int init_roots)
+{
+  struct procpid **sorted = xmalloc((n+1)*sizeof(*sorted)),
+    **out = xmalloc((n+1)*sizeof(*out));
+  struct procpid *keyp;
+  int *first = xmalloc((n+1)*sizeof(int)), *next = xmalloc((n+1)*sizeof(int)),
+    *par = xmalloc((n+1)*sizeof(int)), *stack = xmalloc((n+1)*sizeof(int)),
+    *sdep = xmalloc((n+1)*sizeof(int)), i, sp, k = 0;
+  struct procpid **hit;
+
+  memcpy(sorted, tb, n*sizeof(*sorted));
+  qsort(sorted, n, sizeof(*sorted), top_pidcmp);
+  *depth = xmalloc((n+1)*sizeof(int));
+  for (i = 0; i<n; i++) first[i] = -1;
+  for (i = 0; i<n; i++) {
+    struct procpid fake = {};
+
+    par[i] = -1;
+    // (a thread other than the first hangs off its process)
+    fake.slot[SLOT_tid] = sorted[i]->slot[SLOT_tid]!=sorted[i]->slot[SLOT_pid]
+      ? sorted[i]->slot[SLOT_pid] : sorted[i]->slot[SLOT_ppid];
+    keyp = &fake; // (bsearch wants a pointer to the key's pointer)
+    if (init_roots && fake.slot[SLOT_tid]==1) fake.slot[SLOT_tid] = 0;
+    if (fake.slot[SLOT_tid]!=sorted[i]->slot[SLOT_tid] &&
+        (hit = bsearch(&keyp, sorted, n, sizeof(*sorted), top_pidcmp)))
+      par[i] = hit-sorted;
+    // (lists end up in descending order, popped in ascending order)
+    next[i] = -1;
+    if (par[i]>=0) {
+      next[i] = first[par[i]];
+      first[par[i]] = i;
+    }
+  }
+  for (i = 0; i<n; i++) {
+    if (par[i]>=0) continue;
+    sp = 0;
+    stack[sp] = i;
+    sdep[sp++] = 0;
+    while (sp) {
+      int cur = stack[--sp], d = sdep[sp], c;
+
+      out[k] = sorted[cur];
+      (*depth)[k++] = d;
+      for (c = first[cur]; c>=0; c = next[c]) {
+        stack[sp] = c;
+        sdep[sp++] = d+1;
+      }
+    }
+  }
+  free(sorted);
+  free(first);
+  free(next);
+  free(par);
+  free(stack);
+  free(sdep);
+
+  return out;
+}
+
 static void top_cursor_cleanup(void)
 {
   xputsn("\e[?25h");
@@ -1685,7 +1876,9 @@ static void top_common(
   } plist[2], *plold, *plnew, old, new, mix;
   char scratch[16], *pos;
   unsigned tock = 0;
-  int i, lines, topoff = 0, done = 0;
+  int i, lines, topoff = 0, done = 0, nrows = 0, *depths = 0;
+  struct procpid **rows = 0;
+  char tbuf[200];
 
   if (!TT.fields) perror_exit("no -o");
 
@@ -1764,6 +1957,28 @@ static void top_common(
     for (;;) {
       if (recalc) {
         qsort(mix.tb, mix.count, sizeof(struct procpid *), (void *)ksort);
+        // Rows to show: in process tree order or sorted, without idle ones
+        // when asked (top -i)
+        free(rows);
+        free(depths);
+        depths = 0;
+        if (top_forest) rows = top_tree_order(mix.tb, mix.count, &depths, 0);
+        else {
+          rows = xmalloc((mix.count+1)*sizeof(*rows));
+          memcpy(rows, mix.tb, mix.count*sizeof(*rows));
+        }
+        nrows = mix.count;
+        if (top_mode() && FLAG(i)) {
+          int k, j = 0;
+
+          for (k = 0; k<nrows; k++) {
+            if (!rows[k]->slot[SLOT_utime2]) continue;
+            rows[j] = rows[k];
+            if (depths) depths[j] = depths[k];
+            j++;
+          }
+          nrows = j;
+        }
         if (!FLAG(b)) {
           printf("\e[H\e[J");
           if (toys.signal) {
@@ -1847,11 +2062,14 @@ static void top_common(
             fclose(cf);
           }
           {
-            int one = FLAG(1), nrows = one ? 1 : ncpu, r;
-            int barw = one ? 53 : 12;
-            char cell[200];
+            int one = FLAG(1), ncrow = one ? 1 : ncpu, r;
+            int barw = one ? TT.width-27 : (TT.width-56)/2;
 
-            for (r = 0; r<nrows; r++) {
+            if (barw<0) barw = 0;
+            if (barw>(one ? 100 : 512)) barw = one ? 100 : 512;
+            char cell[600];
+
+            for (r = 0; r<ncrow; r++) {
               int idx = one ? 16 : r;
               unsigned long long d[8], tot = 0;
               double usr, sys;
@@ -1870,7 +2088,7 @@ static void top_common(
                            sys, (int)(usr+sys+0.5), barw, "");
               if (one || !(r&1)) strcpy(toybuf, cell);
               else strcat(strcat(toybuf, "  "), cell);
-              if (one || (r&1) || r == nrows-1) lines = header_line(lines, 0);
+              if (one || (r&1) || r == ncrow-1) lines = header_line(lines, 0);
             }
             memcpy(prevc, cur, sizeof(cur));
           }
@@ -1880,8 +2098,12 @@ static void top_common(
             static char *keys[] = {"MemTotal:", "\nMemAvailable:", "\nSwapTotal:",
               "\nSwapFree:"};
             double v[4];
-            int shift = 20, one = FLAG(1);
-            char *unit = "GiB", mcell[120], scell[120];
+            int shift = 20, one = FLAG(1), mbar = one ? TT.width-27 :
+              (TT.width-56)/2;
+            char *unit = "GiB", mcell[560], scell[560];
+
+            if (mbar<0) mbar = 0;
+            if (mbar>(one ? 100 : 512)) mbar = one ? 100 : 512;
 
             for (i = 0; i<4; i++) {
               pos = strafter(toybuf+256, keys[i]);
@@ -1897,12 +2119,12 @@ static void top_common(
               shift = 10;
               unit = "MiB";
             }
-            sprintf(mcell, "%s Mem : %4.1f/%-5.1f    [%*s] ", unit,
-                    v[0] ? 100.0*(v[0]-v[1])/v[0] : 0.0,
-                    v[0]/(1<<shift), one ? 53 : 12, "");
-            sprintf(scell, "%s Swap: %4.1f/%-5.1f    [%*s] ", unit,
-                    v[2] ? 100.0*(v[2]-v[3])/v[2] : 0.0,
-                    v[2]/(1<<shift), one ? 53 : 12, "");
+            sprintf(mcell, "%s Mem : %4.1f/%-9.*f[%*s] ", unit,
+                    v[0] ? 100.0*(v[0]-v[1])/v[0] : 0.0, !!shift,
+                    v[0]/(double)(1ULL<<shift), mbar, "");
+            sprintf(scell, "%s Swap: %4.1f/%-9.*f[%*s] ", unit,
+                    v[2] ? 100.0*(v[2]-v[3])/v[2] : 0.0, !!shift,
+                    v[2]/(double)(1ULL<<shift), mbar, "");
             if (one) {
               strcpy(toybuf, mcell);
               lines = header_line(lines, 0);
@@ -1955,13 +2177,18 @@ static void top_common(
       }
       if (!recalc && !FLAG(b)) printf("\e[%dH\e[J", 1+TT.height-lines);
 
-      for (i = 0; i<lines && i+topoff<mix.count; i++) {
+      for (i = 0; i<lines && i+topoff<nrows; i++) {
         // Running processes are shown in bold.
-        int bold = !FLAG(b) && mix.tb[i+topoff]->state == 'R';
+        int bold = !FLAG(b) && rows[i+topoff]->state == 'R';
 
         if (!FLAG(b) && i) putchar('\n');
         if (bold) printf("\e[1m");
-        show_ps(mix.tb[i+topoff]);
+        if (depths && depths[i+topoff]) {
+          snprintf(tbuf, sizeof(tbuf), "%*s`- ", 4*depths[i+topoff]-3, "");
+          tree_prefix = tbuf;
+        } else tree_prefix = 0;
+        show_ps(rows[i+topoff]);
+        tree_prefix = 0;
         if (bold) printf("\e[m");
       }
 
@@ -1979,8 +2206,8 @@ static void top_common(
       // In batch mode, we ignore the keyboard.
       if (FLAG(b)) {
         msleep(timeout-now);
-        // Make an obvious gap between datasets.
-        xputs("\n\n");
+        // A blank line between datasets.
+        xputc('\n');
         break;
       }
 
@@ -2012,7 +2239,7 @@ static void top_common(
         else if (i == KEY_PGUP) topoff -= lines;
         else continue;
         if (topoff<0) topoff = 0;
-        if (topoff>mix.count) topoff = mix.count;
+        if (topoff>nrows) topoff = nrows;
       }
     }
 
@@ -2031,6 +2258,11 @@ static void top_setup(char *defo, char *defk)
   // Are we doing "batch" output or interactive?
   if (FLAG(b)) {
     TT.width = TT.height = 99999;
+    if (top_mode()) {
+      char *cols = getenv("COLUMNS");
+
+      TT.width = (cols && atoi(cols)>0) ? atoi(cols) : 80;
+    }
     if (TT.top.w > 0) TT.width = TT.top.w;
   } else {
     // Grab starting time, make terminal raw, switch off cursor,
@@ -2054,22 +2286,102 @@ static void top_setup(char *defo, char *defk)
   setsort(TT.top.s-1);
 }
 
+// The field names of procps top, as "top -O" lists them
+static char *top_names[] = {"PID", "PPID", "UID", "USER", "RUID", "RUSER",
+  "SUID", "SUSER", "GID", "GROUP", "PGRP", "TTY", "TPGID", "SID", "PR", "NI",
+  "nTH", "P", "%CPU", "TIME", "TIME+", "%MEM", "VIRT", "SWAP", "RES", "CODE",
+  "DATA", "SHR", "nMaj", "nMin", "nDRT", "S", "COMMAND", "WCHAN", "Flags",
+  "CGROUPS", "SUPGIDS", "SUPGRPS", "TGID", "OOMa", "OOMs", "ENVIRON", "vMj",
+  "vMn", "USED", "nsIPC", "nsMNT", "nsNET", "nsPID", "nsUSER", "nsUTS", "LXC",
+  "RSan", "RSfd", "RSlk", "RSsh", "CGNAME", "NU", "LOGID", "EXE", "RSS", "PSS",
+  "PSan", "PSfd", "PSsh", "USS", "ioR", "ioRop", "ioW", "ioWop", "AGID", "AGNI",
+  "STARTED", "ELAPSED", "%CUU", "%CUC", "nsCGROUP", "nsTIME", "CLS", "Docker",
+  "nFD"};
+
+static void top_help(void)
+{
+  xputs("\nUsage:\n top [options]\n\nOptions:\n"
+" -b, --batch-mode                run in non-interactive batch mode\n"
+" -c, --cmdline-toggle            reverse last remembered 'c' state\n"
+" -d, --delay =SECS [.TENTHS]     iterative delay as SECS [.TENTHS]\n"
+" -E, --scale-summary-mem =SCALE  set mem as: k,m,g,t,p,e for SCALE\n"
+" -e, --scale-task-mem =SCALE     set mem with: k,m,g,t,p for SCALE\n"
+" -H, --threads-show              show tasks plus all their threads\n"
+" -i, --idle-toggle               reverse last remembered 'i' state\n"
+" -n, --iterations =NUMBER        exit on maximum iterations NUMBER\n"
+" -O, --list-fields               output all field names, then exit\n"
+" -o, --sort-override =FIELD      force sorting on this named FIELD\n"
+" -p, --pid =PIDLIST              monitor only the tasks in PIDLIST\n"
+" -S, --accum-time-toggle         reverse last remembered 'S' state\n"
+" -s, --secure-mode               run with secure mode restrictions\n"
+" -U, --filter-any-user =USER     show only processes owned by USER\n"
+" -u, --filter-only-euser =USER   show only processes owned by USER\n"
+" -w, --width [=COLUMNS]          change print width [,use COLUMNS]\n"
+" -1, --single-cpu-toggle         reverse last remembered '1' state\n"
+"\n"
+" -h, --help                      display this help text, then exit\n"
+" -V, --version                   output version information & exit\n"
+"\nFor more details see top(1).");
+}
+
+// Check an -e or -E scale argument and return the letter
+static char top_scale_arg(char *arg)
+{
+  if (!arg) return 0;
+  if (arg[0] && !arg[1] && strchr("kmgtpeKMGTPE", *arg)) return tolower(*arg);
+  error_exit("bad memory scaling arg '%s'", arg);
+
+  return 0;
+}
+
 void top_main(void)
 {
+  char *cmd = FLAG(c) ? "CMD=COMMAND" : "ARGS=COMMAND", *over = 0;
+  int i;
+
   if (FLAG(V)) {
-    xputs("top from curio");
+    show_version();
     return;
   }
-  sprintf(toybuf, "%cID,USER,%s%%CPU,%%MEM,TIME+,%s%s", FLAG(H) ? 'T' : 'P',
-    TT.top.O ? "" : "PR,NI,VIRT,RES,", TT.top.O ? "" : "S,",
-    FLAG(H) ? "CMD:15=THREAD,NAME=PROCESS" : "ARGS=COMMAND");
-  if (!TT.top.s) TT.top.s = TT.top.O ? 3 : 7;
-  top_setup(toybuf, "-%CPU,-ETIME,-PID");
-  if (TT.top.O) {
-    struct ofields *field = TT.fields;
+  if (FLAG(h)) {
+    top_help();
+    return;
+  }
+  if (FLAG(O)) {
+    for (i = 0; i<ARRAY_LEN(top_names); i++) xputs(top_names[i]);
+    return;
+  }
+  top_scale = top_scale_arg(TT.top.e);
+  top_scale_arg(TT.top.E);
+  top_accum = FLAG(S);
+  if (TT.top.o) {
+    struct arg_list *al;
 
-    field = field->next->next;
-    comma_args(TT.top.O, &field, "bad -O", parse_ko);
+    for (al = TT.top.o; al; al = al->next) over = al->arg;
+    top_forest = 0;
+  } else top_forest = 1;
+
+  // The rows of procps top; -H shows the thread id as PID
+  sprintf(toybuf, "%s:7%s,USER:8,PR:3,NI:3,VIRT:7,RES:6,%%CPU:5,%%MEM:5,"
+    "TIME+:9,S,%s", FLAG(H) ? "TID" : "PID", FLAG(H) ? "=PID" : "", cmd);
+  if (!TT.top.s) TT.top.s = 7;
+  TT.top.o = 0;
+  top_setup(toybuf, "-%CPU,-ETIME,-PID");
+
+  // -o FIELD: sort by this field, highest first (a leading - gives lowest
+  // first, a + is the default), instead of the default order
+  if (over) {
+    struct ofields *kf = TT.kfields, *tmp = 0;
+    char *spec = xmprintf("%c%s", *over=='-' ? '+' : '-',
+      *over=='-' || *over=='+' ? over+1 : over);
+
+    if (parse_ko(&tmp, spec, strlen(spec)))
+      error_exit("unrecognized field name '%s'", over);
+    kf->which = tmp->which;
+    kf->len = tmp->len;
+    kf->reverse = tmp->reverse;
+    TT.sortpos = -1;
+    free(spec);
   }
 
   top_common(merge_deltas);
@@ -2118,14 +2430,22 @@ static void do_pgk(struct procpid *tb)
   int pk = toys.which->name[1] == 'k';
 
   if (TT.pgrep.signal || pk) {
-    if (kill(*tb->slot, TT.pgrep.signal)) {
+    int err;
+
+    if (TT.pgrep.q) {
+      union sigval sv;
+
+      sv.sival_int = atoi(TT.pgrep.q);
+      err = sigqueue(*tb->slot, TT.pgrep.signal, sv);
+    } else err = kill(*tb->slot, TT.pgrep.signal);
+    if (err) {
       char *s = num_to_sig(TT.pgrep.signal);
 
       if (!s) sprintf(s = toybuf, "%d", TT.pgrep.signal);
       perror_msg("%s->%lld", s, *tb->slot);
-    }
+    } else if (pk && FLAG(l)) printf("%s killed (pid %lld)\n", tb->str, *tb->slot);
   }
-  if (!FLAG(c) && ((!TT.pgrep.signal && !pk) || TT.tty)) {
+  if (!FLAG(c) && !pk) {
     static int printed;
 
     if (TT.pgrep.d && printed++) printf("%s", TT.pgrep.d);
@@ -2135,7 +2455,8 @@ static void do_pgk(struct procpid *tb)
   }
 }
 
-static long long pgrep_sel_pid;
+static long long pgrep_sel_pid, pgrep_anc[64];
+static int pgrep_nanc;
 static int pgrep_sel;
 
 static void match_pgrep(void *p)
@@ -2147,6 +2468,52 @@ static void match_pgrep(void *p)
 
   // Never match ourselves.
   if (TT.pgrep.self == *tb->slot) return;
+  // -O: only processes older than that many seconds
+  if (TT.pgrep.O && tb->slot[SLOT_upticks]/TT.ticks < atol(TT.pgrep.O)) return;
+  // -A: not our ancestors
+  if (FLAG(A)) {
+    int i;
+
+    for (i = 0; i<pgrep_nanc; i++) if (pgrep_anc[i]==*tb->slot) return;
+  }
+  // -H: only if the process has a handler for the signal
+  if (FLAG(H)) {
+    char path[64], *st;
+    unsigned long long caught = 0;
+
+    sprintf(path, "/proc/%lld/status", *tb->slot);
+    if ((st = readfile(path, toybuf+2048, 2048)) && (st = strstr(st, "SigCgt:")))
+      sscanf(st+7, "%llx", &caught);
+    if (!(caught & (1ULL<<(TT.pgrep.signal-1)))) return;
+  }
+  // --env: the environment has NAME=VALUE (or NAME)
+  if (TT.pgrep.env) {
+    char path[64], *buf = 0;
+    size_t cap = 0;
+    FILE *fp;
+    int hit = 0;
+
+    sprintf(path, "/proc/%lld/environ", *tb->slot);
+    if ((fp = fopen(path, "r"))) {
+      while (!hit && getdelim(&buf, &cap, 0, fp)>0) {
+        struct arg_list *al;
+
+        for (al = TT.pgrep.env; al && !hit; al = al->next) {
+          char *list = xstrdup(al->arg), *tok, *sp;
+
+          for (tok = strtok_r(list, ",", &sp); tok; tok = strtok_r(0, ",", &sp))
+            // NAME=VALUE must match the whole entry, a bare NAME its name
+            if (strchr(tok, '=') ? !strcmp(buf, tok) :
+                (!strncmp(buf, tok, strlen(tok)) && buf[strlen(tok)]=='='))
+              hit++;
+          free(list);
+        }
+      }
+      free(buf);
+      fclose(fp);
+    }
+    if (!hit) return;
+  }
   if (TT.pgrep.r) {
     char *st = TT.pgrep.r;
 
@@ -2203,10 +2570,28 @@ void pgrep_main(void)
   struct regex_list *reg;
 
   TT.pgrep.self = getpid();
+  TT.ticks = sysconf(_SC_CLK_TCK);
+  if (FLAG(V)) {
+    show_version();
+    return;
+  }
 
-  // No signal names start with "L", so no need for "L: " in optstr.
+  // -SIGNAL (found by pkill_prescan) and --signal give the signal, -L too
+  if (TT.pgrep.sig) TT.pgrep.L = TT.pgrep.sig;
   if (TT.pgrep.L && 0>(TT.pgrep.signal = sig_to_num(TT.pgrep.L)))
     error_exit("bad -L '%s'", TT.pgrep.L);
+  if (FLAG(H) && !TT.pgrep.signal) TT.pgrep.signal = SIGTERM;
+  if (FLAG(A)) {
+    long long pid = getppid();
+    char path[64], *st;
+
+    while (pid>1 && pgrep_nanc<ARRAY_LEN(pgrep_anc)) {
+      pgrep_anc[pgrep_nanc++] = pid;
+      sprintf(path, "/proc/%lld/stat", pid);
+      if (!(st = readfile(path, toybuf+2048, 2048)) || !(st = strrchr(st, ')'))
+          || 1>sscanf(st, ") %*c %lld", &pid)) break;
+    }
+  }
 
   comma_args(TT.pgrep.G, &TT.GG, "bad -G", parse_rest);
   comma_args(TT.pgrep.g, &TT.gg, "bad -g", parse_rest);
@@ -2264,12 +2649,40 @@ void pgrep_main(void)
 #define FOR_pkill
 #include "generated/flags.h"
 
+// -SIGNAL (a number or a signal name in capitals) may be anywhere on the
+// command line of pkill. Take it and "--signal SIG" out before the options
+// are parsed and hand it over in TT.pgrep.sig.
+static char *pkill_sig;
+
+void pkill_prescan(char **argv)
+{
+  int i, j;
+
+  for (i = 1; argv[i]; i++) {
+    char *a = argv[i], *sig = 0;
+    int n = 1;
+
+    if (!strcmp(a, "--")) break;
+    if (!strncmp(a, "--signal=", 9)) sig = a+9;
+    else if (!strcmp(a, "--signal") && argv[i+1]) sig = argv[i+1], n = 2;
+    else if (*a=='-' && a[1] && a[1]!='-') {
+      for (j = 1; isdigit(a[j]); j++);
+      if (!a[j]) sig = a+1;
+      else {
+        for (j = 1; isupper(a[j]) || isdigit(a[j]); j++);
+        if (!a[j] && j>2 && sig_to_num(a+1)>=0) sig = a+1;
+      }
+    }
+    if (!sig) continue;
+    pkill_sig = sig;
+    for (j = i; argv[j+n-1]; j++) argv[j] = argv[j+n];
+    i--;
+  }
+}
+
 void pkill_main(void)
 {
-  char **args = toys.optargs;
-
-  if (!FLAG(l) && *args && **args=='-') TT.pgrep.L = *(args++)+1;
-  if (!TT.pgrep.L) TT.pgrep.signal = SIGTERM;
-  if (FLAG(V)) TT.tty = 1;
+  if (pkill_sig) TT.pgrep.sig = pkill_sig;
+  if (!TT.pgrep.sig && !TT.pgrep.L) TT.pgrep.signal = SIGTERM;
   pgrep_main();
 }

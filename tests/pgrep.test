@@ -8,6 +8,10 @@ killall yes >/dev/null 2>&1
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "pgrep -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "pgrep (curio)\n" "" ""
+testing "--version version line" "pgrep --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "pgrep (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 # Starting processes to test pgrep command
@@ -71,3 +75,16 @@ testing "-v without selectors lists the others" "pgrep -v -x nosuchname | grep -
 testing "-g" "pgrep -g \$(ps -o pgid= -p $ID | tr -d ' ') -x pgrepsl | wc -l" "2\n" "" ""
 testing "no criteria" "pgrep 2>&1; echo rc=\$?" "pgrep: no matching criteria specified\nTry \`pgrep --help' for more information.\nrc=2\n" "" ""
 kill $ID $ID2; rm -f pgrepsl pgrep.pid pgrep.pid2
+
+# -t with a terminal that does not exist is not an error
+testing "-t unknown terminal" "pgrep -t nosuchtty 2>&1; echo rc=\$?" "rc=1\n" "" ""
+testing "-t unknown pts" "pgrep -t pts/9999 2>&1; echo rc=\$?" "rc=1\n" "" ""
+testing "-t unknown count" "pgrep -c -t tty9999 2>&1" "0\n" "" ""
+ln -s "$(which sleep)" pgrepsl
+(./pgrepsl 5 & echo $! > pgrep.pid)
+sleep 0.2; ID=$(cat pgrep.pid)
+testing "-O older" "pgrep -O 100 -x pgrepsl; echo rc=\$?" "rc=1\n" "" ""
+testing "-O zero" "pgrep -O 0 -x pgrepsl" "$ID\n" "" ""
+testing "--env" "pgrep -x pgrepsl --env NOSUCHVAR_X 2>&1; echo rc=\$?" "rc=1\n" "" ""
+testing "-V" "pgrep -V | cut -c1-6" "pgrep \n" "" ""
+kill $ID; rm -f pgrepsl pgrep.pid
