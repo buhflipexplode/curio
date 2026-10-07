@@ -479,7 +479,7 @@ void vmstat_main(void)
       case 't': V.t = 1; break;
       case 'y': V.y = 1; break;
       case 'h': fputs(usage_text, stdout); return;
-      case 'V': xputs("vmstat from curio"); return;
+      case 'V': show_version(); return;
       default:
         fputs(usage_text, stderr);
         toys.exitval = 1;

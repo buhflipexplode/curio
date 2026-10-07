@@ -668,7 +668,7 @@ void pstree_main(void)
     else if (c == 'u') P.u = 1;
     else if (c == 'U') P.style = 1;
     else if (c == 'V') {
-      xputs("pstree (curio)");
+      show_version();
       return;
     } else if (c == 'Z') P.Z = 1;
     else {

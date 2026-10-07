@@ -2,6 +2,9 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "--version version line" "split --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "split (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 testing "split" "seq 1 12345 | split && ls xa[a-z] | wc -l" "13\n" "" ""

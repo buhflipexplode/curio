@@ -294,7 +294,7 @@ void killall_main(void)
       }
       case 'v': K.v = 1; break;
       case 'V':
-        fputs("killall (curio)\n", stderr);
+        show_version();
         return;
       case 'w': K.w = 1; break;
       case 'n': break;

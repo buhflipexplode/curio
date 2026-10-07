@@ -405,7 +405,7 @@ void split_main(void)
       case 4:
         puts("Usage: split [OPTION]... [FILE [PREFIX]]");
         return;
-      case 5: puts("split (curio)"); return;
+      case 5: show_version(); return;
       default:
         fprintf(stderr, "split: invalid option\nTry 'split --help' for more information.\n");
         toys.exitval = 1;

@@ -393,7 +393,7 @@ void pmap_main(void)
       }
       case 'c': case 'C': case 'n': case 'N': modes++; rc = c; break;
       case 'h': usage(0); break;
-      case 'V': xputs("pmap from curio"); return;
+      case 'V': show_version(); return;
       default: usage(1);
     }
   }

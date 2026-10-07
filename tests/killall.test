@@ -2,6 +2,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "killall -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "killall (curio)\n" "" ""
+testing "--version version line" "killall --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "killall (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 echo -e "#!$(which sh)\nwhile true; do sleep 0.1; done" > toybox.test

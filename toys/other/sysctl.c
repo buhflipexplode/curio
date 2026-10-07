@@ -392,7 +392,7 @@ void sysctl_main(void)
       case 'w': S.w = 1; break;
       case 'o': case 'x': break;
       case 'd': case 'h': help = 1; break;
-      case 'V': xputs("sysctl from curio"); return;
+      case 'V': show_version(); return;
       default:
         fputs(usage_text, stdout);
         return;

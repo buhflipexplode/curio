@@ -3,6 +3,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "w -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "w (curio)\n" "" ""
+testing "--version version line" "w --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "w (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 testing "header" "w | head -1 | grep -c 'up .*load average:'" "1\n" "" ""

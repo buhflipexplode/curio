@@ -2,6 +2,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "uptime -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "uptime (curio)\n" "" ""
+testing "--version version line" "uptime --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "uptime (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 testing "uptime" "uptime | grep -q 'load average:' && echo t" "t\n" "" ""

@@ -443,7 +443,7 @@ void du_main(void)
       }
       case 7: files0 = optarg; break;
       case 8: fputs(usage_text, stdout); return;
-      case 9: xputs("du (curio)"); return;
+      case 9: show_version(); return;
       default:
         if (c == '?') {
           if (optopt) fprintf(stderr, "du: invalid option -- '%c'\n", optopt);

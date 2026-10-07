@@ -653,7 +653,7 @@ void fuser_main(void)
         case 'v': F.v = 1; break;
         case 'w': F.w = 1; break;
         case 'V':
-          fputs("fuser (curio)\n", stderr);
+          show_version();
           return;
         case '4': F.four = 1; break;
         case '6': F.six = 1; break;

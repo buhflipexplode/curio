@@ -46,7 +46,7 @@ void pwdx_main(void)
     }
     if (a[0] == '-' && a[1]) {
       if (!strcmp(a, "-V") || !strcmp(a, "--version")) {
-        xputs("pwdx from curio");
+        show_version();
         return;
       }
       if (!strcmp(a, "-h") || !strcmp(a, "--help")) {

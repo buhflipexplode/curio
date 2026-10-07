@@ -2,6 +2,9 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "--version version line" "du --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "du (curio)\n" "" ""
+
 # ext stores extended attributes in a way that makes all the numbers in the
 # tests below incorrect.
 # TODO: include a read-only ext file system that we can mount for the tests?

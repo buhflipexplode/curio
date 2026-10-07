@@ -80,7 +80,7 @@ void uptime_main(void)
       fputs(usage_text, stdout);
       return;
     } else if (c == 'V') {
-      xputs("uptime from curio");
+      show_version();
       return;
     } else {
       fputs(usage_text, stderr);

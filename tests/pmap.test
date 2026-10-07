@@ -3,6 +3,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "pmap -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "pmap (curio)\n" "" ""
+testing "--version version line" "pmap --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "pmap (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 sleep 30 &

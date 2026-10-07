@@ -3,6 +3,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "pstree -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "pstree (curio)\n" "" ""
+testing "--version version line" "pstree --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "pstree (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 # A small tree: P (sleep 50) has children sleep 51 x2, and a shell with one

@@ -3,6 +3,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "fuser -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "fuser (curio)\n" "" ""
+testing "--version version line" "fuser --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "fuser (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 # the process ids go to stdout, the names and access letters to stderr

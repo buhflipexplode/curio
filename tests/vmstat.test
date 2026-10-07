@@ -3,6 +3,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "vmstat -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "vmstat (curio)\n" "" ""
+testing "--version version line" "vmstat --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "vmstat (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 testing "headers" "vmstat | head -2" "procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu\n" "" ""

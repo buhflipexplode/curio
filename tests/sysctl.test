@@ -3,6 +3,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-V version line" "sysctl -V | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "sysctl (curio)\n" "" ""
+testing "--version version line" "sysctl --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "sysctl (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 testing "read" "sysctl kernel.ostype" "kernel.ostype = Linux\n" "" ""
