@@ -135,16 +135,6 @@ static char *gap_after(int i)
   return F.gaps[i];
 }
 
-static long cost(long len, int last, int words)
-{
-  long goal = F.goal, d = goal-len;
-
-  // a last line of one word (a widow) is avoided
-  if (last) return words < 2 ? 200 : 0;
-
-  return d*d;
-}
-
 static void flush_paragraph(void)
 {
   int i, j, n = F.nw;
@@ -171,53 +161,77 @@ static void flush_paragraph(void)
         from[i] = i-1;
         len = (i-1 ? w2 : w1)+F.wlen[i-1];
       } else len += add;
-      best[i] = 0;
     }
-    n = -n;
-  }
-  if (n > 0) for (i = 1; i<=n; i++) {
-    best[i] = -1;
-    // line made of words j..i-1
-    for (j = i-1; j>=0; j--) {
-      long len = (j ? w2 : w1);
-      int k;
-      long c;
+    // from[i] is the start of the line that ends at word i: turn it into
+    // the next break after each line start
+    {
+      int *starts = xmalloc((n+1)*sizeof(int)), cnt = 0, k;
 
-      if (best[j] < 0) continue;
-      for (k = j; k<i; k++) {
-        len += F.wlen[k];
-        if (k < i-1) len += strlen(gap_after(k));
-      }
-      if (len > maxlen && j != i-1) break;
-      c = best[j]+cost(len, i == n, i-j);
-      // a word like "Mr." or "Who?" with one space after it is no place to break
-      if (i < n && !F.eol[i-1] && sentence_end(F.words[i-1]) && strlen(F.gaps[i-1]) < 2)
-        c += 1000;
-      if (best[i] < 0 || c <= best[i]) {
-        best[i] = c;
-        from[i] = j;
-      }
-      if (len > maxlen) break;
+      for (k = n; k>0; k = from[k]) starts[cnt++] = from[k];
+      for (k = 0; k<cnt; k++) from[starts[k]] = k ? starts[k-1] : n;
+      free(starts);
     }
   }
-  if (n < 0) n = -n;
-  // collect line starts back to front
+  if (!F.s) {
+    // Fill from the end: best[j] is the cost of setting words j.. and
+    // flen[j] the length of the first line of that setting. Costs are in
+    // half units. A line costs the square of its distance to the goal width
+    // plus half the square of the difference to the next line (not for the
+    // line before the last one), a last line of one word costs a flat
+    // amount. Breaks after a sentence end are favoured, breaks after the
+    // first word of a sentence or before its last word are not. The
+    // constants were fitted to the output of the reference program.
+    long *flen = xmalloc((n+1)*sizeof(long));
+    char *se = xmalloc(n+1);
+
+    for (i = 0; i<n; i++)
+      se[i] = sentence_end(F.words[i]) && (i == n-1 || strlen(gap_after(i)) > 1);
+    best[n] = 0;
+    flen[n] = 0;
+    for (j = n-1; j>=0; j--) {
+      long len = j ? w2 : w1;
+
+      best[j] = 0;
+      for (i = j+1; i<=n; i++) {
+        long c;
+
+        len += F.wlen[i-1]+(i-1 > j ? strlen(gap_after(i-2)) : 0);
+        if (len > maxlen && i > j+1) break;
+        if (i == n) c = i-j < 2 ? 50 : 0;
+        else {
+          c = 2*(F.goal-len)*(F.goal-len);
+          if (from[i] != n) c += (len-flen[i])*(len-flen[i]);
+          if (se[i-1]) c -= 40;
+          if (i == 1 || se[i-2]) c += 128;
+          if (se[i] && i != n-1) c += 50;
+        }
+        c += best[i];
+        if (i == j+1 || c < best[j]) {
+          best[j] = c;
+          from[j] = i;
+          flen[j] = len;
+        }
+      }
+    }
+    free(flen);
+    free(se);
+  }
+  // line starts from front to back (from[] is the next break)
   {
-    int *starts = xmalloc((n+1)*sizeof(int)), cnt = 0;
+    int a = 0;
 
-    for (i = n; i>0; i = from[i]) starts[cnt++] = from[i];
-    for (i = cnt-1; i>=0; i--) {
-      int a = starts[i], b = i ? starts[i-1] : n;
+    while (a<n) {
+      int b = from[a], k;
 
       if (F.prefix) fputs(F.prefix, stdout);
       put_indent(a ? i2 : i1);
-      for (j = a; j<b; j++) {
-        fputs(F.words[j], stdout);
-        if (j < b-1) fputs(gap_after(j), stdout);
+      for (k = a; k<b; k++) {
+        fputs(F.words[k], stdout);
+        if (k < b-1) fputs(gap_after(k), stdout);
       }
       xputc('\n');
+      a = b;
     }
-    free(starts);
   }
   free(best);
   free(from);
@@ -314,7 +328,8 @@ void fmt_main(void)
   static struct option lopts[] = {
     {"width", 1, 0, 'w'}, {"goal", 1, 0, 'g'}, {"uniform-spacing", 0, 0, 'u'},
     {"split-only", 0, 0, 's'}, {"crown-margin", 0, 0, 'c'},
-    {"tagged-paragraph", 0, 0, 't'}, {"prefix", 1, 0, 'p'}, {0, 0, 0, 0}
+    {"tagged-paragraph", 0, 0, 't'}, {"prefix", 1, 0, 'p'},
+    {"version", 0, 0, 'V'}, {0, 0, 0, 0}
   };
   int c, i, goal_given = 0;
   char **argv = toys.argv, *e;
@@ -353,6 +368,7 @@ void fmt_main(void)
         }
         goal_given = 1;
         break;
+      case 'V': show_version(); return;
       case 'u': F.u = 1; break;
       case 's': F.s = 1; break;
       case 'c': F.c = 1; break;

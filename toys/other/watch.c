@@ -25,7 +25,8 @@ config WATCH
     -q	Exit when the output has not changed for CYCLES runs
     -b	Beep on command error
     -x	Exec command directly (without "sh -c")
-    -c -C -d -p -r -s -w	Accepted (colors and differences are not shown)
+    -c -C -d -p -r -s -w	Accepted and ignored (no colors, differences,
+		precise timing, screenshots, wrapping or rerun on resize)
 */
 
 #define FOR_watch
@@ -68,6 +69,7 @@ static const char *usage_text =
 " -h, --help     display this help and exit\n"
 " -v, --version  output version information and exit\n"
 "\n"
+"-c, -C, -d, -p, -r, -s and -w are accepted and ignored.\n"
 "For more details see watch(1).\n";
 
 static char *out_buf, *last_buf;
@@ -104,6 +106,25 @@ static int watch_escape(FILE *out, int cols, int wc)
   return crunch_escape(out, cols, wc);
 }
 
+// Number of characters (not bytes) in a UTF-8 string
+static int watch_chars(char *s)
+{
+  int n = 0;
+
+  for (; *s; s++) if ((*s&0xc0)!=0x80) n++;
+
+  return n;
+}
+
+// Print the first n characters of a UTF-8 string
+static void watch_put(char *s, int n)
+{
+  for (; *s; s++) {
+    if ((*s&0xc0)!=0x80 && !n--) break;
+    putchar(*s);
+  }
+}
+
 void watch_main(void)
 {
   char *cmdv[] = {"/bin/sh", "-c", 0, 0}, *cmd, *ss;
@@ -124,7 +145,7 @@ void watch_main(void)
 
   TT.n = 2000;
   optind = 1;
-  while ((c = getopt_long(toys.optc+1, toys.argv, "+bcCd::egq:n:pr:s:twxhv",
+  while ((c = getopt_long(toys.optc+1, toys.argv, "+bcCd::egq:n:prs:twxhv",
                           lopts, 0)) != -1) {
     switch (c) {
       case 'b': W.b = 1; break;
@@ -156,7 +177,7 @@ void watch_main(void)
         break;
       }
       case 'h': fputs(usage_text, stdout); return;
-      case 'v': xputs("watch from curio"); return;
+      case 'v': show_version(); return;
       default:
         fputs(usage_text, stderr);
         toys.exitval = 1;
@@ -203,20 +224,35 @@ void watch_main(void)
       while ((then += TT.n)<=now);
       start_redraw(&width, &height);
 
-      // redraw the header
+      // redraw the header: "Every Ns: COMMAND" on the left, "host: time" on
+      // the right (the left part is cut to fit)
       if (!W.t) {
         time_t t = time(0);
-        int pad, ctimelen;
+        char host[256], right[320];
+        int rlen, left, avail, ell = 0;
 
-        // Get and measure time string, trimming gratuitous \n
-        ctimelen = strlen(ss = ctime(&t));
-        if (ss[ctimelen-1]=='\n') ss[--ctimelen] = 0;
+        gethostname(host, sizeof(host)-1);
+        host[sizeof(host)-1] = 0;
+        rlen = snprintf(right, sizeof(right), "%s: ", host);
+        strftime(right+rlen, sizeof(right)-rlen, "%X", localtime(&t));
+        rlen = watch_chars(right);
+        left = watch_chars(cmd);
 
-        // print cmdline, then * or ' ' (showing truncation), then ctime
-        pad = width-++ctimelen;
-        if (pad>0) draw_trim(cmd, -pad, pad);
-        printf("%c", pad<cmdlen ? '*' : ' ');
-        if (width) xputs(ss+(width>ctimelen ? 0 : width-1));
+        // In a UTF-8 locale the last character of a cut command is "…"
+        ell = locale_is_utf8();
+        avail = width-rlen-1;
+        if (avail>0) {
+          if (left<=avail) {
+            fputs(cmd, stdout);
+            printf("%*s", width-rlen-left, "");
+          } else {
+            watch_put(cmd, avail-ell);
+            if (ell) fputs("\xe2\x80\xa6", stdout);
+            putchar(' ');
+          }
+          fputs(right, stdout);
+        }
+        xputc('\n');
         if (height>=3) xprintf("\r\n");
         xx = 0;
         yy = 2;

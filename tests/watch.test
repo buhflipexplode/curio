@@ -3,6 +3,10 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# the version line is "NAME (curio) VERSION" for every program
+testing "-v version line" "watch -v | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "watch (curio)\n" "" ""
+testing "--version version line" "watch --version | sed 's/ [0-9][0-9.]*\( (is not GNU .*)\)*$//'" "watch (curio)\n" "" ""
+
 #testing "name" "command" "result" "infile" "stdin"
 
 # (watch needs a terminal to run; the argument handling does not)
@@ -12,3 +16,7 @@ testing "bad interval" "watch -n abc true 2>&1 </dev/null" "watch: failed to par
 testing "invalid option" "watch -z 2>&1 </dev/null | head -1" "watch: invalid option -- 'z'\n" "" ""
 testing "help" "watch -h | sed -n 2p" "Usage:\n" "" ""
 testing "no terminal" "watch -n 0.1 true 2>&1 </dev/null; echo rc=\$?" "watch: getchar(): Inappropriate ioctl for device\nrc=1\n" "" ""
+
+testing "-r is a flag" "watch -r -n 0.1 true 2>&1 </dev/null; echo rc=\$?" "watch: getchar(): Inappropriate ioctl for device\nrc=1\n" "" ""
+
+testing "-h names the ignored options" "watch -h | grep -c 'accepted and ignored'" "1\n" "" ""
