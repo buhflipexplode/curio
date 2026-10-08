@@ -307,7 +307,12 @@ int crunch_rev_escape(FILE *out, int cols, int wc);
 int crunch_str(char **str, int width, FILE *out, char *escmore,
   int (*escout)(FILE *out, int cols, int wc));
 int draw_str(char *start, int width);
+void locale_init(void);
+int locale_is_multibyte(void);
 int locale_is_utf8(void);
+int ctowc(unsigned *wc, char *str, unsigned len);
+int wctoc(char *s, unsigned wc);
+int ctlen(char *s);
 int utf8len(char *str);
 int utf8skip(char *str, int width);
 int draw_trim_esc(char *str, int padto, int width, char *escmore,

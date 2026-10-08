@@ -451,7 +451,7 @@ int utf8towc(unsigned *wc, char *str, unsigned len)
   return str-s;
 }
 
-// Convert string to lower case, utf8 aware.
+// Convert string to lower case, aware of the locale's character type.
 char *strlower(char *s)
 {
   char *try, *new;
@@ -462,7 +462,7 @@ char *strlower(char *s)
 
   while (*s) {
 
-    if (1>(len = utf8towc(&c, s, MB_CUR_MAX))) {
+    if (1>(len = ctowc(&c, s, MB_CUR_MAX))) {
       *(new++) = *(s++);
 
       continue;
@@ -472,11 +472,11 @@ char *strlower(char *s)
     // squash title case too
     c = towlower(c);
 
-    // if we had a valid utf8 sequence, convert it to lower case, and can't
-    // encode back to utf8, something is wrong with your libc. But just
+    // if we had a valid character, convert it to lower case, and can't
+    // encode it back, something is wrong with your libc. But just
     // in case somebody finds an exploit...
-    len = wcrtomb(new, c, 0);
-    if (len < 1) error_exit("bad utf8 %x", (int)c);
+    len = wctoc(new, c);
+    if (len < 1) error_exit("bad character %x", (int)c);
     new += len;
 
     // Case conversion can expand utf8 representation, but with extra mlen
