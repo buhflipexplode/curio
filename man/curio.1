@@ -72,6 +72,24 @@ The name
 is accepted as another name of the multicall binary, both as the name it is
 called with and as the first argument, so that scripts written for Toybox keep
 working.
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev LC_ALL , LC_CTYPE , LANG
+The first of these that is set and not empty names the locale, which decides
+what a character is.
+In the C locale, when none of them is set, and when libc cannot load the
+locale, a character is a byte.
+In a UTF-8 locale it is a UTF-8 character.
+In any other locale libc decides.
+The programs that count characters, such as
+.Xr wc 1 ,
+.Xr cut 1 ,
+.Xr sed 1
+and
+.Xr expr 1 ,
+count bytes in the C locale and UTF-8 characters in a UTF-8 locale, as the GNU
+programs do.
+.El
 .Sh FILES
 .Bl -tag -width "/opt/curve/bin/curio" -compact
 .It Pa /opt/curve/bin/curio
@@ -93,19 +111,8 @@ each page lists what differs.
 .Sh DIFFERENCES
 The behavior that differs from the GNU programs is listed in the page of each
 utility.
-Two differences apply to all of them:
+One difference applies to all of them:
 .Bl -bullet
-.It
-curio always uses a UTF-8 character type, so the programs that count
-characters, such as
-.Xr wc 1 ,
-.Xr cut 1 ,
-.Xr sed 1
-and
-.Xr expr 1 ,
-count them also with
-.Ev LC_ALL=C ,
-where the GNU programs count bytes.
 .It
 curio resets the signal
 .Dv SIGPIPE

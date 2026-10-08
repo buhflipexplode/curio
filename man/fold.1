@@ -24,13 +24,24 @@ it reads the standard input.
 The options are as follows:
 .Bl -tag -width Ds
 .It Fl b
-Count bytes instead of display columns of UTF-8 characters.
+Count bytes instead of display columns of the characters of the locale.
 .It Fl s
 Break at the last white space that fits in the width, if there is any, instead
 of exactly at the width.
 .It Fl w Ar width
 Set the maximum line length.
 The default is 80.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev LC_ALL , LC_CTYPE , LANG
+The first of these that is set and not empty names the locale, which decides
+what a character is.
+In the C locale, when none of them is set, and when libc cannot load the
+locale, a character is a byte.
+In a UTF-8 locale it is a UTF-8 character.
+In any other locale libc decides.
+In the C locale every byte is one column.
 .El
 .Sh EXIT STATUS
 .Ex -std

@@ -336,6 +336,26 @@ In a regular expression
 is a word boundary, and
 .Ql \en
 is a newline.
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev LC_ALL , LC_CTYPE , LANG
+The first of these that is set and not empty names the locale, which decides
+what a character is.
+In the C locale, when none of them is set, and when libc cannot load the
+locale, a character is a byte.
+In a UTF-8 locale it is a UTF-8 character.
+In any other locale libc decides.
+A dot of a regular expression matches one character, the
+.Cm y
+command pairs characters, and
+.Ql \eU
+and
+.Ql \eL
+change the case of characters, so in the C locale they all work on bytes.
+The
+.Cm l
+command prints every byte above 127 in octal, in every locale.
+.El
 .Sh EXIT STATUS
 The
 .Nm
@@ -379,5 +399,3 @@ With
 the lines
 .Dq MATCHED REGEX REGISTERS
 of the GNU program are not printed.
-In the C locale curio counts characters in UTF-8, so a dot matches a UTF-8
-character and not a byte; the GNU program works on bytes there.

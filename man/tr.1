@@ -93,6 +93,15 @@ as long as
 .It Ic \e\e , Ic \en , Ic \et , Ic \e0NNN ...
 the usual escapes for a backslash, a newline, a tab, an octal value, and so on.
 .El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev LC_ALL , LC_CTYPE , LANG
+The locale decides which characters belong to the classes such as
+.Ql [:alpha:] .
+.Nm
+works on bytes in every locale, so a multibyte character in a set is a set of
+bytes.
+.El
 .Sh EXIT STATUS
 .Ex -std
 .Sh EXAMPLES
@@ -114,6 +123,3 @@ The
 .Nm
 utility conforms to
 .St -p1003.1-2008 .
-.Sh DIFFERENCES
-curio always uses a UTF-8 character type.
-The GNU program works on bytes in the C locale.

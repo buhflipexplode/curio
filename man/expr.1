@@ -80,6 +80,25 @@ Integers can have up to 38 digits.
 The arithmetic does not wrap at 64 bits, and the error
 .Ql integer overflow
 is given for numbers that are too large.
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev LC_ALL , LC_CTYPE , LANG
+The first of these that is set and not empty names the locale, which decides
+what a character is.
+In the C locale, when none of them is set, and when libc cannot load the
+locale, a character is a byte.
+In a UTF-8 locale it is a UTF-8 character.
+In any other locale libc decides.
+The operators
+.Cm length ,
+.Cm substr ,
+.Cm index
+and
+.Cm match ,
+and the regular expressions of
+.Ql \&: ,
+count characters, so bytes in the C locale.
+.El
 .Sh EXIT STATUS
 The
 .Nm
@@ -121,5 +140,3 @@ The result of
 .Ql | ,
 when both of its arguments are false, is 0.
 The text of the error messages follows the GNU program.
-curio counts characters in UTF-8, also with
-.Ev LC_ALL=C .

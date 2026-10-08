@@ -34,8 +34,8 @@ Print the number of newline characters.
 .It Fl L , Fl \-max-line-length
 Print the length of the longest line.
 .It Fl m , Fl \-chars
-Print the number of characters.
-Characters are decoded as UTF-8, whatever the locale is.
+Print the number of characters of the locale.
+In the C locale this is the number of bytes.
 .It Fl w , Fl \-words
 Print the number of words.
 .It Fl \-files0-from Ns = Ns Ar file
@@ -62,6 +62,16 @@ does not print it.
 The numbers are padded to the width of the digits of the total size of the
 files (7 for the standard input and for files that are not regular).
 With a single file and a single count, no padding is done.
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev LC_ALL , LC_CTYPE , LANG
+The first of these that is set and not empty names the locale, which decides
+what a character is.
+In the C locale, when none of them is set, and when libc cannot load the
+locale, a character is a byte.
+In a UTF-8 locale it is a UTF-8 character.
+In any other locale libc decides.
+.El
 .Sh EXIT STATUS
 .Ex -std
 .Sh EXAMPLES
@@ -88,9 +98,3 @@ for the options
 and
 .Fl w .
 The other options are extensions.
-.Sh DIFFERENCES
-curio always uses a UTF-8 character type, so that
-.Fl m
-counts characters also with
-.Ev LC_ALL=C ,
-where the GNU program counts bytes.

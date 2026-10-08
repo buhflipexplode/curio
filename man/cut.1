@@ -45,11 +45,12 @@ The options are as follows:
 Select bytes.
 With
 .Fl n ,
-the ends of a range are moved back to the start of a UTF-8 character.
+the ends of a range are moved back to the start of a character.
 .It Fl C Ar list
 Select columns of display: characters count by their width.
 .It Fl c Ar list , Fl \-characters Ns = Ns Ar list
-Select UTF-8 characters.
+Select characters of the locale.
+In the C locale they are bytes.
 .It Fl D , Fl \-allow-duplicates
 Do not sort or join the selected parts, so that they come out in the order of
 the list and more than once if the list says so.
@@ -89,6 +90,16 @@ The lines end with a NUL byte and not with a newline.
 .It Fl \-complement
 Print everything except the selected parts.
 .El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev LC_ALL , LC_CTYPE , LANG
+The first of these that is set and not empty names the locale, which decides
+what a character is.
+In the C locale, when none of them is set, and when libc cannot load the
+locale, a character is a byte.
+In a UTF-8 locale it is a UTF-8 character.
+In any other locale libc decides.
+.El
 .Sh EXIT STATUS
 .Ex -std
 .Sh EXAMPLES
@@ -116,9 +127,3 @@ for the options
 and
 .Fl s .
 The other options are extensions.
-.Sh DIFFERENCES
-curio always uses a UTF-8 character type, so
-.Fl c
-counts characters also with
-.Ev LC_ALL=C ,
-where the GNU program counts bytes.

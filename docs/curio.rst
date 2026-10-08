@@ -187,9 +187,10 @@ New applets
 Known differences from GNU
 ==========================
 
-* curio always uses a UTF-8 character type (Toybox's choice), so
-  ``wc -m``, ``cut -c``, ``sed`` and ``expr length`` count characters also
-  with ``LC_ALL=C``; GNU counts bytes there.
+* The character type follows the locale (see "Phase 3 additions (part 4)"):
+  bytes with no locale, ``C`` or ``POSIX``, as GNU. GNU ``fmt`` counts bytes
+  also in a UTF-8 locale, curio counts display columns there. GNU ``paste``
+  takes the bytes of ``-d`` as delimiters, curio takes the characters.
 * Toybox resets ``SIGPIPE`` to the default in every applet.
 * ``sed --posix`` does nothing. ``sed --debug`` prints the program and the
   trace of every cycle but not the "MATCHED REGEX REGISTERS" lines.
@@ -264,8 +265,8 @@ marked [man].
   length where the first column is a single character the rule is an
   approximation. [man]
 * ``watch`` shows ``Every Ns: COMMAND`` on the left and ``host: HH:MM:SS`` on
-  the right of the first line (the command is cut, with an ellipsis in UTF-8
-  locales). ``-r`` is a flag. [man]
+  the right of the first line (the command is cut, with an ellipsis in a
+  UTF-8 locale). ``-r`` is a flag. [man]
 * ``fmt`` chooses the breaks with the squared distance to 93.5 percent of the
   width, half the squared difference to the next line, a fixed cost for a
   one word last line and the sentence rules (break after a sentence end,
@@ -293,6 +294,61 @@ marked [man].
 * ``logname`` prints the login name (from ``getlogin()``, ``logname: no login
   name`` without one); ``whoami`` prints the effective user. [man]
 * ``tail`` accepts ``--quiet``, ``--silent`` and ``--verbose``. [man]
+
+Phase 3 additions (part 4)
+==========================
+
+The character type
+------------------
+
+Toybox switches to a UTF-8 character type whatever the locale is, so under
+``LC_ALL=C`` every program still counted UTF-8 characters, where GNU counts
+bytes. curio takes the character type from the locale, the way libc sets it
+up from ``LC_ALL``, ``LC_CTYPE`` and ``LANG`` (the first one that is set and
+not empty):
+
+* **No locale, ``C`` or ``POSIX``**, or a locale that libc cannot load: plain
+  bytes. One byte is one character, ``.`` in a regular expression matches one
+  byte, ``wc -m`` equals ``wc -c`` and ``cut -c`` cuts bytes.
+* **A UTF-8 locale** (``C.UTF-8``, ``en_US.UTF-8``): UTF-8, as before.
+* **Another locale that libc has**, such as ``en_US.ISO-8859-1``: whatever
+  libc says, that is ``MB_CUR_MAX`` and ``mbrtowc()``. A single byte locale
+  counts bytes, a multibyte one such as ``ja_JP.eucjp`` counts its characters.
+
+``lib/utf8.c`` has the one place that decides. ``locale_init()`` (called from
+``toy_singleinit()``) sets ``LC_CTYPE`` and remembers the kind;
+``locale_is_utf8()`` and ``locale_is_multibyte()`` answer from that, and
+``ctowc()``, ``wctoc()`` and ``ctlen()`` decode, encode and count characters
+for the current kind. ``utf8towc()`` and ``wctoutf8()`` stay strict UTF-8
+codecs. The programs below use the library calls and never look at the
+environment themselves.
+
+* ``wc`` (``-m``, ``-L``), ``cut`` (``-c``, ``-n``, ``-C``), ``expr``
+  (``length``, ``substr``, ``index``, ``match`` and ``:``, which return
+  characters), ``sed`` (``.`` and bracket expressions through libc regex,
+  ``y``, ``\U \L \u \l``), ``fold``, ``expand``, ``paste``, ``watch``,
+  ``grep`` (what counts as a binary file), ``ls`` (column widths, ``-q``,
+  ``-b``, ``-Q``), ``ps``, ``top``, ``hexedit``, ``echo -e`` and ``find
+  -printf`` (``\u``) follow the locale; ``fmt`` measures with libc's
+  ``mbtowc()`` and ``wcwidth()``. ``tr`` and ``printf`` (``%c``, ``%.Ns``) work on bytes in every
+  locale, as GNU.
+* In the C locale a byte above 127 is a character of its own that no libc
+  function knows: it has no width in ``wc -L`` and in the columns of ``ls``,
+  it is one column in ``fold`` and ``fmt``, and ``ls -q`` shows it as ``?``.
+  ``sed l`` prints every byte above 127 in octal in all locales, as GNU. A
+  ``\x`` or ``\0`` escape of ``echo -e`` is a byte, in every locale.
+* ``ls`` ends the last line also when the names have no width, ``cut -c``
+  counts an invalid byte as one character, ``expand`` counts display columns
+  and passes invalid bytes through (it stopped with an error at the first
+  multibyte character), and ``expr match`` returns characters.
+* ``date --debug`` and ``watch`` use curly quotes and an ellipsis when the
+  locale libc loaded is UTF-8, not when the environment names one.
+* ``file`` and ``pstree -U`` recognise and draw UTF-8 whatever the locale is.
+* The tests in ``tests/`` that need UTF-8 call ``utf8locale``; ``make tests``
+  runs under ``LC_ALL=C``.
+* Not changed: ``awk``, ``sh`` and ``vi`` (not built by default) still decode
+  UTF-8 unconditionally. Names in error messages are not quoted for the
+  locale (GNU writes ``'caf\303\251'`` in the C locale).
 
 Unchanged
 =========
