@@ -91,9 +91,13 @@ void error_msg_raw(char *msg)
   error_msg("%s", msg);
 }
 
+// The name is quoted when a shell would need it (as GNU programs do).
 void perror_msg_raw(char *msg)
 {
-  perror_msg("%s", msg);
+  char *q = quote_name(msg ? msg : "", Q_NEEDED);
+
+  perror_msg("%s", q);
+  free(q);
 }
 
 void error_exit_raw(char *msg)
@@ -103,7 +107,9 @@ void error_exit_raw(char *msg)
 
 void perror_exit_raw(char *msg)
 {
-  perror_exit("%s", msg);
+  char *q = quote_name(msg ? msg : "", Q_NEEDED);
+
+  perror_exit("%s", q);
 }
 
 // Keep reading until full or EOF. Note: assumes sigaction(SA_RESTART),
@@ -205,7 +211,8 @@ int mkpathat(int atfd, char *dir, mode_t lastmode, int flags)
     if (mkdirat(atfd, dir, mode)) {
       if (!(flags&MKPATHAT_MAKE) || errno != EEXIST) return 1;
     } else if (flags&MKPATHAT_VERBOSE)
-      printf("%s: created directory '%s'\n", toys.which->name, dir);
+      printf("%s: created directory %s\n", toys.which->name,
+        quote_name(dir, Q_ALWAYS));
 
     if (!(*s = save)) break;
   }

@@ -1,5 +1,9 @@
 #include "toys.h"
 
+// Set by crunch_str() before it calls escout: bytes of the valid character
+// that is being escaped, or 0 when it is an invalid byte (then wc is the byte).
+int crunch_validbytes;
+
 // Show width many columns, negative means from right edge, out=0 just measure
 // if escout, send it unprintable chars, otherwise pass through raw data.
 // Returns width in columns, moves *str to end of data consumed.
@@ -20,6 +24,7 @@ int crunch_str(char **str, int width, FILE *out, char *escmore,
       }
     }
 
+    crunch_validbytes = bytes>0 ? bytes : 0;
     if (bytes<1) {
       bytes = 1;
       wc = *end;
@@ -91,6 +96,7 @@ static int ctype_classify(void)
 void locale_init(void)
 {
   setlocale(LC_CTYPE, "");
+  setlocale(LC_COLLATE, "");
   ctype_kind = ctype_classify();
 }
 
@@ -217,4 +223,121 @@ int draw_trim_esc(char *str, int padto, int width, char *escmore,
 int draw_trim(char *str, int padto, int width)
 {
   return draw_trim_esc(str, padto, width, 0, 0);
+}
+
+// Is the character at s printable? *len is the bytes it takes (an invalid
+// sequence and a NUL are one byte, not printable).
+static int quote_printable(char *s, int *len)
+{
+  unsigned wc;
+  int n = ctowc(&wc, s, 4);
+
+  if (n<1) return *len = 1, 0;
+  *len = n;
+  if (wc<128) return wc>=32 && wc<127;
+
+  return !!iswprint(wc);
+}
+
+// Append the escape for byte c: the letter of a C escape, or three octal digits.
+static char *quote_escape(char *to, unsigned char c)
+{
+  int i = stridx("\a\b\f\n\r\t\v", c);
+
+  if (i>=0 && c) return to+sprintf(to, "\\%c", "abfnrtv"[i]);
+
+  return to+sprintf(to, "\\%03o", c);
+}
+
+// Quote a name for a diagnostic. Q_ALWAYS and Q_NEEDED use the shell escape
+// style ('a b', 'a'$'\n''b', "a'b"), the first always quoting and the second
+// only when the shell would need it; Q_LOCALE quotes with the locale's
+// quotation marks and C escapes ('a\nb' in the C locale, curly marks in UTF-8).
+// Characters the locale cannot print, and invalid bytes, are written as octal
+// bytes. Returns a malloc'd string (diagnostic paths do not free it).
+static char *quote_body(char *name, int style)
+{
+  char *out = xmalloc(8*strlen(name)+16), *to = out, *s;
+  int len, raw = style&Q_RAW, quoted, esc = 0, sq = 0, dq = 1, open = 0;
+
+  style &= ~Q_RAW;
+  quoted = style!=Q_NEEDED;
+
+  if (style==Q_LOCALE) {
+    to = stpcpy(to, locale_is_utf8() ? "\xe2\x80\x98" : "'");
+    for (s = name; *s; s += len) {
+      if (quote_printable(s, &len) && *s!='\\' && (*s!='\'' || locale_is_utf8()))
+        memcpy(to, s, len), to += len;
+      else if (len==1 && (*s=='\\' || *s=='\'')) *to++ = '\\', *to++ = *s;
+      else for (int i = 0; i<len; i++) to = quote_escape(to, s[i]);
+    }
+    to = stpcpy(to, locale_is_utf8() ? "\xe2\x80\x99" : "'");
+    *to = 0;
+
+    return out;
+  }
+
+  // What does the name need?
+  for (s = name; *s; s += len) {
+    if (!quote_printable(s, &len)) {
+      if (!raw) esc = 1;
+      else if (*s=='\t' || *s=='\n') quoted = 1;
+    } else if (*s=='\'') sq = 1;
+    else if (strchr(" \"!$&()*:;<=>?[\\^`|", *s)) quoted = 1;
+    // double quotes are only for a name that has nothing else to quote
+    if (len==1 && strchr("\"!$&()*;<=>?[\\^`{|}~#", *s)) dq = 0;
+  }
+  if (*name=='#' || *name=='~' || !*name || esc || sq) quoted = 1;
+  if (!quoted) {
+    strcpy(out, name);
+
+    return out;
+  }
+  if (sq && dq && !esc) {
+    *to++ = '"';
+    to = stpcpy(to, name);
+    *to++ = '"';
+    *to = 0;
+
+    return out;
+  }
+
+  *to++ = '\'';
+  open = 1;
+  for (s = name; *s; s += len) {
+    if (raw || quote_printable(s, &len)) {
+      if (raw) quote_printable(s, &len);
+      if (*s=='\'') to = stpcpy(to, open ? "'\\''" : "\\'");
+      else {
+        if (!open) *to++ = '\'', open = 1;
+        memcpy(to, s, len), to += len;
+      }
+    } else {
+      if (open) *to++ = '\'', open = 0;
+      to = stpcpy(to, "$'");
+      // all the unprintable bytes in a row share one $'...'
+      for (;;) {
+        for (int i = 0; i<len; i++) to = quote_escape(to, s[i]);
+        s += len;
+        if (!*s || quote_printable(s, &len)) break;
+      }
+      *to++ = '\'';
+      len = 0;
+    }
+  }
+  if (open) *to++ = '\'';
+  *to = 0;
+
+  return out;
+}
+
+// quote_name() leaves errno alone: the caller is about to print it.
+char *quote_name(char *name, int style)
+{
+  int err = errno;
+  char *out = quote_body(name, style);
+
+  errno = err;
+
+  return out;
 }

@@ -302,6 +302,7 @@ void reset_env(struct passwd *p, int clear);
 
 // utf8.c
 
+extern int crunch_validbytes;
 int crunch_escape(FILE *out, int cols, int wc);
 int crunch_rev_escape(FILE *out, int cols, int wc);
 int crunch_str(char **str, int width, FILE *out, char *escmore,
@@ -312,6 +313,10 @@ int locale_is_multibyte(void);
 int locale_is_utf8(void);
 int ctowc(unsigned *wc, char *str, unsigned len);
 int wctoc(char *s, unsigned wc);
+// styles of quote_name(); Q_RAW (with Q_ALWAYS or Q_NEEDED) leaves unprintable
+// characters as they are instead of escaping them
+enum {Q_ALWAYS, Q_NEEDED, Q_LOCALE, Q_RAW = 8};
+char *quote_name(char *name, int style);
 int ctlen(char *s);
 int utf8len(char *str);
 int utf8skip(char *str, int width);

@@ -26,6 +26,20 @@ int tty_fd(void)
   return xnotstdio(open("/dev/tty", O_RDWR));
 }
 
+// A size from the environment: 0 unless the whole value is a number above 0
+static unsigned env_size(char *name)
+{
+  char *s = getenv(name), *end;
+  long val;
+
+  if (!s) return 0;
+  errno = 0;
+  val = strtol(s, &end, 10);
+  if (errno || end==s || *end || val<1 || val>INT_MAX) return 0;
+
+  return val;
+}
+
 // Query size of terminal (without ANSI probe fallback).
 // set x=80 y=25 before calling to provide defaults. Returns 0 if couldn't
 // determine size.
@@ -34,7 +48,6 @@ int terminal_size(unsigned *xx, unsigned *yy)
 {
   struct winsize ws;
   unsigned i, x = 0, y = 0;
-  char *s;
 
   // Check stdin, stdout, stderr
   for (i = 0; i<3; i++) {
@@ -46,10 +59,9 @@ int terminal_size(unsigned *xx, unsigned *yy)
       break;
     }
   }
-  s = getenv("COLUMNS");
-  if (s) sscanf(s, "%u", &x);
-  s = getenv("LINES");
-  if (s) sscanf(s, "%u", &y);
+  // COLUMNS and LINES count only as whole positive numbers
+  if ((i = env_size("COLUMNS"))) x = i;
+  if ((i = env_size("LINES"))) y = i;
 
   // Never return 0 for either value, leave it at default instead.
   if (xx && x) *xx = x;

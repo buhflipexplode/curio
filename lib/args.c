@@ -139,6 +139,9 @@ static void forget_arg(struct opts *opt)
   }
 }
 
+// A command that words its option errors itself sets this (see main.c)
+void (*toy_badopt)(char *arg, int longopt);
+
 // Use getoptflagstate to parse one command line option from argv
 // Sets flags, saves/clears opt->arg, advances gof->arg/gof->argc as necessary
 static void gotflag(struct getoptflagstate *gof, struct opts *opt, int longopt)
@@ -149,7 +152,10 @@ static void gotflag(struct getoptflagstate *gof, struct opts *opt, int longopt)
   int type;
 
   // Did we recognize this option?
-  if (!opt) help_exit("Unknown option '%s'", gof->arg);
+  if (!opt) {
+    if (toy_badopt) toy_badopt(gof->arg, longopt);
+    help_exit("Unknown option '%s'", gof->arg);
+  }
 
   // Might enabling this switch off something else?
   if (toys.optflags & opt->dex[0]) {

@@ -201,6 +201,10 @@ void check_help(char **arg)
 }
 
 USE_PKILL(void pkill_prescan(char **argv);)
+#if CFG_PS || CFG_PGREP || CFG_PKILL
+void ps_badopt(char *arg, int longopt);
+#endif
+extern void (*toy_badopt)(char *arg, int longopt);
 
 // Setup toybox global state for this command.
 void toy_singleinit(struct toy_list *which, char *argv[])
@@ -210,6 +214,10 @@ void toy_singleinit(struct toy_list *which, char *argv[])
   toys.toycount = ARRAY_LEN(toy_list);
 
   USE_PKILL(if (!strcmp(which->name, "pkill")) pkill_prescan(argv);)
+#if CFG_PS || CFG_PGREP || CFG_PKILL
+  if (!strcmp(which->name, "ps") || !strcmp(which->name, "pgrep")
+      || !strcmp(which->name, "pkill")) toy_badopt = ps_badopt;
+#endif
   if (NEED_OPTIONS && which->options) get_optflags();
   else {
     check_help(toys.optargs = argv+1);
