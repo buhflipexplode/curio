@@ -142,12 +142,12 @@ before; where a message text differs from before, it follows the GNU text.
     ``/dev/stderr``; status 2 for a missing input file; ``y`` with UTF-8
     characters; the long options ``--in-place``, ``--quiet``, ``--silent``,
     ``--expression``, ``--file``, ``--regexp-extended``, ``--separate``,
-    ``--null-data``, ``--line-length``, and ``-u``, ``-b``, ``--posix`` and
-    ``--debug`` accepted without effect.
+    ``--null-data`` and ``--line-length``; ``-u``, ``-b`` and ``--posix`` are
+    accepted without effect.
 
 ``head``, ``tail``, ``tac``, ``wc``, ``od``, ``tr``
     ``head -n -N`` and ``-c -N`` (all but the last N), ``-z``; ``tail -q``,
-    ``-v``, ``-z``, and ``-n 0`` prints nothing; ``tac -s``, ``-b``, ``-r``;
+    ``-v``, ``-z`` (and ``--quiet``, ``--silent``, ``--verbose``), and ``-n 0`` prints nothing; ``tac -s``, ``-b``, ``-r``;
     ``wc`` pads its numbers to the digits of the total size of the files
     (7 for standard input) with no padding for one file and one column, and
     has ``--files0-from``, ``--total`` and the long names; ``od`` puts one
@@ -191,16 +191,25 @@ Known differences from GNU
   ``wc -m``, ``cut -c``, ``sed`` and ``expr length`` count characters also
   with ``LC_ALL=C``; GNU counts bytes there.
 * Toybox resets ``SIGPIPE`` to the default in every applet.
-* ``sed --debug`` and ``--posix`` do nothing.
-* ``ls -l`` keeps curio's ISO date by default; ``--time-style=locale`` gives
-  GNU's ``Jan  1  2020`` form.
+* ``sed --posix`` does nothing. ``sed --debug`` prints the program and the
+  trace of every cycle but not the "MATCHED REGEX REGISTERS" lines.
+* ``date --debug`` analyses ``@SECONDS`` fully; for other strings it prints
+  the time zone, result and format lines but not how the string was parsed.
 * ``fmt`` breaks lines with a cost model fitted to GNU's output, not GNU's
-  own algorithm; a few paragraphs wrap differently. ``top`` shows the procps
-  summary lines but its process rows keep curio's layout. ``watch`` needs a
-  terminal on stdin (as procps does).
+  own algorithm. On generated test text 99 percent of the plain paragraphs
+  and 85 percent of the paragraphs with sentences wrap as GNU does; the rest
+  would need GNU's exact cost function. ``watch`` needs a terminal on stdin
+  (as procps does) and does not draw the "in 0.002s (0)" line of procps.
+* ``top`` uses ``-s`` for the sort column number (procps: secure mode) and
+  ``-w`` needs a number. The TIME+ column is shown as ``M:SS.hh`` only.
+* ``ps -ef ww``, ``ps -F`` and ``ps -y`` are not the procps forms.
+* ``pgrep`` and ``pkill`` have no ``--cgroup``, ``--ns`` and ``--nslist``;
+  ``pgrep -w`` is accepted without effect.
 * ``md5sum -b`` is GNU's binary marker, not "brief" as in earlier curio.
-* Column widths of ``ls -C -w N`` at the exact fit follow GNU on the cases
-  that were compared, not necessarily on every width.
+* Column widths of ``ls -C -w N`` and ``-x -w N`` at the exact fit follow GNU
+  on all widths of a set of generated names, except for names of mixed
+  length where one column is a single character wide (see the ``ls`` entry
+  of "Phase 3 additions (part 3)").
 
 Phase 3 additions (part 2)
 ==========================
@@ -227,6 +236,63 @@ Rewritten or extended, with GNU options and messages:
   ``tail`` (``--pid --retry --follow``), ``od`` (``-a -S --endian``, ``z``),
   ``split`` (``-C -d -x -e -n K/N l/N r/N -t -u --filter --verbose
   --additional-suffix``), ``csplit`` and ``fmt`` (``-w -g -u -s -c -t -p``).
+
+Phase 3 additions (part 3)
+==========================
+
+Differences from GNU found by the comparison suite and by the writers of the
+manual pages, fixed in the programs below. Items that change an option are
+marked [man].
+
+* ``--version`` prints ``NAME (curio) 0.8.15`` with the name of the applet
+  (``sed (curio) 0.8.15 (is not GNU sed 9.0)`` for the programs that
+  answer autoconf), ``curio --version`` still prints ``curio 0.8.15``. The
+  programs with their own ``-V`` or ``-v`` (``top``, ``watch``, ``w``,
+  ``pmap``, ``vmstat``, ``pwdx``, ``uptime``, ``sysctl``, ``du``, ``fuser``,
+  ``killall``, ``pstree``, ``split``, ``pgrep``, ``pkill``) print the same
+  line, on standard output, from one function (``show_version()``). [man]
+* ``top`` has the procps rows ``PID USER PR NI VIRT RES %CPU %MEM TIME+ S
+  COMMAND``: the process tree in batch mode, the command line (``-c`` toggles
+  to the name), memory as ``226.9m`` or ``3.0g`` (``-e k m g t p e``), the
+  width from ``-w``, ``$COLUMNS`` or 80 with a ``+`` at a cut command, and bars
+  that follow the width. ``-o [+-]FIELD`` sorts by a field (highest first,
+  a ``-`` gives lowest first, no tree), ``-O`` lists the field names, ``-S``,
+  ``-i`` (hide idle), ``-h`` prints the usage. [man]
+* ``ls -l`` shows ``Nov 24 23:58`` for a recent file and ``Jan  1  2020``
+  for an old one or one in the future (six months). ``-C`` and ``-x`` with
+  ``-w`` need one column more than the text, as GNU does; for names of mixed
+  length where the first column is a single character the rule is an
+  approximation. [man]
+* ``watch`` shows ``Every Ns: COMMAND`` on the left and ``host: HH:MM:SS`` on
+  the right of the first line (the command is cut, with an ellipsis in UTF-8
+  locales). ``-r`` is a flag. [man]
+* ``fmt`` chooses the breaks with the squared distance to 93.5 percent of the
+  width, half the squared difference to the next line, a fixed cost for a
+  one word last line and the sentence rules (break after a sentence end,
+  not after its first word or before its last).
+* ``date -d`` ignores ``next``, ``last`` and weekday words when the string
+  has a day of the month, finds a weekday before it adds relative items, and
+  rejects two weekday words. ``--debug`` is accepted (see above). [man]
+* ``sed --debug`` and ``-l N`` / ``--line-length=N``. [man]
+* ``ps --forest`` (and the BSD letter ``f``) draws `` \_ `` lines, ``-H``
+  indents by two spaces per level, ``-l`` has the ``F S UID PID PPID C PRI NI
+  ADDR SZ WCHAN TTY TIME CMD`` columns (``PRI`` is the priority plus 60),
+  ``-lf`` and ``-f`` have the procps layout (``UID`` 8 wide, ``STIME`` as
+  ``HH:MM`` or ``MonDD``). [man]
+* ``pgrep -t`` with an unknown terminal matches nothing and prints no error.
+  ``pkill`` takes ``-SIGNAL`` (a number or a name in capitals) anywhere on
+  the command line, ``--signal SIGNAL``, ``-e`` (``NAME killed (pid N)``),
+  ``-c``, ``-q VALUE``, ``-H``, ``-O SECONDS``, ``-A``, ``--env`` and ``-V``;
+  ``pgrep`` also takes ``-A``, ``-O``, ``-H``, ``-w``, ``-V`` and ``--env``.
+  ``pkill -V`` is the version now (it was "verbose"). [man]
+* ``uname -o`` and the last word of ``uname -a`` are ``Linux`` (they were
+  ``Toybox``; GNU prints ``GNU/Linux``). [man]
+* ``mktemp`` replaces every ``X`` of the last run of ``X`` in the template
+  (``tmp.XXXXXXXXXX`` gives ten random characters, not six). [man]
+* ``chown OWNER:`` also sets the group, to the login group of OWNER. [man]
+* ``logname`` prints the login name (from ``getlogin()``, ``logname: no login
+  name`` without one); ``whoami`` prints the effective user. [man]
+* ``tail`` accepts ``--quiet``, ``--silent`` and ``--verbose``. [man]
 
 Unchanged
 =========
