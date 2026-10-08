@@ -607,8 +607,10 @@ static int do_find(struct dirtree *new)
             unsigned u;
 
             if (fmt[1] == 'c') break;
+            ff = fmt;
             if ((u = unescape2(&fmt, 0))<128) putchar(u);
-            else printf("%.*s", (int)wcrtomb(buf, u, 0), buf);
+            else if ((len = wctoc(buf, u))>0) fwrite(buf, len, 1, stdout);
+            else fwrite(ff, 1, fmt-ff, stdout);
             fmt--;
           } else if (*fmt != '%') putchar(*fmt);
           else if (*++fmt == '%') putchar('%');

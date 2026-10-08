@@ -65,7 +65,8 @@ static int strwidth_(char *s, int len)
     }
     i += n;
     n = wcwidth(wc);
-    w += n < 0 ? 0 : n;
+    // an unprintable byte above ASCII in a single byte locale is one column
+    w += n < 0 ? !locale_is_multibyte() && wc > 127 : n;
   }
 
   return w;

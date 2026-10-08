@@ -50,10 +50,19 @@ void echo_main(void)
 
     for (c = arg; *c; ) {
       unsigned u;
+      int len, raw;
+      char *esc;
 
       if (*c == '\\' && c[1] == 'c') return;
-      if ((u = unescape2(&c, 1))<128) putchar(u);
-      else printf("%.*s", (int)wcrtomb(out, u, 0), out);
+      esc = c;
+      raw = c[0]=='\\' && (c[1]=='x' || c[1]=='0');
+      if ((u = unescape2(&c, 1))<128 || raw) putchar(u);
+      else {
+        // \uXXXX is a character of the locale, or stays as it was written
+        // if the locale has no such character
+        if ((len = wctoc(out, u))>0) fwrite(out, len, 1, stdout);
+        else fwrite(esc, 1, c-esc, stdout);
+      }
     }
   }
 

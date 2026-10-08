@@ -86,7 +86,7 @@ static void do_wc(int fd, char *name)
         // If we've consumed next wide char
         if (--clen<1) {
           // next wide size, don't count invalid, fetch more data if necessary
-          clen = utf8towc(&wchar, toybuf+pos, len-pos);
+          clen = ctowc(&wchar, toybuf+pos, len-pos);
           if (clen == -1) continue;
           if (clen == -2 && !done) break;
 

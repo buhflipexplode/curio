@@ -484,7 +484,10 @@ static void do_regular_file(int fd, char *name)
       if (!(isprint(s[i]) || isspace(s[i]))) {
         unsigned wc;
 
-        if ((bytes = utf8towc(&wc, s+i, len-i))>0 && wcwidth(wc)>=0) {
+        // UTF-8 text is recognised whatever the locale is: libc only knows the
+        // widths of the characters above ASCII in a UTF-8 locale.
+        if ((bytes = utf8towc(&wc, s+i, len-i))>0
+          && (wcwidth(wc)>=0 || (!locale_is_utf8() && wc>=0xa0))) {
           i += bytes-1;
           if (!what) what = "UTF-8 text";
         } else {

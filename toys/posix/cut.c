@@ -27,7 +27,7 @@ config CUT
     to prevent that.
 
     -b	Select bytes (with -n round start/end down to start of utf8 char)
-    -c	Select UTF-8 characters
+    -c	Select characters (bytes in the C locale)
     -C	Select unicode columns
     -d	Input delimiter (default is TAB for -f, run of whitespace for -F)
     -D	Don't sort/collate selections or match -fF lines without delimiter
@@ -99,7 +99,7 @@ static void cut_line(char **pline, long len)
       else {
         if (end>len) end = len;
         for (sss = ss = s; (k = (ss-line))<end;) {
-          if (0>(j = utf8towc(&wc, ss, len))) ss++;
+          if (0>(j = ctowc(&wc, ss, len))) ss++;
           else {
             if (((ss += j)-line)<=end) sss = ss;
             if ((ss-line)<=start) s = ss;
@@ -123,7 +123,8 @@ static void cut_line(char **pline, long len)
       // Find start
       ss = line+len;
       while (start && s<ss) {
-        if (0<=(j = utf8towc(&wc, s, len))) start--;
+        j = ctowc(&wc, s, len);
+        start--;
         s += (j<1) ? 1 : j;
       }
       if (s == ss) continue;
@@ -132,7 +133,8 @@ static void cut_line(char **pline, long len)
       end = count;
       sss = s;
       while (end && sss<ss) {
-        if (0<=(j = utf8towc(&wc, sss, len))) end--;
+        j = ctowc(&wc, sss, len);
+        end--;
         sss += (j<1) ? 1 : j;
       }
       count = sss-s;

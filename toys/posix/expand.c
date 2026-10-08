@@ -44,17 +44,20 @@ static void do_expand(int fd, char *name)
     if (!len) break;
     for (i=0; i<len; i++) {
       unsigned blah;
-      int width = utf8towc(&blah, toybuf+i, len-i);
+      int width = ctowc(&blah, toybuf+i, len-i);
       char c;
 
       if (width > 1) {
-        if (width != fwrite(toybuf+i, width, 1, stdout))
-          perror_exit("stdout");
+        if (1 != fwrite(toybuf+i, width, 1, stdout)) perror_exit("stdout");
         i += width-1;
+        x += maxof(wcwidth(blah), 0);
+        continue;
+      } else if (width<0) {
+        // not a character of this locale: pass the byte through, one column
+        if (EOF == putc(toybuf[i], stdout)) perror_exit(0);
         x++;
         continue;
-      } else if (width == -2) break;
-      else if (width == -1) continue;
+      }
       c = toybuf[i];
 
       if (c != '\t') {

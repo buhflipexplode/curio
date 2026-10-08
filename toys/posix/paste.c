@@ -83,7 +83,7 @@ static void paste_files(void)
             }
           }
         } else {
-          while (0<(dlen = utf8towc(&wc, dpos, 99))) {
+          while (0<(dlen = ctowc(&wc, dpos, 99))) {
             dpos += dlen;
             if (!(dlen = wcwidth(wc))) continue;
             if (dlen<0) dpos = dstr+1;

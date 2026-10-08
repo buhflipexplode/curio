@@ -26,7 +26,6 @@ GLOBALS(
   long w;
 )
 
-// wcwidth utf8towc
 void do_fold(int fd, char *name)
 {
   FILE *fp = fd ? fdopen(fd, "r") : stdin;
@@ -43,7 +42,12 @@ void do_fold(int fd, char *name)
     if (ss[ii]<32) ww = FLAG(b);
     if (FLAG(b)) cc = ss[ii];
     else {
-      if ((bb = utf8towc(&cc, ss+ii, 4))>0 && (ww = wcwidth(cc))<0) ww = 0;
+      if ((bb = ctowc(&cc, ss+ii, 4))<0) bb = ww = 1, cc = ss[ii]&255;
+      else if (bb && (ww = wcwidth(cc))<0) {
+        // a byte of the C locale that is not ASCII is one column, a control
+        // character takes none
+        ww = (!locale_is_multibyte() && cc>127) ? 1 : 0;
+      }
       if (cc=='\t') ww = 8-(width&7);
     }
 

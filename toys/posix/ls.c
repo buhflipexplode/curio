@@ -106,8 +106,11 @@ static int crunch_qb(FILE *out, int cols, int wc)
   char buf[32];
 
   if (FLAG(q)) *buf = '?';
-  else if (wc<32 && !FLAG(b) && !FLAG(Q)) {
-    // raw control characters take no columns
+  else if ((wc<32 || (wc>127 && wc<256 && !locale_is_multibyte()))
+    && !FLAG(b) && !FLAG(Q))
+  {
+    // raw control characters, and bytes of the C locale that are no
+    // character at all, take no columns
     *buf = wc;
     if (out) fwrite(buf, 1, 1, out);
 
@@ -750,7 +753,7 @@ static void listfiles(int dirfd, struct dirtree *indir)
     if (et) xputc(et);
   }
 
-  if (width) xputc('\n');
+  if (width || nd) xputc('\n');
 
   // Free directory entries, recursing first if necessary.
 

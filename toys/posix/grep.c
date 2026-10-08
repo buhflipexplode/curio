@@ -134,11 +134,11 @@ static void do_grep(int fd, char *name)
     int len, i = 0;
     unsigned wc;
 
-    // If the first 256 bytes don't parse as utf8, call it binary.
+    // If the first 256 bytes don't parse in the locale's character type, call it binary.
     if (0<(len = read(fd, buf, 256))) {
       lseek(fd, -len, SEEK_CUR);
       while (i<len) {
-        bin = utf8towc(&wc, buf+i, len-i);
+        bin = ctowc(&wc, buf+i, len-i);
         if (bin == -2) i = len;
         if (bin<1) break;
         i += bin;

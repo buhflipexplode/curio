@@ -335,13 +335,17 @@ static long build_repl(char *out, char *new, regmatch_t *match, char *rline,
     // Copy, changing case one character at a time
     while (slen > 0) {
       unsigned wc;
-      int cv = once ? once : mode, l = (cv && (*src&0x80)) ? utf8towc(&wc, src, slen) : 1;
+      int cv = once ? once : mode, l = (cv && (*src&0x80)) ? ctowc(&wc, src, slen) : 1, k;
 
       if (l<1) l = 1, cv = 0;
       if (cv) {
-        if (l==1) wc = *src;
+        if (l==1) wc = *src&255;
         wc = (cv=='U' || cv=='u') ? towupper(wc) : towlower(wc);
-        n += wctoutf8(out+n, wc);
+        if (0<(k = wctoc(out+n, wc))) n += k;
+        else {
+          memcpy(out+n, src, l);
+          n += l;
+        }
         once = 0;
       } else {
         memcpy(out+n, src, l);
@@ -780,7 +784,7 @@ static void sed_line(char **pline, long plen)
           esc[0] = '\\';
           esc[1] = "\\abfrtvn"[x];
           el = 2;
-        } else if ((unsigned char)line[i] >= ' ' && line[i] != 127) {
+        } else if (isascii(line[i]) && isprint(line[i])) {
           esc[0] = line[i];
           el = 1;
         } else el = sprintf(esc, "\\%03o", (unsigned char)line[i]);
@@ -980,11 +984,11 @@ writenow:
       from = to+command->arg1;
       to += command->arg2;
 
-      // Characters (UTF-8 sequences) of the first string map to the same
-      // position in the second
+      // Characters (as the locale defines them) of the first string map to
+      // the same position in the second
       for (i = 0; i<len; ) {
         unsigned wc;
-        int l = utf8towc(&wc, line+i, len-i), k;
+        int l = ctowc(&wc, line+i, len-i), k;
         char *f = from, *t = to;
 
         if (l<1) l = 1;
@@ -993,8 +997,8 @@ writenow:
           int fl, tl;
 
           if (!*f) break;
-          if ((fl = utf8towc(&fc, f, 4))<1) fl = 1, fc = *f&255;
-          if ((tl = utf8towc(&wc, t, 4))<1) tl = 1;
+          if ((fl = ctowc(&fc, f, 4))<1) fl = 1, fc = *f&255;
+          if ((tl = ctowc(&wc, t, 4))<1) tl = 1;
           if (fl == l && !memcmp(f, line+i, l)) {
             memcpy(out+o, t, tl);
             o += tl;
@@ -1166,16 +1170,6 @@ static void do_sed_file(int fd, char *name)
     TT.nextline = 0;
     TT.nextlen = TT.noeol = 0;
   }
-}
-
-// Number of characters in a UTF-8 string
-static int char_count(char *s)
-{
-  int n = 0;
-
-  for (; *s; s++) if ((*s&0xc0) != 0x80) n++;
-
-  return n;
 }
 
 // Set while parsing a regex: \b is a word boundary there, not a backspace
@@ -1526,7 +1520,7 @@ writenow:
       free(s);
       command->arg2 = reg-(char *)command;
       if (!(s = unescape_delimited_string(&line, &delim))) goto error;
-      if (char_count(s) != char_count((char *)command+command->arg1)) goto error;
+      if (ctlen(s) != ctlen((char *)command+command->arg1)) goto error;
       reg = extend_string((void *)&command, s, reg-(char*)command, strlen(s));
       free(s);
     } else if (strchr("abcirtTqQw:eRv", c)) {

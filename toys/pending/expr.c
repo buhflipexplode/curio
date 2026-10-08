@@ -155,7 +155,13 @@ static void re(char *target, char *pattern, struct value *ret)
       if (m[1].rm_so<0) ret->s = "";
       else ret->s = xmprintf("%.*s", (int)(m[1].rm_eo-m[1].rm_so),
         target+m[1].rm_so);
-    } else assign_int(ret, m[0].rm_eo);
+    } else {
+      // the length of the match is in characters
+      char *matched = xstrndup(target, m[0].rm_eo);
+
+      assign_int(ret, ctlen(matched));
+      free(matched);
+    }
   } else {
     if (pat.re_nsub>0) ret->s = "";
     else assign_int(ret, 0);
@@ -260,7 +266,7 @@ static size_t char_offset(char *s, long long pos)
   unsigned wc;
   int len;
 
-  while (pos-- > 0 && s[off]) off += (len = utf8towc(&wc, s+off, 4))>0 ? len : 1;
+  while (pos-- > 0 && s[off]) off += (len = ctowc(&wc, s+off, 4))>0 ? len : 1;
 
   return off;
 }
@@ -291,11 +297,7 @@ static int prefix_op(struct value *ret)
   }
 
   if (p->args==1) {
-    char *c;
-    long n = 0;
-
-    for (c = arg[0]; *c; c++) if ((*c&0xc0) != 0x80) n++;
-    assign_int(ret, n);
+    assign_int(ret, ctlen(arg[0]));
   }
   else if (!strcmp(p->name, "match")) {
     ret->s = 0;
@@ -309,9 +311,9 @@ static int prefix_op(struct value *ret)
     for (s = arg[0]; *s; s += len, pos++) {
       char *c;
 
-      if ((len = utf8towc(&wc, s, 4))<1) len = 1, wc = *s;
+      if ((len = ctowc(&wc, s, 4))<1) len = 1, wc = *s;
       for (c = arg[1]; *c; c += clen) {
-        if ((clen = utf8towc(&cc, c, 4))<1) clen = 1, cc = *c;
+        if ((clen = ctowc(&cc, c, 4))<1) clen = 1, cc = *c;
         if (cc==wc) {
           assign_int(ret, pos);
           return 1;

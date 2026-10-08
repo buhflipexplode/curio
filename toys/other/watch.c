@@ -106,22 +106,16 @@ static int watch_escape(FILE *out, int cols, int wc)
   return crunch_escape(out, cols, wc);
 }
 
-// Number of characters (not bytes) in a UTF-8 string
-static int watch_chars(char *s)
-{
-  int n = 0;
-
-  for (; *s; s++) if ((*s&0xc0)!=0x80) n++;
-
-  return n;
-}
-
-// Print the first n characters of a UTF-8 string
+// Print the first n characters of a string
 static void watch_put(char *s, int n)
 {
-  for (; *s; s++) {
-    if ((*s&0xc0)!=0x80 && !n--) break;
-    putchar(*s);
+  unsigned wc;
+  int len;
+
+  while (*s && n--) {
+    if ((len = ctowc(&wc, s, 4))<1) len = 1;
+    fwrite(s, len, 1, stdout);
+    s += len;
   }
 }
 
@@ -235,8 +229,8 @@ void watch_main(void)
         host[sizeof(host)-1] = 0;
         rlen = snprintf(right, sizeof(right), "%s: ", host);
         strftime(right+rlen, sizeof(right)-rlen, "%X", localtime(&t));
-        rlen = watch_chars(right);
-        left = watch_chars(cmd);
+        rlen = ctlen(right);
+        left = ctlen(cmd);
 
         // In a UTF-8 locale the last character of a cut command is "…"
         ell = locale_is_utf8();
