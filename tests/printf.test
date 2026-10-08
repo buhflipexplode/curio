@@ -101,3 +101,25 @@ testing "%c is a byte utf8 locale" "\"\$C\" %c \$'\\xc3\\xa9' | od -An -tx1" " c
 testing "%.Ns bytes C locale" "LC_ALL=C \"\$C\" '%.4s|' \$'caf\\xc3\\xa9'" "caf\xc3|" "" ""
 testing "%.Ns bytes no locale" "unset LC_ALL LC_CTYPE LANG; \"\$C\" '%.4s|' \$'caf\\xc3\\xa9'" "caf\xc3|" "" ""
 testing "%.Ns bytes utf8 locale" "\"\$C\" '%.4s|' \$'caf\\xc3\\xa9'" "caf\xc3|" "" ""
+
+# \u and \U are characters of the locale, or the escape with upper case digits
+# when the locale has no such character; short or surrogate forms are errors.
+testing "\\u C locale" "LC_ALL=C \"\$C\" '\\u00e9\\u20ac' | od -An -tx1" " 5c 75 30 30 45 39 5c 75 32 30 41 43\n" "" ""
+testing "\\U C locale" "LC_ALL=C \"\$C\" '\\U0001f600' | od -An -tx1" " 5c 55 30 30 30 31 46 36 30 30\n" "" ""
+testing "\\u ascii" "LC_ALL=C \"\$C\" '\\u0041\\u0024\\n'" "A\$\n" "" ""
+testing "\\u NUL" "LC_ALL=C \"\$C\" '\\u0000' | od -An -tx1" " 00\n" "" ""
+testing "\\u utf8 locale" "LC_ALL=C.UTF-8 \"\$C\" '\\u00e9\\u20ac\\U0001F600\\n' | od -An -tx1" " c3 a9 e2 82 ac f0 9f 98 80 0a\n" "" ""
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "\\u latin1" "LC_ALL=en_US.ISO-8859-1 \"\$C\" '\\u00e9\\u20ac' | od -An -tx1" " e9 5c 75 32 30 41 43\n" "" ""
+testing "\\u in %b" "LC_ALL=C.UTF-8 \"\$C\" %b '\\u00e9\\n' | od -An -tx1" " c3 a9 0a\n" "" ""
+testing "\\u not in %s" "LC_ALL=C.UTF-8 \"\$C\" %s '\\u00e9' | od -An -tx1" " 5c 75 30 30 65 39\n" "" ""
+testing "\\u above U+10FFFF" "LC_ALL=C.UTF-8 \"\$C\" '\\U00110000x\\n'" "\\\\U00110000x\n" "" ""
+testing "\\u surrogate" "\"\$C\" '\\ud800' 2>&1; echo rc=\$?" "printf: invalid universal character name \\\\ud800\nrc=1\n" "" ""
+testing "\\u short" "\"\$C\" '\\u12' 2>&1; echo rc=\$?" "printf: missing hexadecimal number in escape\nrc=1\n" "" ""
+testing "\\U short" "\"\$C\" '\\U0000E9' 2>&1; echo rc=\$?" "printf: missing hexadecimal number in escape\nrc=1\n" "" ""
+
+# %q quotes the argument for a shell, as GNU printf does
+testing "%q plain" "LC_ALL=C \"\$C\" '%q|' plain 'a b' \"a'b\"" "plain|'a b'|\"a'b\"|" "" ""
+testing "%q bytes C locale" "LC_ALL=C \"\$C\" '%q\\n' \$'caf\\303\\251'" "'caf'\$'\\\\303\\\\251'\n" "" ""
+testing "%q empty" "LC_ALL=C \"\$C\" '%q\\n' ''" "''\n" "" ""
+testing "%q width" "\"\$C\" '%8q' x 2>&1" "printf: %8q: invalid conversion specification\n" "" ""

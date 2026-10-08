@@ -82,7 +82,10 @@ static int od_out_t(struct odtype *t, char *buf, int *offset)
     } else {
       char *bfnrtav = "\b\f\n\r\t\a\v", *s = strchr(bfnrtav, c);
       if (s) sprintf(buf, "\\%c", "bfnrtav0"[s-bfnrtav]);
-      else if (c < 32 || c >= 127) sprintf(buf, "%03o", c);
+      // a byte above 127 is itself where the (single byte) locale says it
+      // is printable, and octal in the C locale and in a multibyte locale
+      else if (c < 32 || c == 127 || (c > 127 &&
+        (locale_is_multibyte() || !isprint(c)))) sprintf(buf, "%03o", c);
       else {
         // TODO: this should be UTF8 aware.
         sprintf(buf, "%c", c);

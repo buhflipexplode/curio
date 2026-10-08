@@ -51,3 +51,15 @@ testing "tab after bytes no locale" "unset LC_ALL LC_CTYPE LANG; expand" "caf\xc
 testing "tab after chars utf8 locale" "expand" "caf\xc3\xa9    x\n" "" "caf\xc3\xa9\tx\n"
 testing "tab after wide utf8 locale" "expand" "\xe4\xb8\x96\xe7\x95\x8c    x\n" "" "\xe4\xb8\x96\xe7\x95\x8c\tx\n"
 testing "invalid byte utf8 locale" "expand" "a\xffb\n" "" "a\xffb\n"
+
+# A byte of a single byte locale takes the width of its character: none for
+# the C1 controls, and one column for every byte of the C locale.
+testing "C1 byte C locale" "LC_ALL=C expand | od -An -tx1" " 61 80 20 20 20 20 20 20 62 0a\n" "" "a\x80\tb\n"
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "C1 byte latin1" "LC_ALL=en_US.ISO-8859-1 expand | od -An -tx1" " 61 80 20 20 20 20 20 20 20 62 0a\n" "" "a\x80\tb\n"
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "printable byte latin1" "LC_ALL=en_US.ISO-8859-1 expand | od -An -tx1" " 61 e9 20 20 20 20 20 20 62 0a\n" "" "a\xe9\tb\n"
+
+# -i only expands the tabs before the first non-blank
+testing "-i" "expand -i | od -An -tx1" " 20 20 20 20 20 20 20 20 61 09 62 0a\n" "" "\ta\tb\n"
+testing "--initial -t" "expand --initial -t4 | od -An -tx1" " 20 20 20 20 20 20 20 20 61 09 62 0a\n" "" "  \t\ta\tb\n"

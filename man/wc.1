@@ -38,6 +38,8 @@ Print the number of characters of the locale.
 In the C locale this is the number of bytes.
 .It Fl w , Fl \-words
 Print the number of words.
+Words are separated by white space; in a multibyte locale the no-break spaces
+U+00A0, U+2007 and U+202F separate words too.
 .It Fl \-files0-from Ns = Ns Ar file
 Read the names of the files to count from
 .Ar file ,

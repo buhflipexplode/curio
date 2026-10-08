@@ -11,7 +11,7 @@ toyonly testing "-" "rev - && echo yes" "orez\nyes\n" "" "zero\n"
 testing "file1 file2" "rev file1 file2" "eno\nowt\n" "" ""
 toyonly testing "- file"      "rev - file1"     "orez\neno\n" "" "zero\n"
 toyonly testing "file -"      "rev file1 -"     "eno\norez\n" "" "zero\n"
-toyonly testing "no trailing newline" "rev input" "cba\nfed\n" "abc\ndef" ""
+testing "no trailing newline" "rev input" "cba\nfed" "abc\ndef" ""
 
 testing "file1 notfound file2" \
         "rev file1 notfound file2 2>stderr && echo ok ; grep -o 'notfound: No such file or directory' stderr; rm stderr" \
@@ -21,5 +21,13 @@ testing "different input sizes"\
         "rev"\
         "\n1\n21\n321\n4321\n54321\n4321\n321\n21\n1\n\n"\
         "" "\n1\n12\n123\n1234\n12345\n1234\n123\n12\n1\n\n"
+
+# Characters in a multibyte locale, bytes in the C locale. A line without a
+# newline stays without one, and NUL bytes are data.
+testing "rev utf8" "LC_ALL=C.UTF-8 rev" "\xc3\xa9fac\n" "" "caf\xc3\xa9\n"
+testing "rev bytes C" "LC_ALL=C rev" "\xa9\xc3fac\n" "" "caf\xc3\xa9\n"
+testing "rev invalid utf8" "LC_ALL=C.UTF-8 rev | od -An -tx1" " 62 ff 61 0a\n" "" "a\xffb\n"
+testing "rev no newline" "rev | od -An -c | tr -s ' '" " e n i l w e n o n\n" "" "no newline"
+testing "rev NUL" "printf 'a\\0b\\n' | rev | od -An -c | tr -s ' '" " b \\\\0 a \\\\n\n" "" ""
 
 rm file1 file2

@@ -16,7 +16,8 @@ config PRINTF
     usage: printf FORMAT [ARGUMENT...]
 
     Format and print ARGUMENT(s) according to FORMAT, using C printf syntax
-    (% escapes for cdeEfgGiosuxX, \ escapes for abefnrtv0 or \OCTAL or \xHEX).
+    (% escapes for cdeEfgGiqosuxX, \ escapes for abefnrtv0 or \OCTAL or \xHEX
+    or \uHHHH or \UHHHHHHHH, a character of the locale; %q quotes for a shell).
 */
 
 #define FOR_printf
@@ -76,6 +77,47 @@ done:
   return result;
 }
 
+// Handle \uHHHH and \UHHHHHHHH (esc points at the u or U): write the character
+// in the locale's encoding, or the escape with upper case digits if the locale
+// cannot represent it (as written if it is above U+10FFFF).
+static void universal_char(char **esc)
+{
+  char *p = *esc, *end, buf[16];
+  int n = *p++ == 'u' ? 4 : 8, i, len;
+  unsigned long wc = 0;
+
+  for (i = 0; i<n; i++) {
+    if (!isxdigit(p[i])) error_exit("missing hexadecimal number in escape");
+    wc = (wc<<4)+(isdigit(p[i]) ? p[i]-'0' : (p[i]|32)-'a'+10);
+  }
+  end = p+n;
+  if (wc>=0xd800 && wc<=0xdfff)
+    error_exit("invalid universal character name %.*s", (int)(end-*esc+1), *esc-1);
+  *esc = end;
+  if (wc>0x10ffff) len = -1;
+  else if (wc<128) *buf = wc, len = 1;
+  else if (locale_is_utf8()) len = wctoutf8(buf, wc);
+  else {
+    mbstate_t mbs = {0};
+    size_t rc = wcrtomb(buf, wc, &mbs);
+
+    len = rc==(size_t)-1 ? -1 : rc;
+  }
+  if (len>0) fwrite(buf, 1, len, stdout);
+  else {
+    // the text, with upper case digits when it is a valid code point
+    printf("\\%c", n==4 ? 'u' : 'U');
+    for (i = 0; i<n; i++) putchar(wc>0x10ffff ? p[i] : toupper(p[i]));
+  }
+}
+
+// Write one escape: esc points after the backslash.
+static void write_slash(char **esc, int posix)
+{
+  if (**esc=='u' || **esc=='U') universal_char(esc);
+  else putchar(handle_slash(esc, posix));
+}
+
 void printf_main(void)
 {
   char **arg = toys.optargs+1;
@@ -87,12 +129,12 @@ void printf_main(void)
 
     // Loop through characters in format
     while (*f) {
-      if (chrstart(&f, '\\')) putchar(handle_slash(&f, 0));
+      if (chrstart(&f, '\\')) write_slash(&f, 0);
       else if (!chrstart(&f, '%') || *f == '%') putchar(*f++);
 
       // Handle %escape
       else {
-        char c, *end = 0, *aa, *to = toybuf;
+        char c, *end = 0, *aa, *to = toybuf, *spec = f-1;
         int wp[] = {0,-1}, i = 0;
 
         // Parse width.precision between % and type indicator.
@@ -113,10 +155,23 @@ void printf_main(void)
         // Output %esc using parsed format string
         if (!c) error_exit("bad %s", *toys.optargs);
         if (c == 'b') {
-          while (*aa)
-            putchar(chrstart(&aa, '\\') ? handle_slash(&aa, 1) : *aa++);
+          while (*aa) {
+            if (chrstart(&aa, '\\')) write_slash(&aa, 1);
+            else putchar(*aa++);
+          }
 
           continue;
+        } else if (c == 'q') {
+          // the argument quoted for a shell, as GNU printf does (no flags,
+          // width or precision)
+          char *q;
+
+          if (f-spec>2) error_exit("%.*s: invalid conversion specification",
+            (int)(f-spec), spec);
+          q = quote_name(aa, Q_NEEDED);
+          to[3] = 's';
+          printf(toybuf, wp[0], wp[1], q);
+          free(q);
         } else if (c == 'c') printf(toybuf, wp[0], wp[1], *aa);
         else if (c == 's') printf(toybuf, wp[0], wp[1], aa);
         else if (strchr("diouxX", c)) {

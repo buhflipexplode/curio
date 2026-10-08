@@ -7,7 +7,7 @@
 .Nd merge the lines of files
 .Sh SYNOPSIS
 .Nm
-.Op Fl s
+.Op Fl sz
 .Op Fl d Ar delimiters
 .Op Ar file ...
 .Sh DESCRIPTION
@@ -25,13 +25,16 @@ is the standard input, and can be given more than once to read it in turn.
 .Pp
 The options are as follows:
 .Bl -tag -width Ds
-.It Fl d Ar delimiters
+.It Fl d Ar delimiters , Fl \-delimiters Ns = Ns Ar delimiters
 Use the characters of
 .Ar delimiters ,
 in turn and then again from the start, instead of a tab to separate the
 fields.
-.It Fl s
+.It Fl s , Fl \-serial
 Paste one file at a time: each input file becomes one output line.
+.It Fl z , Fl \-zero-terminated
+A line ends with a NUL byte instead of a newline, in the input and in the
+output.
 .El
 .Sh EXIT STATUS
 .Ex -std

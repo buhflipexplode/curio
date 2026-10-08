@@ -30,7 +30,9 @@ Names that start with a dot are not listed unless
 or
 .Fl A
 is given.
-The names are sorted by name, unless an option says otherwise.
+The names are sorted by name, with the collation of the locale
+.Pq Xr strcoll 3 ,
+unless an option says otherwise.
 .Pp
 The output goes in columns if it is a terminal and one name to a line if it
 is not.
@@ -98,6 +100,30 @@ Add
 to the names of directories.
 .It Fl Q
 Put the names in double quotes.
+.It Fl \-quoting-style Ns = Ns Ar word
+How to print the names:
+.Cm literal
+as they are
+.Pq Fl N ,
+.Cm escape
+.Pq Fl b ,
+.Cm c
+.Pq Fl Q ,
+.Cm locale
+in single quotes with C escapes,
+.Cm shell
+and
+.Cm shell-always
+in quotes for a shell, with the characters that do not print as they are, and
+.Cm shell-escape
+and
+.Cm shell-escape-always
+in quotes for a shell with C style escapes for the characters that do not
+print
+.Pq Ql 'a'$'\et''b' .
+The
+.Cm always
+forms quote every name, the others only a name that a shell would need quoted.
 .It Fl q
 Print characters that do not print as
 .Ql \&? .

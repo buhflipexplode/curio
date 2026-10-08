@@ -62,7 +62,17 @@ a backslash
 the byte with the octal value NNN
 .It Ic \exHH
 the byte with the hexadecimal value HH
+.It Ic \euHHHH , Ic \eUHHHHHHHH
+the character with this Unicode code point (exactly four or eight
+hexadecimal digits), encoded as the locale does; if the locale has no such
+character the sequence is written as it is, with upper case digits
 .El
+.Pp
+A surrogate (U+D800 to U+DFFF) or a sequence with too few digits is an error.
+The same sequences are understood in an argument of the
+.Cm b
+conversion, and not in an argument of
+.Cm s .
 .Pp
 The utility has no options.
 .Sh EXIT STATUS
@@ -87,6 +97,12 @@ utility conforms to
 Most shells have a built-in
 .Nm
 that is used in place of this program.
-The GNU extension
-.Cm %q
-is not available.
+The
+.Cm q
+conversion, which GNU
+.Nm
+has, writes its argument quoted for a shell, with no flags, width or
+precision, as
+.Ql 'a b'
+or
+.Ql 'caf'$'\e303\e251' .

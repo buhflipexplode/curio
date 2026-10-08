@@ -5,7 +5,7 @@
  * See http://pubs.opengroup.org/onlinepubs/9699919799/utilities/tr.html
  * TODO: -a (ascii)
 
-USE_TR(NEWTOY(tr, "^<1>2Ccstd[+cC]", TOYFLAG_USR|TOYFLAG_BIN))
+USE_TR(NEWTOY(tr, "^<0>2Ccstd[+cC]", TOYFLAG_USR|TOYFLAG_BIN))
 
 config TR
   bool "tr"
@@ -36,7 +36,7 @@ GLOBALS(
 enum {
   class_alpha, class_alnum, class_digit,
   class_lower,class_upper,class_space,class_blank,
-  class_punct,class_cntrl,class_xdigit,class_invalid
+  class_punct,class_cntrl,class_xdigit,class_print,class_graph,class_invalid
 };
 
 // Position and character of a [c*] fill in the set being expanded (or -1)
@@ -107,7 +107,7 @@ static int find_class(char *class_name)
   int i;
   static char *class[] = {
     "[:alpha:]","[:alnum:]","[:digit:]", "[:lower:]","[:upper:]","[:space:]",
-    "[:blank:]","[:punct:]","[:cntrl:]", "[:xdigit:]"
+    "[:blank:]","[:punct:]","[:cntrl:]", "[:xdigit:]", "[:print:]", "[:graph:]"
   };
 
   for (i = 0; i != class_invalid; i++)
@@ -164,39 +164,14 @@ static char *expand_set(char *arg, int *len, size_t until)
     }
     if (*arg == '[' && arg[1] == ':') {
 
+      // the bytes the locale puts in the class, in byte order
+      static int (*is[])(int) = {isalpha, isalnum, isdigit, islower, isupper,
+        isspace, isblank, ispunct, iscntrl, isxdigit, isprint, isgraph};
+
       if ((j = find_class(arg)) == class_invalid) goto save;
-
-      if ((j == class_alpha) || (j == class_upper) || (j == class_alnum))
-        for (k = 'A'; k <= 'Z'; k++) set[i++] = k;
-      if ((j == class_alpha) || (j == class_lower) || (j == class_alnum))
-        for (k = 'a'; k <= 'z'; k++) set[i++] = k;
-      if ((j == class_alnum) || (j == class_digit) || (j == class_xdigit))
-        for (k = '0'; k <= '9'; k++) set[i++] = k;
-      if (j == class_space || j == class_blank) {
-        set[i++] = '\t';
-        if (j == class_space) {
-          set[i++] = '\n';
-          set[i++] = '\f';
-          set[i++] = '\r';
-          set[i++] = '\v';
-        }
-        set[i++] = ' ';
-      }
-      if (j == class_punct)
-        for (k = 0; k <= 255; k++) if (ispunct(k)) set[i++] = k;
-      if (j == class_cntrl)
-        for (k = 0; k <= 255; k++) if (iscntrl(k)) set[i++] = k;
-      if (j == class_xdigit) {
-        for (k = 'A'; k <= 'F'; k++) {
-          set[i + 6] = k | 0x20;
-          set[i++] = k;
-        }
-        i += 6;
-        arg += 10;
-        continue;
-      }
-
-      arg += 9; //never here for class_xdigit.
+      if (i+256 > size) set = xrealloc(set, size += 256);
+      for (k = 0; k <= 255; k++) if (is[j](k)) set[i++] = k;
+      arg += j == class_xdigit ? 10 : 9;
       continue;
     }
     if (*arg == '[' && arg[1] == '=') { //[=char=] only
@@ -249,6 +224,9 @@ void tr_main(void)
   char *set1, *set2 = NULL;
   int i = 0;
 
+  if (!toys.optc) error_exit("missing operand");
+  if (toys.optc==1 && !FLAG(d) && !FLAG(s))
+    error_exit("missing operand after '%s'\nTwo strings must be given when translating.", *toys.optargs);
   TT.map = xmalloc(256*sizeof(*TT.map));
   for (; i < 256; i++) TT.map[i] = i; //init map
 

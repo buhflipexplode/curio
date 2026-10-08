@@ -13,7 +13,7 @@
  * Deviations from gnu: -N switches off -q (no --show-control-chars)
  *   No --quoting-style=shell-escape, mostly because no short or long opt for it
 
-USE_LS(NEWTOY(ls, "(hide)*(time):(time-style):(si)(sort):(color):;(full-time)(show-control-chars)\377(block-size)#=1024<1\241(group-directories-first)\376ZgoACFHLNRSUXabcdfhikl@mnpqrstuw#=80<0x1I*(ignore)BvQ[-Cxm1][-Cxml][-Cxmo][-Cxmg][-cu][-ftS][-HL][-Nqb][-k\377]", TOYFLAG_BIN))
+USE_LS(NEWTOY(ls, "(quoting-style):(hide)*(time):(time-style):(si)(sort):(color):;(full-time)(show-control-chars)\377(block-size)#=1024<1\241(group-directories-first)\376ZgoACFHLNRSUXabcdfhikl@mnpqrstuw#=80<0x1I*(ignore)BvQ[-Cxm1][-Cxml][-Cxmo][-Cxmg][-cu][-ftS][-HL][-Nqb][-k\377]", TOYFLAG_BIN))
 USE_LS(OLDTOY(dir, ls, TOYFLAG_BIN))
 USE_LS(OLDTOY(vdir, ls, TOYFLAG_BIN))
 
@@ -76,11 +76,13 @@ GLOBALS(
   char *color, *sort;
   char *time_style, *time;
   struct arg_list *hide;
+  char *quoting_style;
 
   struct dirtree *files, *singledir;
   unsigned screen_width;
   int nl_title;
   char *escmore;
+  int qstyle;
 )
 
 static char *progname = "ls";
@@ -116,9 +118,11 @@ static int crunch_qb(FILE *out, int cols, int wc)
 
     return 0;
   } else {
-    if (wc<256) *buf = wc;
+    // a valid character of a multibyte locale is encoded again, an invalid
+    // byte (crunch_validbytes 0) or a byte of a single byte locale is itself
+    if (wc<256 && (!locale_is_multibyte() || !crunch_validbytes)) *buf = wc;
     // scrute the inscrutable, eff the ineffable, print the unprintable
-    else if ((len = wcrtomb(buf, wc, 0) ) == -1) len = 1;
+    else if ((len = wctoc(buf, wc)) == -1) *buf = wc, len = 1;
     if (FLAG(b)||FLAG(Q)) {
       char *to = buf, *from = buf+24;
       int i, j;
@@ -144,6 +148,22 @@ static int crunch_qb(FILE *out, int cols, int wc)
 // Returns wcwidth(utf8) version of strlen with -qb escapes
 static int strwidth(char *s)
 {
+  if (TT.qstyle) {
+    char *q = quote_name(s, TT.qstyle-1), *p = q;
+    int len = 0, n;
+    unsigned wc;
+
+    // the quoted name is displayed as it is
+    while (*p) {
+      if ((n = ctowc(&wc, p, 4))<1) n = 1, len++;
+      else len += maxof(wcwidth(wc), 0);
+      p += n;
+    }
+    free(q);
+
+    return len;
+  }
+
   return crunch_str(&s, INT_MAX, 0, TT.escmore, crunch_qb);
 }
 
@@ -286,7 +306,7 @@ static int do_compare(struct dirtree *a, struct dirtree *b, long long flags)
     s2 = strrchr(b->name, '.');
     if (s2 && !s1) return -1;
     if (s1 && !s2) return 1;
-    if (s1 && (ret = strcmp(s1, s2))) return ret;
+    if (s1 && (ret = strcoll(s1, s2))) return ret;
     s1 = 0;
     if (!(flags&FLAG_X7E)) flags |= FLAG_a;
   }
@@ -298,7 +318,7 @@ static int do_compare(struct dirtree *a, struct dirtree *b, long long flags)
   // case insensitive sort falls back to case sensitive sort when equal
   if (flags&FLAG_v) return vercmp(s1, s2);
   ret = (flags&FLAG_X7E) ? strcasecmp(s1, s2) : 0;
-  if (!ret && (flags&FLAG_a)) ret = strcmp(s1, s2);
+  if (!ret && (flags&FLAG_a)) ret = strcoll(s1, s2) ? : strcmp(s1, s2);
 
   return ret;
 }
@@ -452,7 +472,8 @@ static void listfiles(int dirfd, struct dirtree *indir)
   if (-1 == dirfd) {
     char *path = title_path(indir);
 
-    ls_error("cannot open directory '%s': %s", path, strerror(errno));
+    ls_error("cannot open directory %s: %s", quote_name(path, Q_ALWAYS),
+      strerror(errno));
     free(path);
     if (indir->parent && !indir->parent->parent) toys.exitval = 2;
 
@@ -730,9 +751,15 @@ static void listfiles(int dirfd, struct dirtree *indir)
     }
 
     ss = dt->name;
-    if (FLAG(Q)) putchar('"');
-    crunch_str(&ss, INT_MAX, stdout, TT.escmore, crunch_qb);
-    if (FLAG(Q)) putchar('"');
+    if (TT.qstyle) {
+      ss = quote_name(ss, TT.qstyle-1);
+      fputs(ss, stdout);
+      free(ss);
+    } else {
+      if (FLAG(Q)) putchar('"');
+      crunch_str(&ss, INT_MAX, stdout, TT.escmore, crunch_qb);
+      if (FLAG(Q)) putchar('"');
+    }
     if (color) printf("\e[0m");
 
     if ((FLAG(l)||FLAG(o)||FLAG(n)||FLAG(g)) && S_ISLNK(mode)) {
@@ -844,6 +871,32 @@ void ls_main(void)
     if (TT.color) toys.optflags ^= FLAG_color;
   }
 
+  // --quoting-style=WORD is -N, -b or -Q, or one of the quote_name() styles
+  // (stored in TT.qstyle as the style plus one)
+  if (TT.quoting_style) {
+    char *styles[] = {"literal", "escape", "c", "locale", "shell",
+      "shell-always", "shell-escape", "shell-escape-always"};
+    int i, style;
+
+    for (i = 0; i<ARRAY_LEN(styles); i++)
+      if (!strcmp(TT.quoting_style, styles[i])) break;
+    if (i==ARRAY_LEN(styles)) {
+      ls_error("invalid argument '%s' for '--quoting-style'",
+        TT.quoting_style);
+      toys.exitval = 2;
+      xexit();
+    }
+    toys.optflags &= ~(FLAG_N|FLAG_b|FLAG_Q);
+    if (!i) toys.optflags |= FLAG_N;
+    else if (i==1) toys.optflags |= FLAG_b;
+    else if (i==2) toys.optflags |= FLAG_Q;
+    else {
+      style = (int []){Q_LOCALE, Q_NEEDED|Q_RAW, Q_ALWAYS|Q_RAW, Q_NEEDED,
+        Q_ALWAYS}[i-3];
+      TT.qstyle = style+1;
+    }
+  }
+
   // -N *doesn't* disable -q; you need --show-control-chars for that.
   if (FLAG(N)) toys.optflags &= ~FLAG_b;
 
@@ -872,7 +925,8 @@ void ls_main(void)
     // note: double_list->prev temporarily goes in dirtree->parent
     if (dt) {
       if (dt->again&DIRTREE_STATLESS) {
-        ls_error("cannot access '%s': %s", *s, strerror(errno));
+        ls_error("cannot access %s: %s", quote_name(*s, Q_ALWAYS),
+          strerror(errno));
         toys.exitval = 2;
         free(dt);
       } else dlist_add_nomalloc((void *)&TT.files->child, (void *)dt);

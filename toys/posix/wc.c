@@ -57,7 +57,7 @@ static void show_lengths(unsigned long *lengths, char *name)
 
 static void do_wc(int fd, char *name)
 {
-  int len = 0, clen = 1, space = 0;
+  int len = 0, clen = 1, space = 0, err = 0;
   unsigned long word = 0, lengths[ARRAY_LEN(TT.totals)] = {0}, line = 0;
 
   // fast path: wc -c normalfile is file length.
@@ -75,14 +75,15 @@ static void do_wc(int fd, char *name)
     int pos, done = 0, len2 = read(fd, toybuf+len, sizeof(toybuf)-len);
     unsigned wchar;
 
-    if (len2<0) perror_msg_raw(name);
+    // the error comes after the counts of what was read, as in GNU wc
+    if (len2<0) err = errno;
     else len += len2;
     if (len2<1) done++;
 
     for (pos = 0; pos<len; pos++) {
       if (toybuf[pos]=='\n') lengths[0]++;
       lengths[3]++;
-      if (FLAG(m)||FLAG(L)) {
+      if (FLAG(m)||FLAG(L)||(FLAG(w) && locale_is_multibyte())) {
         // If we've consumed next wide char
         if (--clen<1) {
           // next wide size, don't count invalid, fetch more data if necessary
@@ -98,7 +99,9 @@ static void do_wc(int fd, char *name)
             line = 0;
           }
 
-          space = iswspace(wchar);
+          // the no-break spaces separate words too
+          space = iswspace(wchar) || wchar==0xa0 || wchar==0x2007 ||
+            wchar==0x202f;
         }
       } else space = isspace(toybuf[pos]);
 
@@ -116,6 +119,11 @@ static void do_wc(int fd, char *name)
 
 show:
   show_lengths(lengths, name);
+  if (err) {
+    fflush(stdout);
+    errno = err;
+    perror_msg_raw(name);
+  }
 }
 
 // Field width: with one column and one file none, otherwise the digits of the

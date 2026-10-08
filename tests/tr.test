@@ -8,7 +8,8 @@ testing "" "tr 1 2" "223223223" "" "123123123"
 testing "-d" "tr -d 1" "232323" "" "123123123"
 testing "-s" "tr -s 1" "12223331222333" "" "111222333111222333"
 testing "-t" "tr -t 1234 567" "5674" "" "1234"
-testing "-t one arg" "tr -t 1234" "1234" "" "1234"
+# GNU tr wants two sets when translating, also with -t
+testing "-t one arg" "tr -t 1234 2>&1 | head -n 1" "tr: missing operand after '1234'\n" "" "1234"
 
 testing "no pathological flushing" "seq 10000000 | tr 1 2 > /dev/null" "" "" ""
 
@@ -24,3 +25,16 @@ testing "bytes C locale" "LC_ALL=C tr a-z A-Z" "CAF\xc3\xa9\n" "" "caf\xc3\xa9\n
 testing "bytes no locale" "unset LC_ALL LC_CTYPE LANG; tr a-z A-Z" "CAF\xc3\xa9\n" "" "caf\xc3\xa9\n"
 testing "bytes utf8 locale" "tr a-z A-Z" "CAF\xc3\xa9\n" "" "caf\xc3\xa9\n"
 testing "byte pair C locale" "LC_ALL=C tr '\\303' X" "cafX\xa9\n" "" "caf\xc3\xa9\n"
+
+# [:print:] and [:graph:] are classes; the classes follow the locale's
+# character type for the bytes above 127.
+testing "[:print:]" "tr -dc '[:print:]'" "ab c" "" "a\tb c\n"
+testing "[:graph:]" "tr -dc '[:graph:]'" "abc" "" "a b\tc\n"
+testing "[:alpha:] C locale" "LC_ALL=C tr -dc '[:alpha:]'" "caf" "" "caf\xe9 \n"
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "[:alpha:] latin1" "LC_ALL=en_US.ISO-8859-1 tr -dc '[:alpha:]'" "caf\xe9" "" "caf\xe9 \n"
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "[:upper:] latin1" "LC_ALL=en_US.ISO-8859-1 tr '[:upper:]' x" "x\xe9x\n" "" "A\xe9\xc9\n"
+
+testing "no operand" "tr 2>&1 | head -n 1" "tr: missing operand\n" "" ""
+testing "one operand translating" "tr a 2>&1 | head -n 1" "tr: missing operand after 'a'\n" "" ""

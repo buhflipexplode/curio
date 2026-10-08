@@ -91,3 +91,10 @@ skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1
 testing "-m other locale" "LC_ALL=en_US.ISO-8859-1 wc -m" "5\n" "" "caf\xe9\n"
 skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
 testing "-L other locale" "LC_ALL=en_US.ISO-8859-1 wc -L" "4\n" "" "caf\xe9\n"
+
+# The no-break spaces separate words in a UTF-8 locale (not in the C locale),
+# and a directory is counted (as nothing) before its error is reported.
+testing "-w no-break space utf8 locale" "wc -w" "3\n" "" "a\xc2\xa0b c\n"
+testing "-w U+2007 and U+202F utf8 locale" "wc -w" "4\n" "" "a\xe2\x80\x87b\xe2\x80\xafc d\n"
+testing "-w no-break space C locale" "LC_ALL=C wc -w" "2\n" "" "a\xc2\xa0b c\n"
+testing "directory before error" "mkdir wcdir; wc wcdir 2>&1" "      0       0       0 wcdir\nwc: wcdir: Is a directory\n" "" ""

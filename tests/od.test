@@ -26,3 +26,10 @@ testing "-S with an address" "printf 'xx\0abcd\0' | od -S3" "0000003 abcd\n" "" 
 testing "z suffix" "printf 'ab' | od -An -t x1z" " 61 62                                            >ab<\n" "" ""
 testing "shortest float" "printf '\\000\\000\\200\\077' | od -An -t f4" "               1\n" "" ""
 testing "double" "printf '\\000\\000\\000\\000\\000\\000\\360\\077' | od -An -t f8" "                        1\n" "" ""
+
+# A byte above 127 is printed as itself where a single byte locale says it is
+# printable; the C locale and a multibyte locale print octal.
+testing "-c byte C locale" "LC_ALL=C od -An -c | tr -s ' '" " c a f 351 \\\\n\n" "" "caf\xe9\n"
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "-c byte latin1" "LC_ALL=en_US.ISO-8859-1 od -An -c | tr -s ' '" " c a f \xe9 \\\\n\n" "" "caf\xe9\n"
+testing "-c byte utf8 locale" "LC_ALL=C.UTF-8 od -An -c | tr -s ' '" " c a f 351 \\\\n\n" "" "caf\xe9\n"

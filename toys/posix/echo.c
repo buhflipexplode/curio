@@ -34,7 +34,7 @@ config ECHO
 void echo_main(void)
 {
   int i = 0;
-  char *arg, *c, out[8];
+  char *arg, *c;
 
   while ((arg = toys.optargs[i])) {
     if (i++) putchar(' ');
@@ -49,20 +49,11 @@ void echo_main(void)
     // Handle -e
 
     for (c = arg; *c; ) {
-      unsigned u;
-      int len, raw;
-      char *esc;
-
       if (*c == '\\' && c[1] == 'c') return;
-      esc = c;
-      raw = c[0]=='\\' && (c[1]=='x' || c[1]=='0');
-      if ((u = unescape2(&c, 1))<128 || raw) putchar(u);
-      else {
-        // \uXXXX is a character of the locale, or stays as it was written
-        // if the locale has no such character
-        if ((len = wctoc(out, u))>0) fwrite(out, len, 1, stdout);
-        else fwrite(esc, 1, c-esc, stdout);
-      }
+
+      // there is no \u escape: it stays as it was written
+      if (*c == '\\' && (c[1] == 'u' || c[1] == 'U')) putchar(*c++);
+      else putchar(unescape2(&c, 1));
     }
   }
 

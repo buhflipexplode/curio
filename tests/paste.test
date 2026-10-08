@@ -36,3 +36,13 @@ unset UTFTEST
 # locale (utf8locale sets one), and libc's choice in any other locale.
 testing "delimiter bytes C locale" "LC_ALL=C paste -d 'é' - -" "a\xc3b\n" "" "a\nb\n"
 toyonly testing "delimiter chars utf8 locale" "paste -d 'é' - -" "a\xc3\xa9b\n" "" "a\nb\n"
+
+# An invalid byte in the delimiter list is a delimiter of one byte.
+testing "delimiter invalid byte utf8 locale" "paste -d \"\$(printf '\\351')\" - -" "a\xe9b\n" "" "a\nb\n"
+testing "delimiter invalid byte C locale" "LC_ALL=C paste -d \"\$(printf '\\351')\" - -" "a\xe9b\n" "" "a\nb\n"
+
+# -z, --serial, --delimiters and a missing file
+testing "-z" "paste -z - - | od -An -tx1" " 61 09 62 00 63 09 00\n" "" "a\0b\0c\0"
+testing "-sz" "paste -sz | od -An -tx1" " 61 09 62 09 63 00\n" "" "a\0b\0c\0"
+testing "long options" "paste --serial --delimiters=," "a,b,c\n" "" "a\nb\nc\n"
+testing "missing file" "paste nofile_p 2>&1; echo rc=\$?" "paste: nofile_p: No such file or directory\nrc=1\n" "" ""

@@ -6,18 +6,19 @@
  *
  * Deviations from posix: the FILE argument isn't mandatory, none == '-'
 
-USE_PASTE(NEWTOY(paste, "d:s", TOYFLAG_USR|TOYFLAG_BIN))
+USE_PASTE(NEWTOY(paste, "d:(delimiters)s(serial)z(zero-terminated)", TOYFLAG_USR|TOYFLAG_BIN))
 
 config PASTE
   bool "paste"
   default y
   help
-    usage: paste [-s] [-d DELIMITERS] [FILE...]
+    usage: paste [-sz] [-d DELIMITERS] [FILE...]
 
     Merge corresponding lines from each input file.
 
     -d	List of delimiter characters to separate fields with (default is \t)
     -s	Sequential mode: turn each input file into one line of output
+    -z	Lines end with a NUL byte instead of a newline
 */
 
 #define FOR_paste
@@ -35,7 +36,7 @@ static void paste_files(void)
 {
   FILE **fps = (void *)toybuf;
   char *dpos, *dstr, *buf, c;
-  int i, any, dcount, dlen, len, seq = FLAG(s);
+  int i, any, dcount, dlen, len, seq = FLAG(s), eol = FLAG(z) ? 0 : '\n';
 
   // Loop through lines until no input left
   for (;;) {
@@ -52,7 +53,7 @@ static void paste_files(void)
 
       buf = 0;
       len = 0;
-      if (!ff || 0>=(len = getline(&buf, &blen, ff))) {
+      if (!ff || 0>=(len = getdelim(&buf, &blen, eol, ff))) {
         if (ff && ff!=stdin) fclose(ff);
         if (seq) return;
         fps[i] = 0;
@@ -83,7 +84,12 @@ static void paste_files(void)
             }
           }
         } else {
-          while (0<(dlen = ctowc(&wc, dpos, 99))) {
+          while ((dlen = ctowc(&wc, dpos, 99))) {
+            // an invalid byte is a delimiter of one byte
+            if (dlen<0) {
+              dpos++;
+              break;
+            }
             dpos += dlen;
             if (!(dlen = wcwidth(wc))) continue;
             if (dlen<0) dpos = dstr+1;
@@ -97,13 +103,13 @@ static void paste_files(void)
       }
 
       if (0<len) {
-        fwrite(buf, len-(buf[len-1]=='\n'), 1, stdout);
+        fwrite(buf, len-(buf[len-1]==eol), 1, stdout);
         free(buf);
       }
     }
 
     // Only need a newline if we output something
-    if (any) xputc('\n');
+    if (any) xputc(eol);
     else break;
   }
 }
@@ -112,11 +118,12 @@ static void do_paste(int fd, char *name)
 {
   FILE **fps = (void *)toybuf;
 
+  if (fd<0) perror_exit_raw(name);
   if (!(fps[TT.files++] = (fd ? fdopen(fd, "r") : stdin))) perror_exit(0);
   if (TT.files >= sizeof(toybuf)/sizeof(FILE *)) perror_exit("tilt");
   if (FLAG(s)) {
     paste_files();
-    xputc('\n');
+    xputc(FLAG(z) ? 0 : '\n');
     TT.files = 0;
   }
 }

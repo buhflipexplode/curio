@@ -175,3 +175,29 @@ testing "-C width of chars utf8 locale" "ls -C -w 16 loc" "abcd  x\ncaf\xc3\xa9 
 testing "-qC width C locale" "LC_ALL=C ls -qC -w 14 loc" "abcd   x\ncaf??  yy\n" "" ""
 testing "-x width C locale" "LC_ALL=C ls -x -w 14 loc" "abcd  caf\xc3\xa9\nx     yy\n" "" ""
 testing "-m C locale" "LC_ALL=C ls -m -w 6 loc/x loc/caf$'\xc3\xa9'" "loc/caf\xc3\xa9,\nloc/x\n" "" ""
+
+# U+0085 is a valid but not printable character: its two bytes stay together;
+# an invalid byte stays a byte; -q makes both a question mark.
+mkdir c1 && touch c1/$'a\302\205b' c1/$'x\351y'
+testing "valid C1 character utf8 locale" "ls c1 | od -An -tx1" " 61 c2 85 62 0a 78 e9 79 0a\n" "" ""
+testing "valid C1 character -q utf8 locale" "ls -q c1" "a?b\nx?y\n" "" ""
+# Names sort by the collation of the locale (bytes in the C locale)
+mkdir so && touch so/1 so/10 so/2 so/a so/A so/b so/B so/$'\xe4'
+testing "sort order C locale" "LC_ALL=C ls so | tr -d '\\344' | tr '\\n' ' '" "1 10 2 A B a b  " "" ""
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "sort order latin1" "LC_ALL=en_US.ISO-8859-1 ls so | tr '\n' ' '" "1 10 2 a A \xe4 b B " "" ""
+
+testing "quote C locale" "LC_ALL=C ls \$'caf\\303\\251' 2>&1" "ls: cannot access 'caf'\$'\\\\303\\\\251': No such file or directory\n" "" ""
+testing "quote space" "ls 'a b' 2>&1" "ls: cannot access 'a b': No such file or directory\n" "" ""
+testing "quote plain" "ls nofile_q 2>&1" "ls: cannot access 'nofile_q': No such file or directory\n" "" ""
+testing "quote utf8 locale" "ls \$'caf\\303\\251' 2>&1" "ls: cannot access 'café': No such file or directory\n" "" ""
+testing "quote invalid utf8" "ls \$'caf\\351' 2>&1" "ls: cannot access 'caf'\$'\\\\351': No such file or directory\n" "" ""
+
+# --quoting-style
+mkdir qs && touch qs/'a b' qs/plain qs/$'a\tb' qs/$'caf\303\251'
+testing "--quoting-style=literal" "LC_ALL=C ls -1 qs --quoting-style=literal" "a\tb\na b\ncaf\xc3\xa9\nplain\n" "" ""
+testing "--quoting-style=shell-escape" "LC_ALL=C ls qs --quoting-style=shell-escape" "'a'\$'\\\\t''b'\n'a b'\n'caf'\$'\\\\303\\\\251'\nplain\n" "" ""
+testing "--quoting-style=shell-escape-always" "LC_ALL=C ls qs --quoting-style=shell-escape-always" "'a'\$'\\\\t''b'\n'a b'\n'caf'\$'\\\\303\\\\251'\n'plain'\n" "" ""
+testing "--quoting-style=c" "LC_ALL=C ls qs --quoting-style=c" "\"a\\\\tb\"\n\"a b\"\n\"caf\\\\303\\\\251\"\n\"plain\"\n" "" ""
+testing "--quoting-style=locale" "LC_ALL=C ls qs --quoting-style=locale" "'a\\\\tb'\n'a b'\n'caf\\\\303\\\\251'\n'plain'\n" "" ""
+testing "--quoting-style invalid" "ls --quoting-style=nope 2>&1" "ls: invalid argument 'nope' for '--quoting-style'\n" "" ""
