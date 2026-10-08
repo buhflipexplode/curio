@@ -2,6 +2,9 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# These expect UTF-8 characters
+utf8locale
+
 #testing "name" "command" "result" "infile" "stdin"
 
 UTFTEST="$(echo -e '\xcc\xb4\xcc\x97\xcc\x9e\xcc\xa0\x65')"
@@ -28,3 +31,8 @@ unset UTFTEST
 # test -d \n
 # test -d \x
 # test 
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+testing "delimiter bytes C locale" "LC_ALL=C paste -d 'é' - -" "a\xc3b\n" "" "a\nb\n"
+toyonly testing "delimiter chars utf8 locale" "paste -d 'é' - -" "a\xc3\xa9b\n" "" "a\nb\n"

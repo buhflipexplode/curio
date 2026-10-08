@@ -87,3 +87,21 @@ testing "extra argument" "expr 1 2 2>&1 | sed 's/^[^:]*: //'" "syntax error: une
 testing "empty parentheses" "expr '(' ')' 2>&1 | sed 's/^[^:]*: //'" "syntax error: unexpected ')'\n" "" ""
 testing "empty regex" "expr abc : ''" "0\n" "" ""
 testing "| of two false values" "expr '' \\| ''" "0\n" "" ""
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+utf8locale
+testing "length C locale" "LC_ALL=C expr length 'é'" "2\n" "" ""
+testing "length no locale" "unset LC_ALL LC_CTYPE LANG; expr length 'é'" "2\n" "" ""
+testing "length utf8 locale" "expr length 'é'" "1\n" "" ""
+testing "length invalid byte C locale" "LC_ALL=C expr length \"$(printf 'a\xffb')\"" "3\n" "" ""
+testing "substr C locale" "LC_ALL=C expr substr 'café' 4 1" "\xc3\n" "" ""
+testing "substr no locale" "unset LC_ALL LC_CTYPE LANG; expr substr 'café' 4 2" "é\n" "" ""
+testing "substr utf8 locale" "expr substr 'café' 4 1" "é\n" "" ""
+testing "index C locale" "LC_ALL=C expr index 'aéb' b" "4\n" "" ""
+testing "index utf8 locale" "expr index 'aéb' b" "3\n" "" ""
+testing "match . C locale" "LC_ALL=C expr 'café' : 'caf.'" "4\n" "" ""
+testing "match .* C locale" "LC_ALL=C expr match 'café' '.*'" "5\n" "" ""
+testing "match .* utf8 locale" "expr match 'café' '.*'" "4\n" "" ""
+testing "regex group C locale" "LC_ALL=C expr 'café' : 'caf\\(.\\)'" "\xc3\n" "" ""
+testing "regex group utf8 locale" "expr 'café' : 'caf\\(.\\)'" "é\n" "" ""

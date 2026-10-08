@@ -54,3 +54,9 @@ testing "prefers to break after a sentence" "echo 'Vbcsdl rg cn chcsnbt.  Tt bhb
 testing "balanced lines" "echo aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo | fmt -w 30" "aaa bbb ccc ddd eee fff\nggg hhh iii jjj kkk lll mmm\nnnn ooo\n" "" ""
 
 testing "--version version line" "fmt --version | sed 's/ [0-9][0-9.]*$//'" "fmt (curio)\n" "" ""
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+utf8locale
+testing "wide words C locale" "LC_ALL=C fmt -w 9" "\xe4\xb8\x96\xe7\x95\x8c\n\xe4\xb8\x96\xe7\x95\x8c\n" "" "\xe4\xb8\x96\xe7\x95\x8c \xe4\xb8\x96\xe7\x95\x8c\n"
+testing "wide words no locale" "unset LC_ALL LC_CTYPE LANG; fmt -w 9" "\xe4\xb8\x96\xe7\x95\x8c\n\xe4\xb8\x96\xe7\x95\x8c\n" "" "\xe4\xb8\x96\xe7\x95\x8c \xe4\xb8\x96\xe7\x95\x8c\n"

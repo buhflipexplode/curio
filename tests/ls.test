@@ -158,3 +158,20 @@ testing "-C -w exact fit" "ls -C -w 8 lsfit" "aa  cc\nbb  dd\n" "" ""
 testing "-x -w exact fit too narrow" "ls -x -w 7 lsfit" "aa\nbb\ncc\ndd\n" "" ""
 testing "-x -w exact fit" "ls -x -w 8 lsfit" "aa  bb\ncc  dd\n" "" ""
 rm -rf lsfit
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+utf8locale
+mkdir -p loc && touch loc/x loc/abcd loc/yy loc/caf$'\xc3\xa9'
+testing "-q unprintable C locale" "LC_ALL=C ls -q loc" "abcd\ncaf??\nx\nyy\n" "" ""
+testing "-q unprintable no locale" "unset LC_ALL LC_CTYPE LANG; ls -q loc" "abcd\ncaf??\nx\nyy\n" "" ""
+testing "-q utf8 locale" "ls -q loc" "abcd\ncaf\xc3\xa9\nx\nyy\n" "" ""
+testing "-b bytes C locale" "LC_ALL=C ls -b loc" 'abcd\ncaf\\303\\251\nx\nyy\n' "" ""
+testing "-b utf8 locale" "ls -b loc" "abcd\ncaf\xc3\xa9\nx\nyy\n" "" ""
+testing "raw name C locale" "LC_ALL=C ls loc" "abcd\ncaf\xc3\xa9\nx\nyy\n" "" ""
+testing "-C width of bytes C locale" "LC_ALL=C ls -C -w 16 loc" "abcd  x\ncaf\xc3\xa9   yy\n" "" ""
+testing "-C width of bytes no locale" "unset LC_ALL LC_CTYPE LANG; ls -C -w 16 loc" "abcd  x\ncaf\xc3\xa9   yy\n" "" ""
+testing "-C width of chars utf8 locale" "ls -C -w 16 loc" "abcd  x\ncaf\xc3\xa9  yy\n" "" ""
+testing "-qC width C locale" "LC_ALL=C ls -qC -w 14 loc" "abcd   x\ncaf??  yy\n" "" ""
+testing "-x width C locale" "LC_ALL=C ls -x -w 14 loc" "abcd  caf\xc3\xa9\nx     yy\n" "" ""
+testing "-m C locale" "LC_ALL=C ls -m -w 6 loc/x loc/caf$'\xc3\xa9'" "loc/caf\xc3\xa9,\nloc/x\n" "" ""

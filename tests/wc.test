@@ -64,3 +64,30 @@ testing "--total=never" "wc --total=never -l wcin wcin" " 2 wcin\n 2 wcin\n" "" 
 printf 'wcin\0wcin\0' > wclist
 testing "--files0-from" "wc -l --files0-from=wclist" " 2 wcin\n 2 wcin\n 4 total\n" "" ""
 rm -f wcin wclist
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+utf8locale
+UTF8=$LC_ALL
+testing "-m C locale" "LC_ALL=C wc -m" "6\n" "" "caf\xc3\xa9\n"
+testing "-m POSIX locale" "LC_ALL=POSIX wc -m" "6\n" "" "caf\xc3\xa9\n"
+testing "-m no locale" "unset LC_ALL LC_CTYPE LANG; wc -m" "6\n" "" "caf\xc3\xa9\n"
+testing "-m empty locale" "LC_ALL= LC_CTYPE= LANG= wc -m" "6\n" "" "caf\xc3\xa9\n"
+testing "-m LANG=C" "unset LC_ALL LC_CTYPE; LANG=C wc -m" "6\n" "" "caf\xc3\xa9\n"
+testing "-m utf8 locale" "wc -m" "5\n" "" "caf\xc3\xa9\n"
+testing "-m LANG utf8" "unset LC_ALL LC_CTYPE; LANG=$UTF8 wc -m" "5\n" "" "caf\xc3\xa9\n"
+testing "-m LC_CTYPE beats LANG" "unset LC_ALL; LC_CTYPE=$UTF8 LANG=C wc -m" "5\n" "" "caf\xc3\xa9\n"
+testing "-m LC_ALL beats LC_CTYPE" "LC_ALL=C LC_CTYPE=$UTF8 wc -m" "6\n" "" "caf\xc3\xa9\n"
+testing "-m locale libc cannot load" "LC_ALL=xx_XX.UTF-8 wc -m" "6\n" "" "caf\xc3\xa9\n"
+testing "-m invalid bytes C locale" "LC_ALL=C wc -m" "4\n" "" "a\xffb\n"
+testing "-m invalid bytes utf8" "wc -m" "3\n" "" "a\xffb\n"
+testing "-m c same in C locale" "LC_ALL=C wc -mc" "      6       6\n" "" "caf\xc3\xa9\n"
+testing "-L C locale" "LC_ALL=C wc -L" "3\n" "" "caf\xc3\xa9\n"
+testing "-L no locale" "unset LC_ALL LC_CTYPE LANG; wc -L" "3\n" "" "caf\xc3\xa9\n"
+testing "-L utf8" "wc -L" "4\n" "" "caf\xc3\xa9\n"
+testing "-L wide C locale" "LC_ALL=C wc -L" "0\n" "" "\xe4\xb8\x96\xe7\x95\x8c\n"
+testing "-L wide utf8" "wc -L" "4\n" "" "\xe4\xb8\x96\xe7\x95\x8c\n"
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "-m other locale" "LC_ALL=en_US.ISO-8859-1 wc -m" "5\n" "" "caf\xe9\n"
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "-L other locale" "LC_ALL=en_US.ISO-8859-1 wc -L" "4\n" "" "caf\xe9\n"

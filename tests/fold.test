@@ -2,6 +2,9 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# These expect UTF-8 characters
+utf8locale
+
 #testing "name" "command" "result" "infile" "stdin"
 
 testcmd 'default wrap' '-w10' 'one two th\nree\nfour five\n' \
@@ -28,3 +31,14 @@ toyonly testcmd 'combining umlaut backspace wrap' '-w5' 'ẅ\bxabcd\nefg\n' '' \
 toyonly testcmd 'wide wrap' '-w3' '私a\nbc' '' '\xe7\xa7\x81abc'
 toyonly testcmd 'wide combining wrap' '-w3' '私̈\bab\nc' '' \
   '\xe7\xa7\x81\xcc\x88\babc'
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+testing "bytes C locale" "LC_ALL=C fold -w5" "caf\xc3\xa9\ncaf\xc3\xa9\n" "" "caf\xc3\xa9caf\xc3\xa9\n"
+testing "bytes no locale" "unset LC_ALL LC_CTYPE LANG; fold -w5" "caf\xc3\xa9\ncaf\xc3\xa9\n" "" "caf\xc3\xa9caf\xc3\xa9\n"
+testing "chars utf8 locale" "fold -w4" "caf\xc3\xa9\ncaf\xc3\xa9\n" "" "caf\xc3\xa9caf\xc3\xa9\n"
+testing "wide C locale" "LC_ALL=C fold -w6" "\xe4\xb8\x96\xe7\x95\x8c\n\xe4\xb8\x96\xe7\x95\x8c\n" "" \
+  "\xe4\xb8\x96\xe7\x95\x8c\xe4\xb8\x96\xe7\x95\x8c\n"
+testing "wide utf8 locale" "fold -w4" "\xe4\xb8\x96\xe7\x95\x8c\n\xe4\xb8\x96\xe7\x95\x8c\n" "" \
+  "\xe4\xb8\x96\xe7\x95\x8c\xe4\xb8\x96\xe7\x95\x8c\n"
+testing "invalid bytes C locale" "LC_ALL=C fold -w2" "a\xff\nb\n" "" "a\xffb\n"

@@ -149,3 +149,10 @@ testing "weekday then relative" "[ \"\$(date -u -d 'friday +1 day' +%F)\" = \"\$
 testing "--version" "date --version | head -n 1 | sed 's/ [0-9][0-9.]*\$//'" "date (curio)\n" "" ""
 testing "--debug epoch" "LC_ALL=C date -u --debug -d @0 2>&1 | head -n 4" "date: parsed number of seconds part: number of seconds: 0\ndate: input timezone: '@timespec' - always UTC\ndate: timezone: Universal Time\ndate: final: 0.000000000 (epoch-seconds)\n" "" ""
 testing "--debug format" "LC_ALL=C date --debug +%Y 2>&1 >/dev/null" "date: output format: '%Y'\n" "" ""
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+utf8locale
+testing "--debug quotes utf8 locale" "date --debug +%Y 2>&1 >/dev/null" "date: output format: \xe2\x80\x98%Y\xe2\x80\x99\n" "" ""
+testing "--debug quotes C locale" "LC_ALL=C date --debug +%Y 2>&1 >/dev/null" "date: output format: '%Y'\n" "" ""
+testing "--debug quotes no locale" "unset LC_ALL LC_CTYPE LANG; date --debug +%Y 2>&1 >/dev/null" "date: output format: '%Y'\n" "" ""

@@ -124,3 +124,10 @@ testcmd 'cpio' 'input' 'input: ASCII cpio archive (SVR4 with no CRC)\n' \
 #  Android DTB/DTBO
 #  Android Binary XML
 #  #! shell script
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+utf8locale
+toyonly testing "utf8 text C locale" "LC_ALL=C file -b \"\$FILES\"/utf8/japan.txt" "UTF-8 text\n" "" ""
+toyonly testing "utf8 text no locale" "unset LC_ALL LC_CTYPE LANG; file -b \"\$FILES\"/utf8/japan.txt" "UTF-8 text\n" "" ""
+toyonly testing "utf8 text utf8 locale" "file -b \"\$FILES\"/utf8/japan.txt" "UTF-8 text\n" "" ""

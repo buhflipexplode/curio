@@ -42,3 +42,12 @@ fi
 BIGLINE="${BIGLINE}\tfoo\n"
 testing "long line single" "expand input" \
         "${EXPANDLINE}" "$BIGLINE" ""
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+utf8locale
+testing "tab after bytes C locale" "LC_ALL=C expand" "caf\xc3\xa9   x\n" "" "caf\xc3\xa9\tx\n"
+testing "tab after bytes no locale" "unset LC_ALL LC_CTYPE LANG; expand" "caf\xc3\xa9   x\n" "" "caf\xc3\xa9\tx\n"
+testing "tab after chars utf8 locale" "expand" "caf\xc3\xa9    x\n" "" "caf\xc3\xa9\tx\n"
+testing "tab after wide utf8 locale" "expand" "\xe4\xb8\x96\xe7\x95\x8c    x\n" "" "\xe4\xb8\x96\xe7\x95\x8c\tx\n"
+testing "invalid byte utf8 locale" "expand" "a\xffb\n" "" "a\xffb\n"

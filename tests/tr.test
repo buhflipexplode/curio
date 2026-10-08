@@ -16,3 +16,11 @@ testing "[c*]" "echo abc | tr 'abc' '[x*]'" "xxx\n" "" ""
 testing "[c*n]" "echo abc | tr 'abc' '[x*2]y'" "xxy\n" "" ""
 testing "[c*] in the middle" "echo abcd | tr 'abcd' 'x[y*]z'" "xyyz\n" "" ""
 testing "reversed range" "echo abc | tr 'c-a' x 2>&1 | sed 's/^[^:]*: //'" "range-endpoints of 'c-a' are in reverse collating sequence order\n" "" ""
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+utf8locale
+testing "bytes C locale" "LC_ALL=C tr a-z A-Z" "CAF\xc3\xa9\n" "" "caf\xc3\xa9\n"
+testing "bytes no locale" "unset LC_ALL LC_CTYPE LANG; tr a-z A-Z" "CAF\xc3\xa9\n" "" "caf\xc3\xa9\n"
+testing "bytes utf8 locale" "tr a-z A-Z" "CAF\xc3\xa9\n" "" "caf\xc3\xa9\n"
+testing "byte pair C locale" "LC_ALL=C tr '\\303' X" "cafX\xa9\n" "" "caf\xc3\xa9\n"

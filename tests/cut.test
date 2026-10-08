@@ -6,6 +6,9 @@
 
 [ -f testing.sh ] && . testing.sh
 
+# These expect UTF-8 characters
+utf8locale
+
 #testing "name" "command" "result" "infile" "stdin"
 
 # Creating test file for testing cut
@@ -96,3 +99,19 @@ testing "long names" "printf 'a:b:c\n' | cut --delimiter=: --fields=2" "b\n" "" 
 testing "--only-delimited" "printf 'x\ny:z\n' | cut --only-delimited -d: -f2" "z\n" "" ""
 testing "field 0" "echo abc | cut -f 0 2>&1; echo rc=\$?" "cut: fields are numbered from 1\nTry 'cut --help' for more information.\nrc=1\n" "" ""
 testing "long delimiter" "echo a::b | cut -d '::' -f2 2>&1; echo rc=\$?" "cut: the delimiter must be a single character\nTry 'cut --help' for more information.\nrc=1\n" "" ""
+
+# Character type: plain bytes with no locale, C or POSIX, UTF-8 in a UTF-8
+# locale (utf8locale sets one), and libc's choice in any other locale.
+testing "-c C locale" "LC_ALL=C cut -c4" "\xc3\n" "" "caf\xc3\xa9\n"
+testing "-c C locale range" "LC_ALL=C cut -c1-4" "caf\xc3\n" "" "caf\xc3\xa9\n"
+testing "-c C locale later" "LC_ALL=C cut -c5-" "\xa9\n" "" "caf\xc3\xa9\n"
+testing "-c no locale" "unset LC_ALL LC_CTYPE LANG; cut -c4" "\xc3\n" "" "caf\xc3\xa9\n"
+testing "-c POSIX locale" "LC_ALL=POSIX cut -c2-3" "af\n" "" "caf\xc3\xa9\n"
+testing "-c utf8 locale" "cut -c4" "\xc3\xa9\n" "" "caf\xc3\xa9\n"
+testing "-c utf8 locale range" "cut -c2-3" "\xc3\xa9\xe4\xb8\x96\n" "" "a\xc3\xa9\xe4\xb8\x96b\n"
+testing "-c utf8 locale invalid byte" "cut -c2" "\xff\n" "" "a\xffb\n"
+testing "-c C locale wide" "LC_ALL=C cut -c1-3" "\xe4\xb8\x96\n" "" "\xe4\xb8\x96\xe7\x95\x8c\n"
+testing "-c utf8 locale wide" "cut -c1" "\xe4\xb8\x96\n" "" "\xe4\xb8\x96\xe7\x95\x8c\n"
+testing "-b -n C locale" "LC_ALL=C cut -nb4" "\xc3\n" "" "caf\xc3\xa9\n"
+skipnot '[ "$(LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null)" == ISO-8859-1 ]'
+testing "-c other locale" "LC_ALL=en_US.ISO-8859-1 cut -c4" "\xe9\n" "" "caf\xe9\n"
