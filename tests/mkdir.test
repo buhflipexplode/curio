@@ -80,3 +80,11 @@ rm -rf one two three
 testing "--mode" "mkdir --mode=711 mkm; stat -c %a mkm; rmdir mkm" "711\n" "" ""
 testing "-v on stdout" "mkdir -v mkv 2>/dev/null; rmdir mkv" "mkdir: created directory 'mkv'\n" "" ""
 testing "exists message" "mkdir mkv; mkdir mkv 2>&1 | sed 's/^[^:]*: //'; rmdir mkv" "cannot create directory 'mkv': File exists\n" "" ""
+
+# mkdir quotes with the locale's quotation marks
+testing "quote C locale" "LC_ALL=C mkdir nofile/\$'caf\\303\\251' 2>&1" "mkdir: cannot create directory 'nofile/caf\\\\303\\\\251': No such file or directory\n" "" ""
+testing "quote utf8 locale" "LC_ALL=C.UTF-8 mkdir nofile/x 2>&1" "mkdir: cannot create directory ‘nofile/x’: No such file or directory\n" "" ""
+
+# -v quotes the name as GNU does (shell escape style, always quoted)
+testing "-v quote C locale" "LC_ALL=C mkdir -v \$'caf\\303\\251' 2>&1" "mkdir: created directory 'caf'\$'\\\\303\\\\251'\n" "" ""
+testing "-v quote utf8 locale" "LC_ALL=C.UTF-8 mkdir -v \$'caf\\303\\251'x 2>&1" "mkdir: created directory 'caféx'\n" "" ""

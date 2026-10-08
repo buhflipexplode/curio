@@ -46,7 +46,7 @@ void touch_main(void)
 
   if (FLAG(t) || FLAG(d)) {
     time_t t = time(0);
-    unsigned nano;
+    unsigned nano = 0;
 
     int i = TT.t ? -1 : parse_gnudate(TT.d, &t, &nano);
 

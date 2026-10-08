@@ -86,6 +86,9 @@ config MV
 #define FOR_cp
 #include "toys.h"
 
+// A name in a message is quoted as the GNU programs do.
+#define QN(s) quote_name(s, Q_ALWAYS)
+
 #ifndef FICLONE
 #define FICLONE _IOW(0x94, 9, int)
 #endif
@@ -203,8 +206,8 @@ static int cp_node(struct dirtree *try)
     if ((same_file(&TT.top, &try->st) && (catch = TT.destname))
         || (!fstatat(cfd, catch, &cst, 0) && same_file(&cst, &try->st)))
     {
-      error_msg("'%s' and '%s' are the same file", err = dirtree_path(try, 0),
-        catch);
+      err = dirtree_path(try, 0);
+      error_msg("%s and %s are the same file", QN(err), QN(catch));
       free(err);
 
       return save;
@@ -225,11 +228,11 @@ static int cp_node(struct dirtree *try)
     // Handle -inuvF
     if (!faccessat(cfd, catch, F_OK, 0) && !S_ISDIR(cst.st_mode)) {
       if (S_ISDIR(try->st.st_mode))
-        error_msg("dir at '%s'", s = dirtree_path(try, 0));
+        error_msg("dir at %s", QN(s = dirtree_path(try, 0)));
       else if (FLAG(F) && unlinkat(cfd, catch, 0))
-        error_msg("unlink '%s'", catch);
+        error_msg("unlink %s", QN(catch));
       else if (FLAG(i)) {
-        fprintf(stderr, "%s: overwrite '%s'", toys.which->name, catch);
+        fprintf(stderr, "%s: overwrite %s", toys.which->name, QN(catch));
         if (yesno(0)) rc++;
       } else if (!(FLAG(u) && nanodiff(&try->st.st_mtim, &cst.st_mtim)>0)
                  && !FLAG(n)) rc++;
@@ -238,8 +241,8 @@ static int cp_node(struct dirtree *try)
     }
 
     if (FLAG(v)) {
-      printf("%s'%s' -> '%s'\n", (CFG_MV && *toys.which->name == 'm')
-        ? "renamed " : "", s = dirtree_path(try, 0), catch);
+      printf("%s%s -> %s\n", (CFG_MV && *toys.which->name == 'm')
+        ? "renamed " : "", QN(s = dirtree_path(try, 0)), QN(catch));
       free(s);
     }
 
@@ -255,8 +258,8 @@ static int cp_node(struct dirtree *try)
         struct stat st2;
 
         if (!FLAG(a) && !FLAG(r) && !rr) {
-          error_msg("-r not specified; omitting directory '%s'",
-            s = dirtree_path(try, 0));
+          error_msg("-r not specified; omitting directory %s",
+            QN(s = dirtree_path(try, 0)));
           free(s);
           err = 0;
           break;
@@ -371,7 +374,7 @@ static int cp_node(struct dirtree *try)
       if (rc && !geteuid()) {
         char *pp;
 
-        perror_msg("chown '%s'", pp = dirtree_path(try, 0));
+        perror_msg("chown %s", QN(pp = dirtree_path(try, 0)));
         free(pp);
       }
     }
@@ -418,7 +421,7 @@ static void do_backup(char *dest)
 
   if (!FLAG(b) || lstat(dest, &st) || S_ISDIR(st.st_mode)) return;
   if ((bak = backup_name(dest, TT.c.b, TT.c.S))) {
-    if (rename(dest, bak)) perror_msg("cannot backup '%s'", dest);
+    if (rename(dest, bak)) perror_msg("cannot backup %s", QN(dest));
     free(bak);
   }
 }
@@ -432,22 +435,22 @@ void cp_main(void)
   if (!toys.optc) error_exit("Needs 2 arguments");
   if (!destdir && errno==ENOENT && FLAG(D)) {
     if (tt && mkpathat(AT_FDCWD, tt, 0777, MKPATHAT_MAKE|MKPATHAT_MKLAST))
-      perror_exit("-t '%s'", tt);
+      perror_exit("-t %s", QN(tt));
     destdir = 1;
   } else {
     destdir = destdir && S_ISDIR(TT.top.st_mode);
     if (!destdir && (toys.optc>1 || FLAG(D) || tt)) {
       if (errno == ENOENT)
-        error_exit("target '%s': No such file or directory", destname);
-      error_exit("target '%s' is not a directory", destname);
+        error_exit("target %s: No such file or directory", QN(destname));
+      error_exit("target %s is not a directory", QN(destname));
     }
   }
 
   if (FLAG(T)) {
     if (toys.optc>1) help_exit("Max 2 arguments");
     if (destdir)
-      error_exit("cannot overwrite directory '%s' with non-directory '%s'",
-        destname, toys.optargs[0]);
+      error_exit("cannot overwrite directory %s with non-directory %s",
+        QN(destname), QN(toys.optargs[0]));
   }
 
   if (FLAG(a)||FLAG(p)) TT.pflags = _CP_mode|_CP_ownership|_CP_timestamps;
@@ -532,7 +535,8 @@ void cp_main(void)
         // more complicated (022 is not writeable by the owner, just everybody
         // _else_) but I don't care.
         if (exists && (FLAG(i) || (!(st.st_mode & 0222) && isatty(0)))) {
-          fprintf(stderr, "%s: overwrite '%s'", toys.which->name, TT.destname);
+          fprintf(stderr, "%s: overwrite %s", toys.which->name,
+            QN(TT.destname));
           if (!yesno(0)) send = 0;
           else unlink(TT.destname);
         }
@@ -546,8 +550,8 @@ void cp_main(void)
         if (bak && (lstat(TT.destname, &st) || S_ISDIR(st.st_mode) ||
           rename(TT.destname, bak))) free(bak), bak = 0;
         if (!(send = rename(src, TT.destname)) && FLAG(v)) {
-          printf("renamed '%s' -> '%s'", src, TT.destname);
-          if (bak) printf(" (backup: '%s')", bak);
+          printf("renamed %s -> %s", QN(src), QN(TT.destname));
+          if (bak) printf(" (backup: %s)", QN(bak));
           xputc('\n');
         }
         free(bak);
@@ -560,7 +564,7 @@ void cp_main(void)
     if (send) {
       if (errno!=EXDEV || dirtree_flagread(src, DIRTREE_SHUTUP+
         DIRTREE_SYMFOLLOW*(FLAG(H)|FLAG(L)), TT.callback))
-          perror_msg("cannot stat '%s'", src);
+          perror_msg("cannot stat %s", QN(src));
     }
     if (destdir) free(TT.destname);
   }

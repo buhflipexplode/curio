@@ -181,3 +181,5 @@ testing "-a keeps hard links" "mkdir cph; echo x > cph/a; ln cph/a cph/b; cp -a 
 testing "omitting directory" "cp cph cpz 2>&1 | sed 's/^[^:]*: //'" "-r not specified; omitting directory 'cph'\n" "" ""
 testing "same file" "cp cpa cpa 2>&1 | sed 's/^[^:]*: //'" "'cpa' and 'cpa' are the same file\n" "" ""
 rm -rf cp[a-z]* cph cph2
+
+testing "quote name" "cp 'a b' cpq 2>&1" "cp: cannot stat 'a b': No such file or directory\n" "" ""

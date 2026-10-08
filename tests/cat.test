@@ -47,3 +47,9 @@ echo one > file1; printf 'two' > file2; echo three > file3
 testing "-n continues over files" "cat -n file1 file2 file3" '     1\tone\n     2\ttwothree\n' "" ""
 testing "long options" "cat --show-all --number-nonblank --squeeze-blank" '     1\ta$\n$\n     2\tb$\n' "" 'a\n\n\n\nb\n'
 rm -f file1 file2 file3
+
+# A name in a message is quoted only when a shell would need it.
+testing "quote plain" "cat nofile_q 2>&1" "cat: nofile_q: No such file or directory\n" "" ""
+testing "quote space" "cat 'a b' 2>&1" "cat: 'a b': No such file or directory\n" "" ""
+testing "quote C locale" "LC_ALL=C cat \$'caf\\303\\251' 2>&1" "cat: 'caf'\$'\\\\303\\\\251': No such file or directory\n" "" ""
+testing "quote utf8 locale" "LC_ALL=C.UTF-8 cat \$'caf\\303\\251' 2>&1" "cat: café: No such file or directory\n" "" ""

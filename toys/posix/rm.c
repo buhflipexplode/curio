@@ -49,8 +49,9 @@ static int do_rm(struct dirtree *try)
 
   // --one-file-system: don't descend into other filesystems
   if (dir && TT.top_dev && try->st.st_dev != TT.top_dev) {
-    error_msg("skipping '%s', since it's on a different device",
-      s = dirtree_path(try, 0));
+    s = dirtree_path(try, 0);
+    error_msg("skipping %s, since it's on a different device",
+      quote_name(s, Q_ALWAYS));
     free(s);
     goto nodelete;
   }
@@ -96,14 +97,14 @@ skip:
   if (!unlinkat(fd, try->name, using)) {
     if (FLAG(v)) {
       char *s = dirtree_path(try, 0);
-      printf("removed %s'%s'\n", dir ? "directory " : "", s);
+      printf("removed %s%s\n", dir ? "directory " : "", quote_name(s, Q_ALWAYS));
       free(s);
     }
   } else {
     if (!dir || try->symlink != (char *)2) {
       char *s = dirtree_path(try, 0);
 
-      perror_msg("cannot remove '%s'", s);
+      perror_msg("cannot remove %s", quote_name(s, Q_ALWAYS));
       free(s);
     }
 nodelete:
@@ -151,7 +152,7 @@ void rm_main(void)
     // of faccessat() because bionic doesn't support AT_SYMLINK_NOFOLLOW
     if (lstat(*s, (void *)toybuf)) {
       if (FLAG(f) && errno == ENOENT) continue;
-      perror_msg("cannot remove '%s'", *s);
+      perror_msg("cannot remove %s", quote_name(*s, Q_ALWAYS));
       continue;
     }
 

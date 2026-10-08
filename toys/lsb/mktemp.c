@@ -114,7 +114,7 @@ void mktemp_main(void)
       toys.exitval = 1;
       return;
     }
-    error_exit("too few X's in template '%s'", orig);
+    error_exit("too few X's in template %s", quote_name(orig, Q_LOCALE));
   }
 
   // In theory you just xputs(mktemp(template)) for -u, in practice there's
@@ -125,8 +125,8 @@ void mktemp_main(void)
     if (FLAG(q)) {
       toys.exitval = 1;
       return;
-    } else perror_exit("failed to create %s via template '%s'",
-        FLAG(d) ? "directory" : "file", orig);
+    } else perror_exit("failed to create %s via template %s",
+        FLAG(d) ? "directory" : "file", quote_name(orig, Q_LOCALE));
   }
 
   xputs(template);

@@ -39,6 +39,6 @@ void mkdir_main(void)
   // Note, -p and -v flags line up with mkpathat() flags
   for (s=toys.optargs; *s; s++) {
     if (mkpathat(AT_FDCWD, *s, mode, toys.optflags|MKPATHAT_MKLAST))
-      perror_msg("cannot create directory '%s'", *s);
+      perror_msg("cannot create directory %s", quote_name(*s, Q_LOCALE));
   }
 }

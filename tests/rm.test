@@ -79,3 +79,12 @@ testing "directory" "mkdir rmd; rm rmd 2>&1 | sed 's/^[^:]*: //'; rmdir rmd" "ca
 testing "preserve root" "rm -rf / 2>&1 | head -n 1 | sed 's/^[^:]*: //'" "it is dangerous to operate recursively on '/'\n" "" ""
 testing "-I one file" "touch rmf; rm -I rmf && ls rmf 2>&1 | wc -l" "1\n" "" ""
 testing "--one-file-system" "mkdir -p rmo/a; rm -r --one-file-system rmo; ls rmo 2>&1 | wc -l" "1\n" "" ""
+
+# Names in messages are quoted the way GNU programs do (shell escape style,
+# always quoted); control characters and the bytes of the C locale are escaped.
+testing "quote plain" "rm nofile_q 2>&1" "rm: cannot remove 'nofile_q': No such file or directory\n" "" ""
+testing "quote squote" "rm \"a'b\" 2>&1" "rm: cannot remove \"a'b\": No such file or directory\n" "" ""
+testing "quote newline" "rm \$'a\\nb' 2>&1" "rm: cannot remove 'a'\$'\\\\n''b': No such file or directory\n" "" ""
+testing "quote C locale" "LC_ALL=C rm \$'caf\\303\\251' 2>&1" "rm: cannot remove 'caf'\$'\\\\303\\\\251': No such file or directory\n" "" ""
+testing "quote utf8 locale" "LC_ALL=C.UTF-8 rm \$'caf\\303\\251' 2>&1" "rm: cannot remove 'café': No such file or directory\n" "" ""
+testing "quote invalid utf8" "LC_ALL=C.UTF-8 rm \$'caf\\351' 2>&1" "rm: cannot remove 'caf'\$'\\\\351': No such file or directory\n" "" ""
