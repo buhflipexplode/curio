@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: 0BSD
-.Dd November 25, 2026
+.Dd November 27, 2026
 .Dt SED 1
 .Os
 .Sh NAME
@@ -12,6 +12,7 @@
 .Op Fl l Ar n
 .Op Fl \-debug
 .Op Fl \-follow-symlinks
+.Op Fl \-posix
 .Op Fl \-sandbox
 .Fl e Ar script ...
 .Op Fl f Ar script-file ...
@@ -79,17 +80,90 @@ Treat the files as separate: addresses like
 .Ql $
 mean the last line of each file.
 .It Fl \-debug
-Print the program in a canonical form, then a trace: for each cycle the
-input and the number of the line, the pattern space, and each command that
-is run, with the new pattern space after a command that changes it.
+Print the program as compiled, in the form of the GNU
+.Nm ,
+then a trace: for each cycle the input and the number of the line, the
+pattern space, and each command that is run.
+After a command that changes the pattern space or the hold space the new
+contents follow as
+.Ql PATTERN\&:
+and
+.Ql HOLD\&: ,
+and after the first match of an
+.Cm s
+command the offsets and the text of the matched regular expression registers
+follow under
+.Ql MATCHED REGEX REGISTERS .
+A cycle ends with
+.Ql END-OF-CYCLE\&: ,
+except after the commands
+.Cm q
+and
+.Cm Q ,
+and after a
+.Cm D
+command that finds no newline.
+In the listing a backslash of a regular expression is doubled, the escapes of
+the replacement and of
+.Cm y
+are replaced by the characters, and the flags of
+.Cm s
+come in a fixed order.
 The listing and the trace go to the standard output, mixed with the lines that
 the program prints.
 The name of the standard input is shown as
 .Ql STDIN .
-The lines of the matched regular expression registers of the GNU program are
-not printed.
-.It Fl u , Fl b , Fl \-posix
+.It Fl u , Fl b
 Accepted, and have no effect.
+.It Fl \-posix
+Turn off the extensions of GNU
+.Nm
+that can be told apart.
+The command
+.Cm N
+on the last line deletes the pattern space without printing it.
+The commands
+.Cm e ,
+.Cm F ,
+.Cm z
+and
+.Cm v ,
+a text on the line of
+.Cm a ,
+.Cm i
+and
+.Cm c ,
+and the address forms
+.Ql I ,
+.Ql M ,
+.Ar first Ns Cm ~ Ns Ar step ,
+.Ar addr1 Ns Cm ,+ Ns Ar N
+and
+.Ar addr1 Ns Cm ,~ Ns Ar N
+are errors.
+In a basic regular expression
+.Ql \e+ ,
+.Ql \e? ,
+.Ql \e|
+and the class letters such as
+.Ql \es ,
+.Ql \ew ,
+.Ql \eb
+and
+.Ql \e<
+stand for the character after the backslash.
+In the replacement of
+.Cm s
+the sequences
+.Ql \eU ,
+.Ql \eL ,
+.Ql \eu ,
+.Ql \el
+and
+.Ql \eE
+stand for the letter, and
+.Pa /dev/stdout
+in a file name is a file of that name.
 .It Fl \-version
 Print
 .Ql sed (curio) 0.8.15 (is not GNU sed 9.0)
@@ -391,11 +465,32 @@ utility conforms to
 .St -p1003.1-2008 .
 The GNU commands and options above are extensions.
 .Sh DIFFERENCES
-The option
-.Fl \-posix
-does nothing.
+The bytes above 127 of the pattern space and of the hold space are written as
+they are by
+.Fl \-debug ;
+GNU
+.Nm
+writes each as
+.Ql \eo
+and a sign-extended octal number.
+GNU
+.Nm
+lists
+.Ql addr,+0
+as
+.Ql [ADDR-NULL]
+and writes a NUL byte after the text of an
+.Cm e
+command in the trace from the second cycle on;
+.Nm
+does neither.
 With
-.Fl \-debug
-the lines
-.Dq MATCHED REGEX REGISTERS
-of the GNU program are not printed.
+.Fl \-posix
+the commands
+.Cm l ,
+.Cm q
+and
+.Cm Q
+and a
+.Ql }
+are not checked for extra characters after them.

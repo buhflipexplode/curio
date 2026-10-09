@@ -47,9 +47,14 @@ config SED
 
     The GNU long options --in-place, --quiet, --silent, --expression, --file,
     --regexp-extended, --null-data, --separate, --line-length, --debug and
-    --posix are accepted (--posix does nothing; --debug prints the program and
-    a trace of every cycle), --follow-symlinks edits
-    the target of a symlink with -i and --sandbox rejects the e r w commands.
+    --posix are accepted. --debug prints the program as compiled and a trace of
+    every cycle. --posix rejects the commands e F z v, one-line a i c and the
+    address forms I M first~step addr,+N addr,~N, reads BRE \+ \? \| and the
+    class letters \s \w \b \< and the like, the replacement case changes
+    \U \L \u \l \E and the file name /dev/stdout as plain text, and makes N
+    on the last line delete the pattern space without printing it.
+    --follow-symlinks edits the target of a symlink with -i and --sandbox
+    rejects the e r w commands.
     A script starting with the line "#n" works as -n.
 
     A SCRIPT is one or more COMMANDs separated by newlines or semicolons.
@@ -193,7 +198,9 @@ struct sedcmd {
   unsigned sflags; // s///flag bits, see SFLAG macros below
   long step, mult;  // first~step, addr,~mult
   int zero;         // 0,/regex/
-  int dbgi;         // --debug: index of the text of this command
+  int dbgi;         // --debug: index of the text of this command (-1: none)
+  char *dbgre[3];   // --debug: text of the address regexes and of the s regex
+  char dbgf[2];     // --debug: flags of the address regexes (1 I, 2 M)
   char c; // action
 };
 
@@ -314,13 +321,13 @@ static long build_repl(char *out, char *new, regmatch_t *match, char *rline,
         if (match[cc].rm_so == -1) continue;
         src = rline+match[cc].rm_so;
         slen = match[cc].rm_eo-match[cc].rm_so;
-      } else if (new[off]=='U' || new[off]=='L') {
+      } else if (!FLAG(posix) && (new[off]=='U' || new[off]=='L')) {
         mode = new[off];
         continue;
-      } else if (new[off]=='E') {
+      } else if (!FLAG(posix) && new[off]=='E') {
         mode = once = 0;
         continue;
-      } else if (new[off]=='u' || new[off]=='l') {
+      } else if (!FLAG(posix) && (new[off]=='u' || new[off]=='l')) {
         once = new[off];
         continue;
       } else if ((v = char_escape(new+off, &clen))>=0) {
@@ -396,137 +403,179 @@ static char *run_command(char *line, long *len, int replace)
 
 // Apply pattern to line from input file
 
-// --debug: the program as GNU prints it ("SED PROGRAM:") and a trace of every
-// cycle. Only the commands are traced, not the regex registers.
-static char *dbg_script, **dbg_text;
+// --debug: the program as GNU prints it ("SED PROGRAM:", the commands as
+// compiled) and a trace of every cycle.
+static char **dbg_text;
 static int *dbg_depth, dbg_n;
 
-static void dbg_add(char *text, int depth)
+struct dbgbuf {
+  char *s;
+  long len;
+};
+
+static void dbg_put(struct dbgbuf *b, char *s, long len)
 {
-  dbg_text = xrealloc(dbg_text, (dbg_n+1)*sizeof(char *));
-  dbg_depth = xrealloc(dbg_depth, (dbg_n+1)*sizeof(int));
-  dbg_text[dbg_n] = text;
-  dbg_depth[dbg_n++] = depth;
+  b->s = xrealloc(b->s, b->len+len+1);
+  memcpy(b->s+b->len, s, len);
+  b->s[b->len += len] = 0;
 }
 
-// copy up to the unescaped delimiter d (not included) and step past it
-static char *dbg_delim(char **ps, char d)
+static void dbg_puts(struct dbgbuf *b, char *s)
 {
-  char *s = *ps, *start = s;
-
-  while (*s && *s != d) {
-    if (*s == '\\' && s[1]) s++;
-    s++;
-  }
-  start = xstrndup(start, s-start);
-  if (*s) s++;
-  *ps = s;
-
-  return start;
+  dbg_put(b, s, strlen(s));
 }
 
-static void debug_program(char *s)
+static void dbg_printf(struct dbgbuf *b, char *fmt, ...)
 {
-  int depth = 0;
+  va_list va;
+  char *s;
 
-  while (*s) {
-    char *start, *addr, *text, c;
-    int n;
+  va_start(va, fmt);
+  s = xmalloc(vsnprintf(0, 0, fmt, va)+1);
+  va_end(va);
+  va_start(va, fmt);
+  vsprintf(s, fmt, va);
+  va_end(va);
+  dbg_puts(b, s);
+  free(s);
+}
 
-    while (isspace(*s) || *s == ';') s++;
-    if (!*s) break;
-    if (*s == '#') {
-      while (*s && *s != '\n') s++;
-      continue;
-    }
+// Text as a PATTERN: line shows it: \ doubled, \a \f \n \r \t \v, other
+// control characters as \oNNN, the rest as the bytes. slash: also / as \/
+static void dbg_esc(struct dbgbuf *b, char *s, long len, int slash)
+{
+  char *ctl = "\\\a\f\n\r\t\v", *let = "\\afnrtv", *p, buf[8];
 
-    // addresses
-    start = s;
-    for (n = 0; n<2; n++) {
-      if (isdigit(*s)) {
-        while (isdigit(*s)) s++;
-        if (*s == '~') for (s++; isdigit(*s); s++);
-      } else if (*s == '$') s++;
-      else if (*s == '/' || *s == '\\') {
-        char d = *s++;
+  for (; len>0; s++, len--) {
+    int c = *s&255;
 
-        if (d == '\\') d = *s++;
-        free(dbg_delim(&s, d));
-        while (*s == 'I' || *s == 'M') s++;
-      } else if (n && (*s == '+' || *s == '~')) for (s++; isdigit(*s); s++);
-      else break;
-      if (*s != ',') break;
-      s++;
-    }
-    addr = xstrndup(start, s-start);
-    while (isspace(*s)) s++;
-    while (*s == '!') {
-      addr = xrealloc(addr, strlen(addr)+2);
-      strcat(addr, "!");
-      for (s++; isspace(*s); s++);
-    }
-    if (!(c = *s)) break;
-    s++;
-    start = s;
-    text = 0;
-    if (c == '}') depth--;
-    if (c == 's' || c == 'y') {
-      char d = *s++, *a, *b, *f;
-
-      a = dbg_delim(&s, d);
-      b = dbg_delim(&s, d);
-      start = s;
-      if (c == 's') {
-        while (*s && !strchr(";}\n", *s) && !isspace(*s)) {
-          if (*s == 'w') {
-            while (*s && *s != '\n') s++;
-            break;
-          }
-          s++;
-        }
-      }
-      f = xstrndup(start, s-start);
-      text = xmprintf("%c%c%s%c%s%c%s", c, d, a, d, b, d, f);
-      free(a);
-      free(b);
-      free(f);
-    } else if (strchr("aic", c)) {
-      char *e;
-
-      while (*s == ' ' || *s == '\t') s++;
-      if (*s == '\\') {
-        s++;
-        if (*s == '\n') s++;
-      }
-      for (e = s; *e && !(*e == '\n' && e[-1] != '\\'); e++);
-      text = xmprintf("%c\\%.*s\n", c, (int)(e-s), s);
-      s = e;
-    } else if (strchr("rRwWbtT:", c)) {
-      char *e;
-
-      while (*s == ' ') s++;
-      for (e = s; *e && *e != '\n' && (strchr("rRwW", c) || !strchr(";}", *e)); e++);
-      while (e>s && isspace(e[-1])) e--;
-      text = xmprintf("%c%s%.*s", c, c == ':' ? "" : *s ? " " : "", (int)(e-s), s);
-      s = e;
-    } else if (strchr("lLqQ", c)) {
-      char *e;
-
-      while (*s == ' ') s++;
-      for (e = s; isdigit(*e); e++);
-      text = xmprintf("%c%s%.*s", c, e>s ? " " : "", (int)(e-s), s);
-      s = e;
-    } else text = xmprintf("%c", c);
-    if (*addr && c != ':') {
-      char *t = xmprintf("%s %s", addr, text);
-
-      free(text);
-      text = t;
-    }
-    free(addr);
-    dbg_add(text, depth);
-    if (c == '{') depth++;
+    if (c && (p = strchr(ctl, c))) sprintf(buf, "\\%c", let[p-ctl]);
+    else if (c<32 || c==127) sprintf(buf, "\\o%03o", c);
+    else if (slash && c=='/') strcpy(buf, "\\/");
+    else *buf = c, buf[1] = 0;
+    dbg_puts(b, buf);
   }
+}
+
+// An address regex as written: /TEXT/ and its I and M flags
+static void dbg_addrre(struct dbgbuf *b, struct sedcmd *c, int i)
+{
+  dbg_puts(b, "/");
+  dbg_esc(b, c->dbgre[i], strlen(c->dbgre[i]), 1);
+  dbg_puts(b, "/");
+  if (c->dbgf[i]&1) dbg_puts(b, "I");
+  if (c->dbgf[i]&2) dbg_puts(b, "M");
+}
+
+// The replacement of s as GNU lists it: escapes processed, \1 and & and the
+// case changes as written
+static void dbg_repl(struct dbgbuf *b, char *new)
+{
+  int off;
+
+  for (off = 0; new[off]; off++) {
+    char buf[8] = {new[off], 0};
+    int n = 1;
+
+    if (new[off] == '\\') {
+      int cc = new[++off]-'0', clen, v;
+
+      if (!new[off]) break;
+      if (cc>=0 && cc<=9) {
+        if (cc) n = sprintf(buf, "\\%d", cc);
+        else *buf = '&';
+      } else if (!FLAG(posix) && strchr("ULEul", new[off]))
+        n = sprintf(buf, "\\%c", new[off]);
+      else if ((v = char_escape(new+off, &clen))>=0) {
+        *buf = v;
+        off += clen-1;
+      } else if (!(*buf = unescape(new[off]))) *buf = new[off];
+    }
+    dbg_put(b, buf, n);
+  }
+}
+
+// y as GNU lists it: in a single byte locale the table of the characters that
+// change, in order of the byte values, in UTF-8 the strings as written
+static void dbg_y(struct dbgbuf *b, char *from, char *to)
+{
+  unsigned char map[256] = {0};
+  char seen[256] = {0}, *t;
+  int i;
+
+  if (locale_is_utf8()) {
+    dbg_puts(b, from);
+    dbg_puts(b, "/");
+    dbg_puts(b, to);
+    return;
+  }
+  for (i = 0; from[i] && to[i]; i++) {
+    if (!seen[from[i]&255]) map[from[i]&255] = to[i];
+    seen[from[i]&255] = 1;
+  }
+  t = xmalloc(257);
+  for (i = 0; i<256; i++) if (seen[i] && map[i]!=i) *t = i, dbg_put(b, t, 1);
+  dbg_puts(b, "/");
+  for (i = 0; i<256; i++) if (seen[i] && map[i]!=i) *t = map[i], dbg_put(b, t, 1);
+  free(t);
+}
+
+// The text GNU prints for a command (NULL for v, which GNU does not list)
+static char *dbg_format(struct sedcmd *c)
+{
+  struct dbgbuf b = {0};
+  char *s, *cmd = (char *)c, op = c->c;
+  int i;
+
+  if (op == 'v') return 0;
+  for (i = 0; i<2; i++) {
+    long l = c->lmatch[i];
+
+    if (!(l || c->dbgre[i] || (!i && (c->zero || c->step)))) break;
+    if (i) dbg_puts(&b, ",");
+    if (c->dbgre[i]) dbg_addrre(&b, c, i);
+    else if (l==-1) dbg_puts(&b, "$");
+    else if (i && c->mult) dbg_printf(&b, "~%ld", c->mult);
+    else if (i && l<-1) dbg_printf(&b, "+%ld", -2-l);
+    else {
+      dbg_printf(&b, "%ld", l);
+      if (!i && c->step) dbg_printf(&b, "~%ld", c->step);
+    }
+  }
+  i = b.len;
+  if (c->not) dbg_puts(&b, "!");
+  if (i) dbg_puts(&b, " ");
+
+  s = c->arg1 ? cmd+c->arg1 : "";
+  if (op == 's') {
+    long n = c->sflags>>SFLAG_COUNT;
+
+    dbg_puts(&b, "s/");
+    if (c->dbgre[2]) dbg_esc(&b, c->dbgre[2], strlen(c->dbgre[2]), 1);
+    dbg_puts(&b, "/");
+    dbg_repl(&b, cmd+c->arg2);
+    dbg_puts(&b, "/");
+    if (c->sflags&SFLAG_i) dbg_puts(&b, "i");
+    if (c->sflags&SFLAG_M) dbg_puts(&b, "m");
+    if (c->sflags&SFLAG_g) dbg_puts(&b, "g");
+    if (c->sflags&SFLAG_e) dbg_puts(&b, "e");
+    if (c->sflags&SFLAG_p) dbg_puts(&b, "p");
+    if (n) dbg_printf(&b, "%ld", n);
+    if (c->w) dbg_printf(&b, "w%s", cmd+c->w+5);
+  } else if (op == 'y') {
+    dbg_puts(&b, "y/");
+    dbg_y(&b, s, cmd+c->arg2);
+    dbg_puts(&b, "/");
+  } else if (strchr("aic", op)) dbg_printf(&b, "%c\\%s\n", op, s);
+  else if (op == 'e') dbg_printf(&b, "e %s%s", s, *s ? "\n" : "");
+  else if (op == 'w' || op == 'W') dbg_printf(&b, "%c%s", op, cmd+c->w+5);
+  else if (op == 'r' || op == 'R') dbg_printf(&b, "%c %s", op, s);
+  else if (strchr("btTqQ", op)) dbg_printf(&b, "%c%s%s", op, *s ? " " : "", s);
+  else if (op == ':') dbg_printf(&b, ":%s", s);
+  else if (op == 'l' && c->arg2) dbg_printf(&b, "l %d", c->arg2-1);
+  else dbg_put(&b, &op, 1);
+
+  return b.s;
 }
 
 static void dbg_print_program(void)
@@ -538,25 +587,42 @@ static void dbg_print_program(void)
   fflush(stdout);
 }
 
+// The trace indents by the blocks entered so far, which a command that leaves
+// a block (d, b) does not undo: the same as GNU
 static void dbg_command(struct sedcmd *command)
 {
-  if (command->dbgi<dbg_n) {
-    printf("COMMAND: %*s%s\n", 2*dbg_depth[command->dbgi], "",
-      dbg_text[command->dbgi]);
-    fflush(stdout);
-  }
+  static int depth;
+
+  if (command->dbgi<0) return;
+  if (command->c == '}' && depth>0) depth--;
+  printf("COMMAND: %*s%s\n", 2*depth, "", dbg_text[command->dbgi]);
+  fflush(stdout);
+  if (command->c == '{') depth++;
 }
 
-static void dbg_pattern(char *line, long len)
+// PATTERN: and HOLD: lines
+static void dbg_line(char *label, char *line, long len)
 {
-  long i;
+  struct dbgbuf b = {0};
 
-  fputs("PATTERN: ", stdout);
-  for (i = 0; i<len; i++) {
-    if (line[i] == '\n') fputs("\\n", stdout);
-    else putchar(line[i]);
+  dbg_esc(&b, line, len, 0);
+  printf("%s%s\n", label, b.s ? : "");
+  free(b.s);
+  fflush(stdout);
+}
+
+// MATCHED REGEX REGISTERS: the first match of an s command
+static void dbg_regs(regex_t *reg, char *line, regmatch_t *match)
+{
+  int i;
+
+  puts("MATCHED REGEX REGISTERS");
+  for (i = 0; i<=reg->re_nsub && i<255; i++) {
+    if (match[i].rm_so == -1) break;
+    printf("  regex[%d] = %d-%d '", i, (int)match[i].rm_so, (int)match[i].rm_eo);
+    fwrite(line+match[i].rm_so, 1, match[i].rm_eo-match[i].rm_so, stdout);
+    puts("'");
   }
-  putchar('\n');
   fflush(stdout);
 }
 
@@ -570,7 +636,7 @@ static void sed_line(char **pline, long plen)
   char *line;
   long len;
   struct sedcmd *command;
-  int eol = 0, tea = 0;
+  int eol = 0, tea = 0, noeoc = 0;
 
   if (FLAG(tarxform)) {
     if (!pline) return;
@@ -612,7 +678,7 @@ static void sed_line(char **pline, long plen)
         TT.fname : "STDIN", TT.count);
       fflush(stdout);
     }
-    dbg_pattern(line, len);
+    dbg_line("PATTERN: ", line, len);
   }
 
   // To prevent N as last command from restarting script, we added 1 to restart
@@ -718,6 +784,7 @@ static void sed_line(char **pline, long plen)
           if (command->c == ':' && !strcmp(command->arg1+(char *)command, str))
             break;
         if (!command) error_exit("no :%s", str);
+        if (FLAG(debug)) dbg_command(command);
       }
     } else if (c=='c') {
       str = command->arg1+(char *)command;
@@ -730,21 +797,28 @@ static void sed_line(char **pline, long plen)
       line = 0;
       continue;
     } else if (c=='D') {
+      int found = 0;
+
       // Delete up to \n or end of buffer
       str = line;
-      while ((str-line)<len) if (*(str++) == TT.delim) break;
+      while ((str-line)<len) if (*(str++) == TT.delim) {
+        found = 1;
+        break;
+      }
       len -= str - line;
       memmove(line, str, len);
 
       // if "delete" blanks line, disable further processing
-      // otherwise trim and restart script
+      // otherwise trim and restart script (--debug: no end of cycle line
+      // when there was no newline to delete up to)
       if (!len) {
+        noeoc = !found;
         free(line);
         line = 0;
       } else {
         line[len] = 0;
         command = (void *)TT.pattern;
-        if (FLAG(debug)) dbg_pattern(line, len);
+        if (FLAG(debug)) dbg_line("PATTERN: ", line, len);
       }
       continue;
     } else if (c=='g') {
@@ -815,6 +889,11 @@ static void sed_line(char **pline, long plen)
         TT.nextline = line;
         TT.nextlen += len + 1;
         line = 0;
+
+      // --posix: N on the last line deletes the pattern space
+      } else if (FLAG(posix)) {
+        free(line);
+        line = 0;
       }
 
       // Pending append goes out right after N
@@ -831,6 +910,7 @@ static void sed_line(char **pline, long plen)
       TT.nextline = 0;
       TT.nextlen = 0;
       if (c=='Q') line = 0;
+      noeoc = 1;
 
       break;
     } else if (c=='s') {
@@ -838,15 +918,23 @@ static void sed_line(char **pline, long plen)
       regmatch_t *match = (void *)toybuf;
       regex_t *reg = get_regex(command, command->arg1);
       int mflags = 0, count = 0, l2used = 0, zmatch = 1, l2l = len, l2old = 0,
-        bonk = 0, mlen, off, newlen;
+        bonk = 0, mlen, off, newlen, first = FLAG(debug), nmatch = 10;
       char *rep;
+
+      // --debug shows all the registers
+      if (first && reg->re_nsub >= nmatch)
+        nmatch = reg->re_nsub < 255 ? reg->re_nsub+1 : 255;
 
       // Skip suppressed --tarxform types
       if (TT.xftype && (command->sflags & (SFLAG_R<<stridx("rsh", TT.xftype))));
 
       // Loop finding match in remaining line (up to remaining len)
-      else while (!regexec0(reg, rline, len-(rline-line), 10, match, mflags)) {
+      else while (!regexec0(reg, rline, len-(rline-line), nmatch, match, mflags)) {
         mlen = match[0].rm_eo-match[0].rm_so;
+
+        // --debug: the registers of the first match
+        if (first) dbg_regs(reg, line, match);
+        first = 0;
 
         // xform matches ending in / aren't allowed to match entire line
         if ((command->sflags & SFLAG_slash) && mlen==len) {
@@ -1063,12 +1151,15 @@ writenow:
       } else line = run_command(line, &len, 1);
     }
 
-    if (FLAG(debug) && line && strchr("synGgxze", c)) dbg_pattern(line, len);
+    if (FLAG(debug) && line) {
+      if (strchr("synGxz", c)) dbg_line("PATTERN: ", line, len);
+      if (strchr("ghHx", c)) dbg_line("HOLD:    ", TT.remember, TT.rememberlen);
+    }
     command = command->next;
   }
 
 done:
-  if (FLAG(debug) && !TT.restart) {
+  if (FLAG(debug) && !TT.restart && !noeoc) {
     puts("END-OF-CYCLE:");
     fflush(stdout);
   }
@@ -1248,6 +1339,70 @@ static char *unescape_delimited_string(char **pstr, char *delim)
   return delim;
 }
 
+// Where the parser is, for error messages: -e expression #N, char M (at is the
+// last character read) or file NAME line N
+static char *perr_base, *perr_file;
+static long perr_line, perr_expr;
+
+static void perr(char *at, char *fmt, ...)
+{
+  va_list va;
+  char *msg;
+
+  va_start(va, fmt);
+  msg = xmalloc(vsnprintf(0, 0, fmt, va)+1);
+  va_end(va);
+  va_start(va, fmt);
+  vsprintf(msg, fmt, va);
+  va_end(va);
+  if (perr_file) error_exit("file %s line %ld: %s", perr_file, perr_line, msg);
+  error_exit("-e expression #%ld, char %ld: %s", perr_expr, at-perr_base+1, msg);
+}
+
+// --posix: in a BRE \+ \? \| and \s \S \w \W \b \B \< \> \` \' are the
+// characters after the backslash (not in a bracket expression)
+static void posix_bre(char *s)
+{
+  char *to = s;
+
+  while (*s) {
+    if (*s == '[') {
+      *to++ = *s++;
+      if (*s == '^') *to++ = *s++;
+      if (*s == ']') *to++ = *s++;
+      while (*s && *s != ']') {
+        if (*s == '[' && s[1] && strchr(".:=", s[1])) {
+          char d = s[1];
+
+          *to++ = *s++;
+          *to++ = *s++;
+          while (*s && !(*s == d && s[1] == ']')) *to++ = *s++;
+          if (*s) *to++ = *s++;
+        }
+        if (*s) *to++ = *s++;
+      }
+      if (*s) *to++ = *s++;
+    } else if (*s == '\\' && s[1]) {
+      if (strchr("+?|sSwWbB<>`'", s[1])) s++;
+      else *to++ = *s++;
+      *to++ = *s++;
+    } else *to++ = *s++;
+  }
+  *to = 0;
+}
+
+// y strings: \\ is one backslash
+static void y_unslash(char *s)
+{
+  char *to = s;
+
+  for (; *s; s++) {
+    if (*s == '\\' && s[1] == '\\') s++;
+    *to++ = *s;
+  }
+  *to = 0;
+}
+
 // Translate pattern strings into command structures. Each command structure
 // is a single allocation (which requires some math and remalloc at times).
 static void parse_pattern(char **pline, long len)
@@ -1258,7 +1413,8 @@ static void parse_pattern(char **pline, long len)
 
   line = errstart = pline ? *pline : "";
   if (len && line[len-1]=='\n') line[--len] = 0;
-  if (FLAG(debug) && pline) dbg_script = xmprintf("%s%s\n", dbg_script ? : "", line);
+  perr_base = line;
+  if (pline && perr_file) perr_line++;
 
   // A script starting with the line "#n" is the same as -n
   if (!TT.gotscript++ && pline && line[0]=='#' && line[1]=='n'
@@ -1319,6 +1475,8 @@ static void parse_pattern(char **pline, long len)
       if (*line == ',') line++;
       else if (i) break;
 
+      if (i && FLAG(posix) && strchr("+~", *line) && isdigit(line[1]))
+        perr(line, "unexpected `,'");
       if (i && *line == '+' && isdigit(line[1])) {
         line++;
         command->lmatch[i] = -2-strtol(line, &line, 0);
@@ -1329,6 +1487,10 @@ static void parse_pattern(char **pline, long len)
       } else if (isdigit(*line)) {
         command->lmatch[i] = strtol(line, &line, 0);
         if (!i && *line == '~' && isdigit(line[1])) {
+          if (FLAG(posix)) {
+            if (!command->lmatch[0]) perr(line, "invalid usage of line address 0");
+            perr(line, "unknown command: `~'");
+          }
           command->step = strtol(line+1, &line, 0);
           if (!command->step) command->step = 0;
         } else if (!i && !command->lmatch[0]) command->zero = 1;
@@ -1344,13 +1506,18 @@ static void parse_pattern(char **pline, long len)
         s = unescape_delimited_string(&line, 0);
         rx_mode = 0;
         if (!s) goto error;
-        for (;; line++) {
+        for (; !FLAG(posix); line++) {
           if (*line == 'I') rflags |= REG_ICASE;
           else if (*line == 'M') rflags |= REG_NEWLINE;
           else break;
         }
+        if (FLAG(debug)) {
+          command->dbgre[i] = xstrdup(s);
+          command->dbgf[i] = (rflags&REG_ICASE ? 1 : 0)+(rflags&REG_NEWLINE ? 2 : 0);
+        }
         if (!*s) command->rmatch[i] = 0;
         else {
+          if (FLAG(posix) && !(rflags&REG_EXTENDED)) posix_bre(s);
           xregcomp((void *)reg, s, rflags);
           command->rmatch[i] = reg-toybuf;
           reg += sizeof(regex_t);
@@ -1372,6 +1539,8 @@ static void parse_pattern(char **pline, long len)
     if (!*line) break;
 
     c = command->c = *(line++);
+    if (FLAG(posix) && strchr("eFzv", c))
+      perr(line-1, "unknown command: `%c'", c);
     if (strchr("}:", c) && i) break;
     if (strchr("aiqQr=", c) && i>1) break;
 
@@ -1463,8 +1632,10 @@ resume_s:
 
       // We deferred actually parsing the regex until we had the s///i flag
       // allocating the space was done by extend_string() above
+      if (FLAG(debug)) command->dbgre[2] = xstrdup(TT.remember);
       if (!*TT.remember) command->arg1 = 0;
       else {
+        if (FLAG(posix) && !(flags&REG_EXTENDED)) posix_bre(TT.remember);
         xregcomp((void *)(command->arg1+(char *)command), TT.remember, flags);
         if (FLAG(tarxform) && TT.remember[strlen(TT.remember)-1]=='/')
           command->sflags |= SFLAG_slash;
@@ -1487,12 +1658,13 @@ resume_s:
 writenow:
       while (isspace(*line)) line++;
       if (!*line) goto error;
-      for (cc = line; *cc; cc++) if (*cc == '\\' && cc[1] == ';') break;
+      for (cc = line; *cc && *cc != '\n'; cc++)
+        if (*cc == '\\' && cc[1] == ';') break;
       delim = *cc;
       *cc = 0;
       if (FLAG(sandbox)) error_exit("-e expression #1, char 1: e/r/w commands disabled in sandbox mode");
-      if (!strcmp(line, "/dev/stdout")) fd = 1;
-      else if (!strcmp(line, "/dev/stderr")) fd = 2;
+      if (!FLAG(posix) && !strcmp(line, "/dev/stdout")) fd = 1;
+      else if (!FLAG(posix) && !strcmp(line, "/dev/stderr")) fd = 2;
       else fd = xcreate(line, O_WRONLY|O_CREAT|O_TRUNC|O_APPEND, 0644);
       *cc = delim;
 
@@ -1503,23 +1675,25 @@ writenow:
       memcpy(reg, &fd, 4);
       reg += 4;
       *(reg++) = 0;
-      memcpy(reg, line, delim);
-      reg += delim;
+      memcpy(reg, line, cc-line);
+      reg += cc-line;
       *(reg++) = 0;
 
       line = cc;
-      if (delim) line += 2;
+      if (delim == '\\') line += 2;
     } else if (c == 'y') {
       char *s, delim = 0;
       int len;
 
       if (!(s = unescape_delimited_string(&line, &delim))) goto error;
+      y_unslash(s);
       command->arg1 = reg-(char *)command;
       len = strlen(s);
       reg = extend_string((void *)&command, s, reg-(char *)command, len);
       free(s);
       command->arg2 = reg-(char *)command;
       if (!(s = unescape_delimited_string(&line, &delim))) goto error;
+      y_unslash(s);
       if (ctlen(s) != ctlen((char *)command+command->arg1)) goto error;
       reg = extend_string((void *)&command, s, reg-(char*)command, strlen(s));
       free(s);
@@ -1532,6 +1706,8 @@ writenow:
 
       // trim leading spaces
       while (isspace(*line) && *line != '\n') line++;
+      if (FLAG(posix) && strchr("aic", c) && *line != '\\')
+        perr(line, "expected \\ after `a', `c' or `i'");
 
       // Resume logic differs from 's' case because we don't add a newline
       // unless it's after something, so we add it on return instead.
@@ -1574,6 +1750,8 @@ resume_a:
             // else request callback and resume with next line
             if (!--i) {
               *--reg = 0;
+              if (FLAG(posix) && !*line && !perr_file)
+                perr(line-1, "incomplete command");
               if (*line) {
                 line++;
                 goto resume_a;
@@ -1594,7 +1772,8 @@ resume_a:
       if (isdigit(*line)) command->arg2 = 1+strtol(line, &line, 10);
 
     // Commands that take no arguments
-    } else if (!strchr("{dDgGhHnNpPxzF=", c)) break;
+    } else if (!strchr("{dDgGhHnNpPxzF=", c))
+      perr(line-1, "unknown command: `%c'", c);
   }
 
 error:
@@ -1625,15 +1804,20 @@ void sed_main(void)
   // -e and -f care about order, so use argv[] to recreate original order
   for (aa = toys.argv+1; *aa; aa++) {
     if (TT.e && instr(TT.e->arg, *aa)) {
+      perr_file = 0;
+      perr_expr++;
       parse_pattern(&TT.e->arg, strlen(TT.e->arg));
       free(llist_pop(&TT.e));
     }
     if (TT.f && instr(TT.f->arg, *aa)) {
+      perr_file = TT.f->arg;
+      perr_line = 0;
       do_lines(xopenro(TT.f->arg), TT.delim, parse_pattern);
       free(llist_pop(&TT.f));
     }
   }
   parse_pattern(0, 0);
+  perr_file = 0;
   dlist_terminate(TT.pattern);
   if (TT.nextlen) error_exit("no }");
   if (TT.pattern) {
@@ -1644,10 +1828,19 @@ void sed_main(void)
   }
   if (FLAG(debug)) {
     struct sedcmd *command = (void *)TT.pattern;
-    int i = 0;
+    int depth = 0;
 
-    if (dbg_script) debug_program(dbg_script);
-    for (; command; command = command->next) command->dbgi = i++;
+    for (; command; command = command->next) {
+      char *text = dbg_format(command);
+
+      if ((command->dbgi = text ? dbg_n : -1)<0) continue;
+      if (command->c == '}') depth--;
+      dbg_text = xrealloc(dbg_text, (dbg_n+1)*sizeof(char *));
+      dbg_depth = xrealloc(dbg_depth, (dbg_n+1)*sizeof(int));
+      dbg_text[dbg_n] = text;
+      dbg_depth[dbg_n++] = depth;
+      if (command->c == '{') depth++;
+    }
     dbg_print_program();
   }
 
