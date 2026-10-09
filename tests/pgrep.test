@@ -87,4 +87,7 @@ testing "-O older" "pgrep -O 100 -x pgrepsl; echo rc=\$?" "rc=1\n" "" ""
 testing "-O zero" "pgrep -O 0 -x pgrepsl" "$ID\n" "" ""
 testing "--env" "pgrep -x pgrepsl --env NOSUCHVAR_X 2>&1; echo rc=\$?" "rc=1\n" "" ""
 testing "-V" "pgrep -V | cut -c1-6" "pgrep \n" "" ""
+testing "unrecognized long option" "pgrep --nosuch x 2>&1 | head -n 1; pgrep --nosuch x >/dev/null 2>&1; echo rc=\$?" "pgrep: unrecognized option '--nosuch'\nrc=2\n" "" ""
+testing "invalid letter" "pgrep -z x 2>&1 | head -n 1" "pgrep: invalid option -- 'z'\n" "" ""
+testing "-v still negates" "pgrep -v -x pgrepsl | grep -c '^$ID\$'" "0\n" "" ""
 kill $ID; rm -f pgrepsl pgrep.pid

@@ -127,6 +127,12 @@ No process matched.
 .It 2
 The options are not valid.
 .El
+.Pp
+An invalid option is written to the standard error as
+.Ql pgrep: invalid option \-\- 'z'
+(or
+.Ql pgrep: unrecognized option '\-\-name'
+for a long one), followed by two lines of usage.
 .Sh EXAMPLES
 .Dl $ pgrep -l sshd
 .Dl $ pgrep -u root -f 'python.*server'

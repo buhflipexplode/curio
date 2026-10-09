@@ -45,7 +45,7 @@
  * TODO: pgrep -f only searches the amount of cmdline that fits in toybuf.
  * TODO: pgrep qemu-system-i386 never matches because one char too long
 
-USE_PS(NEWTOY(ps, "(forest)C*q*k(sort)*P(ppid)*aAdeflMno*O*p(pid)*s(sid)*t(tty)*Tu(user)*U(User)*g(group)*G(Group)*wZh(no-headers)(no-header)xcHLmj[!ol][+Ae][!oO]", TOYFLAG_BIN))
+USE_PS(NEWTOY(ps, "(cols):(columns):(width):(forest)C*q*k(sort)*P(ppid)*aAdeflMno*O*p(pid)*s(sid)*t(tty)*Tu(user)*U(User)*g(group)*G(Group)*wZh(no-headers)(no-header)xcHLmjFyV[+Ae][!oO]", TOYFLAG_BIN))
 // stayroot because iotop needs root to read other process' proc/$$/io
 // TOP and IOTOP have a large common option block used for common processing,
 // the default values are different but the flags are in the same order.
@@ -58,7 +58,7 @@ config PS
   bool "ps"
   default y
   help
-    usage: ps [-AadefHhjLlmnwxZ] [-C CMD,] [-gG GROUP,] [-k FIELD,] [-o FIELD,] [-p PID,] [-t TTY,] [-uU USER,]
+    usage: ps [-AadeFfHhjLlmnVwxyZ] [-C CMD,] [-gG GROUP,] [-k FIELD,] [-o FIELD,] [-p PID,] [-t TTY,] [-uU USER,]
     	ps [aAcefhjlnuwx] [o FIELD,] [p PID,]
 
     List processes. Arguments without a dash are BSD style letters: a (all
@@ -86,11 +86,15 @@ config PS
     -L  Show threads (like -T)		-m  Accepted and ignored
     -k  Sort FIELDs (-FIELD to reverse)	-M  Measure/pad future field widths
     -n  Show numeric USER and GROUP		-w  Wide output (don't truncate fields)
+    --cols N  Cut the lines at N columns (also --columns, --width, $COLUMNS)
+    -V  Show the version
 
     Which FIELDs to show. (-o HELP for list, default = -o PID,TTY,TIME,CMD)
 
     -f  Full listing (-o USER:8=UID,PID,PPID,C,START=STIME,TTY,TIME,ARGS=CMD)
+    -F  Extra full listing (-f with SZ,RSS,PSR after C)
     -l  Long listing (-o F,S,UID,PID,PPID,C,PRI,NI,ADDR,SZ,WCHAN,TTY,TIME,CMD)
+    -y  With -l: no F, RSS instead of ADDR
     -o  Output FIELDs instead of defaults, each with optional :size and =title
         (the list may be comma or space separated; COMM, ARGS, TTY, ETIME,
         PCPU, PMEM, SID, LWP, NLWP, START, LSTART use procps names and titles)
@@ -223,7 +227,6 @@ config PKILL
     -t	Match Terminal(s); an unknown terminal matches nothing
     -U	Match real User ID(s)
     -u	Match effective User ID(s)
-    -v	Negate the match
     -x	Match whole command (not substring)
 */
 
@@ -234,6 +237,7 @@ GLOBALS(
   union {
     struct {
       struct arg_list *G, *g, *U, *u, *t, *s, *p, *O, *o, *P, *k, *q, *C;
+      char *width, *columns, *cols;
     } ps;
     struct {
       long n, m, d, s;
@@ -274,7 +278,7 @@ GLOBALS(
 
 struct ofields {
   struct ofields *next, *prev;
-  short which, len, reverse;
+  short which, len, reverse, bsd;
   char *title;
 };
 
@@ -517,6 +521,46 @@ static void help_help(void)
   xexit();
 }
 
+// procps style error: the message, then curio's own short usage, on stderr
+static void ps_usage_error(char *msg)
+{
+  fprintf(stderr, "error: %s\n\nUsage: ps [options]\nSee ps --help or ps(1).\n",
+    msg);
+  toys.exitval = 1;
+  xexit();
+}
+
+// pgrep and pkill: the message, a blank line and the usage (status 2)
+static void pgrep_usage_error(char *fmt, char *arg, int len)
+{
+  char *name = toys.which->name;
+
+  fprintf(stderr, "%s: ", name);
+  fprintf(stderr, fmt, len, arg);
+  fprintf(stderr, "\n\nUsage: %s [options] <pattern>\nSee %s --help or %s(1).\n",
+    name, name, name);
+  toys.exitval = 2;
+  xexit();
+}
+
+// lib/args.c calls this for an option that the toy does not know
+void ps_badopt(char *arg, int longopt)
+{
+  char *name = toys.which->name;
+
+  if (!strcmp(name, "ps"))
+    ps_usage_error(longopt ? "unknown gnu long option"
+      : "unsupported SysV option");
+  if (!strcmp(name, "pgrep") || !strcmp(name, "pkill")) {
+    // procps has these three, curio does not: its usual message and status 1
+    if (longopt && (strstart(&arg, "cgroup") || strstart(&arg, "ns")))
+      return;
+    if (longopt) pgrep_usage_error("unrecognized option '--%.*s'", arg,
+      strcspn(arg, "="));
+    else pgrep_usage_error("invalid option -- '%.*s'", arg, 1);
+  }
+}
+
 // process match filter for top/ps/pgrep: Return 0 to discard, nonzero to keep
 static int shared_match_process(long long *slot)
 {
@@ -566,6 +610,7 @@ static int ps_match_process(long long *slot)
 // top shows its rows in the procps layout; these are its state
 static int top_accum, top_forest;
 static char *tree_prefix; // drawn before the command of a row (ps, top)
+static int ps_env; // BSD letter e: the environment follows the command
 static char top_scale; // -e: k m g t p e, or 0 for "m, then as needed"
 
 static int top_mode(void)
@@ -638,6 +683,28 @@ static char *string_field(struct procpid *tb, struct ofields *field)
       snprintf(buf, 260, "%s%s", tree_prefix, tmp);
       out = buf;
     }
+    // ps e appends the environment of the process to the command
+    if (ps_env && which==PS_ARGS && !top_mode()) {
+      static char *envbuf;
+      off_t len = 0;
+      char path[48], *env;
+
+      sprintf(path, "/proc/%lld/environ", *slot);
+      if ((env = readfileat(AT_FDCWD, path, 0, &len)) && len>0) {
+        int i = strlen(out);
+
+        free(envbuf);
+        envbuf = xmalloc(i+len+2);
+        memcpy(envbuf, out, i);
+        envbuf[i++] = ' ';
+        memcpy(envbuf+i, env, len);
+        for (; len && !env[len-1]; len--);
+        envbuf[i+len] = 0;
+        for (; len--; ) if (!envbuf[i+len]) envbuf[i+len] = ' ';
+        out = envbuf;
+      }
+      free(env);
+    }
     // procps shows no wait channel as "-" and cuts the name to the column
     if (which==PS_WCHAN && !top_mode()) {
       if (!strcmp(out, "0")) out = "-";
@@ -674,6 +741,13 @@ static char *string_field(struct procpid *tb, struct ofields *field)
     else if (which==PS_TIME_ && top_accum)
       ll += slot[SLOT_cutime]+slot[SLOT_cstime];
     seconds = ll/j;
+
+    // BSD formats show minutes (without limit) and seconds
+    if (which==PS_TIME && field->bsd) {
+      sprintf(out, "%ld:%02ld", (long)(seconds/60), (long)(seconds%60));
+
+      return out;
+    }
 
     // Output days-hours:mins:secs, skipping non-required fields with zero
     // TIME has 3 required fields, ETIME has 2. (Posix!) TIME+ is from top
@@ -784,7 +858,7 @@ static void show_ps(void *p)
     abslen = abs(field->len);
     sign = field->len<0 ? -1 : 1;
     olen = (TT.tty) ? utf8len(out) : strlen(out);
-    if ((field->which<=PS_BIT || FLAG(w)) && olen>abslen) {
+    if ((field->which<=PS_BIT || FLAG(w) || field->bsd) && olen>abslen) {
       // overflow but remember by how much
       extra += olen-abslen;
       abslen = olen;
@@ -1248,10 +1322,11 @@ static char *parse_ko(void *data, char *type, int length)
       if (!j) s = typos[i].name;
       // posix requires alternate names for some fields
       else if (-1==(k = stridx((char []){PS_NI, PS_SCH, PS_ELAPSED, PS__CPU,
-        PS_VSZ, PS_USER, PS_TID, PS__MEM, PS_TTY, PS_START, 0}, i))) continue;
+        PS_VSZ, PS_USER, PS_TID, PS__MEM, PS_TTY, PS_START, PS_TIME, 0}, i)))
+        continue;
       else
         s = ((char *[]){"NICE", "SCHED", "ETIME", "PCPU", "VSIZE", "UNAME",
-          "LWP", "PMEM", "TT", "START_TIME"})[k];
+          "LWP", "PMEM", "TT", "START_TIME", "CPUTIME"})[k];
 
       if (!strncasecmp(type, s, end-type) && strlen(s)==end-type) break;
     }
@@ -1311,8 +1386,8 @@ static char *parse_rest(void *data, char *str, int len)
 {
   struct ps_ptr_len *pl = (struct ps_ptr_len *)data;
   long *ll = pl->ptr;
-  char *end;
-  int num = 0;
+  char *end, *name = 0;
+  int num = 0, namelen = 0;
 
   // Allocate next chunk of data
   if (!(15&pl->len))
@@ -1334,9 +1409,16 @@ static char *parse_rest(void *data, char *str, int len)
       return 0;
     }
   } else if (pl==&TT.tt) {
+    // -t ? is the processes without a terminal
+    if (len==1 && *str=='?') {
+      ll[pl->len++] = 0;
+
+      return 0;
+    }
     // -t pts = 12,pts/12 tty = /dev/tty2,tty2,S0
     if (!num) {
       if (strstart(&str, strcpy(toybuf, "/dev/"))) len -= 5;
+      name = str, namelen = len;
       if (strstart(&str, "pts/")) {
         len -= 4;
         num++;
@@ -1348,8 +1430,16 @@ static char *parse_rest(void *data, char *str, int len)
       end = toybuf + sprintf(toybuf, "/dev/%s", num ? "pts/" : "tty");
       memcpy(end, str, len);
       end[len] = 0;
-      // an unknown terminal is not an error, it just matches nothing
-      ll[pl->len++] = stat(toybuf, &st) ? (long)-1 : st.st_rdev;
+      // ps refuses an unknown terminal, pgrep and pkill match nothing
+      if (stat(toybuf, &st)) {
+        // any other device name, such as -t /dev/null
+        if (name) sprintf(toybuf, "/dev/%.*s", namelen, name);
+        if (!name || stat(toybuf, &st)) {
+          if (toys.which->name[1]=='s') ps_usage_error("TTY could not be found");
+          st.st_rdev = -1;
+        }
+      }
+      ll[pl->len++] = st.st_rdev;
 
       return 0;
     }
@@ -1441,13 +1531,22 @@ static struct procpid **collate(int count, struct dirtree *dt)
 }
 
 // ps -o accepts FIELD lists separated by commas or spaces, convert in place
-// (titles after = may contain spaces, those lists are left alone).
+// (titles after = may contain spaces, those lists are left alone). A blank
+// next to a comma, or an empty name between two commas, is an error.
 static void space_list(struct arg_list *arg)
 {
   for (; arg; arg = arg->next) {
-    char *from = arg->arg, *to = from;
+    char *from = arg->arg, *to = from, *end;
     int sep = 1;
 
+    for (end = from; ; from = end+1) {
+      end = from+strcspn(from, ",");
+      if (isspace(*from) || (end>from && isspace(end[-1]))
+          || (end==from && *end && (from==arg->arg || end[1])))
+        ps_usage_error("improper format list");
+      if (!*end) break;
+    }
+    from = arg->arg;
     if (strchr(from, '=')) continue;
     for (; *from; from++) {
       if (*from==' ' || *from=='\t' || *from==',') {
@@ -1479,14 +1578,17 @@ static void add_selection(struct ps_ptr_len *pl, long id)
   ((long *)pl->ptr)[pl->len++] = id;
 }
 
-// Header line without trailing blanks (the last column is left justified)
+// Header line without trailing blanks (the last column is left justified).
+// --cols and COLUMNS cut the rows but not the header.
+static int hdr_nocut;
+
 static void show_header(void)
 {
   char *end;
 
   if (FLAG(h)) return;
   for (end = toybuf+strlen(toybuf); end>toybuf && end[-1]==' '; ) *--end = 0;
-  printf("%.*s\n", TT.width, toybuf);
+  printf("%.*s\n", hdr_nocut ? (int)strlen(toybuf) : (int)TT.width, toybuf);
 }
 
 // parse command line arguments (ala -k -o) with a comma separated FIELD list
@@ -1523,18 +1625,18 @@ void ps_main(void)
 {
   char **arg;
   struct dirtree *dt;
-  char *not_o, bsd_fmt = 0;
-  int i, bsd = 0, bsd_a = 0, bsd_x = 0, bsd_c = 0, forest = 0;
+  char *not_o, *cols, *bstat, bsd_fmt = 0;
+  int i, bsd = 0, bsd_a = 0, bsd_x = 0, bsd_c = 0, forest = 0, bsdtime = 0, wide;
 
+  if (FLAG(V)) {
+    show_version();
+
+    return;
+  }
   common_setup();
 
   if (FLAG(L)) toys.optflags |= FLAG_T;
   if (FLAG(forest)) forest++;
-
-  // If we can't query terminal size pad to 80 but do -w
-  TT.width = 80;
-  if (!isatty(1) || !terminal_size(&TT.width, 0)) toys.optflags |= FLAG_w;
-  if (FLAG(w)) TT.width = 99999;
 
   // parse command line options other than -o
   comma_args(TT.ps.P, &TT.PP, "bad -P", parse_rest);
@@ -1560,26 +1662,62 @@ void ps_main(void)
     for (; *s; s++) {
       if (*s=='a') bsd_a++;
       else if (*s=='x') bsd_x++;
-      else if (*s=='u') bsd_fmt = 'u';
-      else if (*s=='l') bsd_fmt = 'l';
-      else if (*s=='j') bsd_fmt = 'j';
+      else if (strchr("ulj", *s)) {
+        if (bsd_fmt && bsd_fmt!=*s) ps_usage_error("conflicting format options");
+        bsd_fmt = *s;
+      }
       else if (*s=='c') bsd_c++;
       else if (*s=='h') toys.optflags |= FLAG_h;
       else if (*s=='n') toys.optflags |= FLAG_n;
       else if (*s=='w') toys.optflags |= FLAG_w;
       else if (*s=='A') toys.optflags |= FLAG_A;
       else if (*s=='f') forest++;
-      else if (strchr("erTmHL", *s)) continue;
+      else if (*s=='e') ps_env++;
+      else if (strchr("rTmHL", *s)) continue;
       else if (strchr("oOp", *s)) {
         if (!*++arg) error_exit("bad %s", s-1);
         if (*s=='p') {
           if (parse_rest(&TT.pp, *arg, strlen(*arg))) error_exit("bad %s",*arg);
         } else arg_append(*s=='o' ? &TT.ps.o : &TT.ps.O, *arg);
         break;
-      } else error_exit("bad %s", *arg);
+      } else ps_usage_error("unsupported option (BSD syntax)");
     }
     bsd++;
   }
+
+  // One format only: -f, -l and -F combine with each other, not with BSD
+  // formats; -l and -F do not take -o. -y needs -l (or a BSD format).
+  if ((bsd_fmt && (FLAG(f) || FLAG(l) || FLAG(F)))
+      || (TT.ps.o && (FLAG(l) || FLAG(F))))
+    ps_usage_error("conflicting format options");
+  if (FLAG(y)) {
+    if (TT.ps.o)
+      ps_usage_error("can not use output modifiers with user-defined output");
+    if (!FLAG(l) && !bsd)
+      ps_usage_error("modifier -y without format -l makes no sense");
+  }
+
+  // If we can't query terminal size pad to 80 but do -w
+  wide = FLAG(w);
+  TT.width = 80;
+  if (!isatty(1) || !terminal_size(&TT.width, 0)) toys.optflags |= FLAG_w;
+  if (FLAG(w)) TT.width = 99999;
+
+  // --cols, --columns and --width cut the lines, so does $COLUMNS when the
+  // output is not a terminal (but not when w was given)
+  if (!(cols = TT.ps.cols ? : TT.ps.columns ? : TT.ps.width)
+      && !wide && !isatty(1) && (cols = getenv("COLUMNS")) && !isdigit(*cols))
+    cols = 0;
+  if (cols) {
+    char *end;
+    long n = strtol(cols, &end, 10);
+
+    if (n<1 || *end || end==cols) {
+      if (TT.ps.cols || TT.ps.columns || TT.ps.width)
+        ps_usage_error("number of columns must follow --cols, --width, or --columns");
+    } else TT.width = n, hdr_nocut++;
+  }
+
   if (bsd_a && bsd_x) toys.optflags |= FLAG_A;
   else if (bsd_a) TT.bsdtty = 1, toys.optflags |= FLAG_A;
   else if (bsd_x) add_selection(&TT.uu, geteuid());
@@ -1599,22 +1737,28 @@ void ps_main(void)
   space_list(TT.ps.o);
   space_list(TT.ps.O);
 
-  // Figure out which fields to display
+  // Figure out which fields to display. BSD letters next to -f, -F or -j
+  // (not -l) add STAT, and the BSD formats show TIME as M:SS.
+  bsdtime = bsd && !TT.ps.o && !FLAG(l);
+  bstat = bsdtime && !bsd_fmt ? "STAT," : "";
   not_o = "%sTTY,TIME,CMD";
   if (bsd_fmt=='u')
-    not_o = "USER,%s%%CPU,%%MEM,VSZ,RSS,TTY,STAT,START,TIME,ARGS=COMMAND";
+    not_o = "USER:8,%s%%CPU:4,%%MEM:4,VSZ:6,RSS:5,TTY,STAT,START,TIME,ARGS=COMMAND";
   if (bsd_fmt=='l') not_o = "F,UID,%sPPID,PRI,NI,VSZ,RSS,WCHAN,STAT,TTY,TIME,ARGS=COMMAND";
   if (bsd_fmt=='j') not_o = "PPID,%sPGID,SID,TTY,TPGID,STAT,UID,TIME,ARGS=COMMAND";
   if (!bsd_fmt && bsd) not_o = "%sTTY,STAT,TIME,ARGS=COMMAND";
-  if (FLAG(j)) not_o = "%sPGID,SID,TTY,TIME,CMD";
-  if (FLAG(f) && FLAG(l))
-    not_o = "F,S,USER:8=UID,%sPPID,C:2,PRI,NI,ADDR:4,SZ,WCHAN:6,START=STIME,TTY,TIME,ARGS=CMD";
-  else if (FLAG(f))
+  if (FLAG(j)) sprintf(not_o = toybuf+128, "%%sPGID,SID,TTY,%sTIME,%s", bstat,
+    *bstat ? "ARGS=COMMAND" : "CMD");
+  if (FLAG(l))
+    sprintf(not_o = toybuf+128, "%sS,%s,%%sPPID,C:2,PRI,NI,%s,SZ,WCHAN:6,%s%sTTY,TIME,%s",
+      FLAG(y) ? "" : "F,", FLAG(f)||FLAG(F) ? "USER:8=UID" : "UID",
+      FLAG(y) ? "RSS:5" : "ADDR:4", FLAG(F) ? FLAG(y) ? "PSR," : "RSS:5,PSR,"
+      : "", FLAG(f)||FLAG(F) ? "START=STIME," : "",
+      FLAG(f)||FLAG(F) ? "ARGS=CMD" : "CMD");
+  else if (FLAG(f)||FLAG(F))
     sprintf(not_o = toybuf+128,
-      "USER:8=UID,%%sPPID,%s,START=STIME,TTY,TIME,ARGS=CMD",
-      FLAG(T) ? "TCNT" : "C:2");
-  else if (FLAG(l))
-    not_o = "F,S,UID,%sPPID,C:2,PRI,NI,ADDR:4,SZ,WCHAN:6,TTY,TIME,CMD";
+      "USER:8=UID,%%sPPID,%s,%sSTART=STIME,TTY,%sTIME,ARGS=CMD",
+      FLAG(T) ? "TCNT" : "C:2", FLAG(F) ? "SZ,RSS:5,PSR," : "", bstat);
   else if (CFG_IS_ANDROID) sprintf(not_o = toybuf+128,
     "USER,%%sPPID,VSIZE:10,RSS,WCHAN:10,ADDR:10,S,%s",FLAG(T) ? "CMD" : "NAME");
   sprintf(toybuf, not_o, FLAG(T) ? "PID,TID," : "PID,");
@@ -1623,6 +1767,18 @@ void ps_main(void)
   if (FLAG(Z)) default_ko("LABEL", &TT.fields, 0, 0);
   TT.gnuo = !!TT.ps.o;
   default_ko(toybuf, &TT.fields, "bad -o", TT.ps.o);
+
+  // The BSD formats show STAT 4 wide and TIME as M:SS, 6 wide
+  if (bsdtime && TT.fields) {
+    struct ofields *field = TT.fields;
+
+    do {
+      if (field->which==PS_TIME || field->which==PS_STAT) {
+        field->bsd = 1;
+        field->len = field->which==PS_TIME ? 6 : -4;
+      }
+    } while ((field = field->next) != TT.fields);
+  }
 
   TT.gnuo = 1;
   if (TT.ps.O) {
@@ -2578,8 +2734,13 @@ void pgrep_main(void)
 
   // -SIGNAL (found by pkill_prescan) and --signal give the signal, -L too
   if (TT.pgrep.sig) TT.pgrep.L = TT.pgrep.sig;
-  if (TT.pgrep.L && 0>(TT.pgrep.signal = sig_to_num(TT.pgrep.L)))
-    error_exit("bad -L '%s'", TT.pgrep.L);
+  if (TT.pgrep.L && 0>(TT.pgrep.signal = sig_to_num(TT.pgrep.L))) {
+    fprintf(stderr, "Unknown signal \"%s\".\nUsage: %s [options] <pattern>\n"
+      "See %s --help or %s(1).\n", TT.pgrep.L, toys.which->name,
+      toys.which->name, toys.which->name);
+    toys.exitval = 2;
+    xexit();
+  }
   if (FLAG(H) && !TT.pgrep.signal) TT.pgrep.signal = SIGTERM;
   if (FLAG(A)) {
     long long pid = getppid();
@@ -2682,6 +2843,8 @@ void pkill_prescan(char **argv)
 
 void pkill_main(void)
 {
+  // pgrep -v negates the match, pkill has no such option
+  if (FLAG(v)) pgrep_usage_error("invalid option -- '%.*s'", "v", 1);
   if (pkill_sig) TT.pgrep.sig = pkill_sig;
   if (!TT.pgrep.sig && !TT.pgrep.L) TT.pgrep.signal = SIGTERM;
   pgrep_main();

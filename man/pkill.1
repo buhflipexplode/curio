@@ -7,7 +7,7 @@
 .Nd send a signal to processes by name and other attributes
 .Sh SYNOPSIS
 .Nm
-.Op Fl AcefHinovVx
+.Op Fl AcefHinoVx
 .Op Fl Ar signal | Fl l Ar signal | Fl \-signal Ar signal
 .Op Fl d Ar delimiter
 .Op Fl \-env Ar name Ns Op = Ns Ar value ...
@@ -87,7 +87,6 @@ Other options select the processes:
 .Fl i ,
 .Fl n ,
 .Fl o ,
-.Fl v ,
 .Fl x ,
 .Fl F ,
 .Fl G ,
@@ -110,7 +109,6 @@ The long names of those options are accepted:
 .Fl \-full ,
 .Fl \-group ,
 .Fl \-ignore-case ,
-.Fl \-inverse ,
 .Fl \-newest ,
 .Fl \-oldest ,
 .Fl \-parent ,
@@ -121,6 +119,23 @@ The long names of those options are accepted:
 .Fl \-terminal
 and
 .Fl \-uid .
+.Pp
+Unlike
+.Xr pgrep 1 ,
+.Nm
+has no
+.Fl v :
+it is an invalid option.
+An invalid option is written to the standard error as
+.Ql pkill: invalid option \-\- 'v'
+(or
+.Ql pkill: unrecognized option '\-\-name'
+for a long one), two lines of usage and exit status 2.
+A signal that is not known with
+.Fl \-signal
+is written as
+.Ql Unknown signal "NAME". ,
+with the same usage, and exit status 2.
 .Sh EXIT STATUS
 .Bl -tag -width Ds -compact
 .It 0

@@ -28,3 +28,33 @@ rm -f toybox.pidof-$$.test.script pidof-$$.test pid.txt fifo
 
 # pidof (unlike killall) will match itself.
 testcmd "pidof pidof" "pidof > /dev/null && echo found" "found\n" "" ""
+
+# several processes, highest PID first, -S, -s, -q, -o
+ln -s "$(which sleep)" pidofsl
+(PATH=$PWD:$PATH pidofsl 6 & echo $! > pid1.txt)
+(PATH=$PWD:$PATH pidofsl 6 & echo $! > pid2.txt)
+p1=$(cat pid1.txt); p2=$(cat pid2.txt)
+hi=$p1; lo=$p2; [ $p2 -gt $p1 ] && hi=$p2 && lo=$p1
+testing "highest PID first" "pidof pidofsl" "$hi $lo\n" "" ""
+testing "-S" "pidof -S, pidofsl" "$hi,$lo\n" "" ""
+testing "-S with blanks" "pidof -S ' - ' pidofsl" "$hi - $lo\n" "" ""
+testing "-s" "pidof -s pidofsl" "$hi\n" "" ""
+testing "-o" "pidof -o $hi pidofsl" "$lo\n" "" ""
+testing "-o %PPID" "pidof -o %PPID pidofsl" "$hi $lo\n" "" ""
+testing "-q" "pidof -q pidofsl; echo rc=\$?; pidof -q nosuchprocess_x; echo rc=\$?" "rc=0\nrc=1\n" "" ""
+testing "path of a link to the executable" "pidof \$PWD/pidofsl" "$hi $lo\n" "" ""
+testing "path with another directory" "pidof /nonexistent/pidofsl" "$hi $lo\n" "" ""
+testing "path of another program" "pidof /nonexistent/pidofsl2; echo rc=\$?" "rc=1\n" "" ""
+kill $p1 $p2; rm -f pidofsl pid1.txt pid2.txt
+
+# a script is found by -x under its own name, not when run by "sh script"
+printf '#!%s\nread i < fifo2\n' "$(which sh)" > scriptof.sh
+chmod a+x scriptof.sh; mkfifo fifo2
+(./scriptof.sh & echo $! > pid.txt)
+(sh scriptof.sh & echo $! > pid2.txt)
+sleep 0.2
+pid=$(cat pid.txt)
+testing "-x script by name" "pidof -x scriptof.sh" "$pid\n" "" ""
+testing "-x script by path" "pidof -x ./scriptof.sh" "$pid\n" "" ""
+testing "-x script, other path" "pidof -x /nonexistent/scriptof.sh; echo rc=\$?" "rc=1\n" "" ""
+kill $pid $(cat pid2.txt); rm -f scriptof.sh fifo2 pid.txt pid2.txt

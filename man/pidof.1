@@ -7,23 +7,43 @@
 .Nd find the process IDs of programs
 .Sh SYNOPSIS
 .Nm
-.Op Fl sx
+.Op Fl cqsx
 .Op Fl o Ar pid ...
+.Op Fl S Ar separator
 .Op Ar name ...
 .Sh DESCRIPTION
 The
 .Nm
 utility prints the IDs of the processes that run the programs with the given
-names, on one line, separated by spaces.
+names, on one line, separated by spaces, the highest ID first.
+.Pp
+A name without a slash is the name of the command (the first word of the
+command line, without its directory) or the name of the file of the program.
+A name with a slash is the path of the file of the program, the first word of
+the command line equal to it, or a first word without a directory that is the
+last part of the path.
 .Pp
 The options are as follows:
 .Bl -tag -width Ds
+.It Fl c
+Leave out the processes that have another root directory.
 .It Fl o Ar pid
 Omit this process, or the list of the processes separated by commas.
+.Ql %PPID
+is the parent of
+.Nm .
+.It Fl q
+Print nothing; only the exit status tells whether a process was found.
+.It Fl S Ar separator
+Separate the IDs with this text in place of a space.
 .It Fl s
 Single shot: print only one ID.
 .It Fl x
-Match also shell scripts that run with the name.
+Match also shell scripts that run with the name: a script that was started as
+its own file, so that the process has the name of the script.
+A script given to the shell as an argument is not found.
+.It Fl t , Fl w
+Accepted and have no effect.
 .El
 .Sh EXIT STATUS
 The utility exits 0 if at least one process was found, and 1 if none was.
@@ -37,9 +57,8 @@ The
 .Nm
 utility is not part of POSIX.
 .Sh DIFFERENCES
-The GNU or sysvinit program has more options, such as
-.Fl c ,
-.Fl n
-and
-.Fl q .
-curio does not.
+The GNU or sysvinit program lists threads with
+.Fl t
+and kernel threads with
+.Fl w ;
+curio accepts both and lists neither.

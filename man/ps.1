@@ -7,7 +7,8 @@
 .Nd report the status of processes
 .Sh SYNOPSIS
 .Nm
-.Op Fl AacdefHhjLlMmnTwxZ
+.Op Fl AacdeFfHhjLlMmnTVwxyZ
+.Op Fl \-cols Ar columns
 .Op Fl C Ar commands
 .Op Fl G Ar groups
 .Op Fl g Ar groups
@@ -99,6 +100,26 @@ is the start time as
 for a process that started today, and as
 .Ql MonDD
 for an older one.
+.It Fl F
+The extra full listing: the fields of
+.Fl f
+with
+.Cm SZ ,
+.Cm RSS
+and
+.Cm PSR
+after
+.Cm C .
+Combined with
+.Fl l
+the line has the fields of
+.Fl l
+with
+.Cm RSS
+and
+.Cm PSR
+after
+.Cm WCHAN .
 .It Fl j
 The jobs format: process, group and session IDs, the terminal, the time and
 the command.
@@ -119,6 +140,18 @@ the line has the form of
 of the procps program: the user name,
 .Cm STIME
 and the arguments of the command.
+.It Fl y
+Only with
+.Fl l :
+leave out the
+.Cm F
+column and print the resident size,
+.Cm RSS ,
+in place of
+.Cm ADDR .
+Without
+.Fl l ,
+and without a BSD style format, this is an error.
 .It Fl O Ar fields
 Add the fields to the default ones.
 .It Fl o Ar fields
@@ -178,6 +211,18 @@ Measure the widths of the fields in advance.
 Print user and group IDs as numbers.
 .It Fl w
 Do not truncate the fields to the width of the terminal.
+.It Fl \-cols Ar columns , Fl \-columns Ar columns , Fl \-width Ar columns
+Cut the lines after this number of columns; the line of titles is not cut.
+The variable
+.Ev COLUMNS
+does the same when the output is not a terminal.
+The letter
+.Cm w
+and the option
+.Fl w
+turn the cut off, but not these options.
+.It Fl V
+Print the version of curio, and stop.
 .It Cm c
 In the BSD form: print the name of the command, and not the line.
 .It Cm u
@@ -187,7 +232,40 @@ the start time.
 .Pp
 The letter
 .Cm e
-of the BSD form is accepted and ignored.
+of the BSD form prints the environment of the process after the command.
+.Pp
+Letters of the BSD form next to
+.Fl f ,
+.Fl F
+or
+.Fl j
+(as in
+.Ql ps -ef ww )
+add the column
+.Cm STAT
+before
+.Cm TIME .
+The BSD formats
+.Pq Ql ps w , ps u , ps l , ps j , ps -ef ww
+print
+.Cm TIME
+as minutes and seconds, with the minutes not limited
+.Pq Ql 62:05 ,
+in a column six characters wide.
+The letters change nothing with
+.Fl l ,
+with
+.Fl o ,
+or when they are given as
+.Fl w .
+.Pp
+.Fl o
+accepts
+.Cm cputime
+as another name of
+.Cm time .
+A blank next to a comma in the list, or an empty name between two commas, is
+an error.
 .Pp
 The default fields are
 .Cm PID ,
@@ -197,6 +275,22 @@ and
 .Cm CMD .
 .Sh EXIT STATUS
 .Ex -std
+.Pp
+The errors in the options and the lists are written to the standard error as
+.Ql error: message ,
+a blank line and two lines of usage,
+as the procps program does in its own words.
+The messages are
+.Ql unknown gnu long option ,
+.Ql unsupported SysV option ,
+.Ql unsupported option (BSD syntax) ,
+.Ql TTY could not be found ,
+.Ql improper format list ,
+.Ql conflicting format options ,
+.Ql can not use output modifiers with user-defined output ,
+.Ql modifier \-y without format \-l makes no sense
+and
+.Ql number of columns must follow \-\-cols, \-\-width, or \-\-columns .
 .Sh EXAMPLES
 .Bd -literal -offset indent
 $ ps aux
@@ -230,10 +324,14 @@ and
 The other options are extensions, taken from the program of the procps tools
 and from BSD.
 .Sh DIFFERENCES
-The options
-.Fl F
-and
-.Fl y
-are not accepted, and
-.Ql ps -ef ww
-does not have the form of the procps program.
+The column
+.Cm ADDR
+of
+.Fl l
+is four characters wide and right aligned, and the priorities of
+.Ql ps l
+are not those of the procps program.
+.Fl \-cols
+cuts the lines at the number of columns, where the procps program in most cases
+cuts them at twice that number.
+The usage text of an error is curio's own and short.
