@@ -30,6 +30,12 @@ use the second one for the rest.
 .It Fl g Ar goal , Fl \-goal Ns = Ns Ar goal
 Aim at lines of this width.
 The default is 93 percent of the maximum width.
+Without
+.Fl w
+the maximum width is
+.Ar goal
+plus 10.
+A goal larger than the maximum width is an error.
 .It Fl p Ar prefix , Fl \-prefix Ns = Ns Ar prefix
 Reformat only the lines that start with
 .Ar prefix ,
@@ -63,8 +69,9 @@ The
 utility is not part of POSIX.
 .Sh DIFFERENCES
 curio breaks lines with a cost model fitted to the output of the GNU program.
-It is not the algorithm of the GNU program, and a few paragraphs are wrapped
-differently.
+It is not the algorithm of the GNU program.
+Plain text is wrapped the same way in nearly every paragraph; a part of the
+paragraphs with sentence ends and commas is wrapped differently.
 The GNU option
 .Fl \-split-only
 and the other long names above are accepted.

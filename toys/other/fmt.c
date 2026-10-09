@@ -50,6 +50,19 @@ static struct {
   int err;
 } F;
 
+// Extra cost (half units) of a last line that is one word of L columns, for
+// L = 0 to 80; longer words cost nothing. 2*(98.203/L^0.572 - 7.194), fitted.
+static const unsigned char fmt_short[81] = {0,
+  182, 118, 90, 74, 64, 56, 50, 45, 42, 38,
+  35, 33, 31, 29, 27, 26, 24, 23, 22, 21,
+  20, 19, 18, 18, 17, 16, 15, 15, 14, 14,
+  13, 13, 12, 12, 11, 11, 11, 10, 10, 9,
+  9, 9, 8, 8, 8, 8, 7, 7, 7, 7,
+  6, 6, 6, 6, 5, 5, 5, 5, 5, 4,
+  4, 4, 4, 4, 4, 3, 3, 3, 3, 3,
+  3, 3, 2, 2, 2, 2, 2, 2, 2, 2
+};
+
 static int strwidth_(char *s, int len)
 {
   int w = 0;
@@ -177,11 +190,12 @@ static void flush_paragraph(void)
     // Fill from the end: best[j] is the cost of setting words j.. and
     // flen[j] the length of the first line of that setting. Costs are in
     // half units. A line costs the square of its distance to the goal width
-    // plus half the square of the difference to the next line (not for the
-    // line before the last one), a last line of one word costs a flat
-    // amount. Breaks after a sentence end are favoured, breaks after the
-    // first word of a sentence or before its last word are not. The
-    // constants were fitted to the output of the reference program.
+    // plus a fixed amount for the line, and half the square of the
+    // difference to the next line (not for the line before the last one).
+    // A last line of one word costs more, the shorter the word. Breaks after
+    // a sentence end (or a comma) are favoured, breaks after the first word
+    // of a sentence or before its last word are not. The constants were
+    // fitted to the output of the reference program.
     long *flen = xmalloc((n+1)*sizeof(long));
     char *se = xmalloc(n+1);
 
@@ -198,12 +212,15 @@ static void flush_paragraph(void)
 
         len += F.wlen[i-1]+(i-1 > j ? strlen(gap_after(i-2)) : 0);
         if (len > maxlen && i > j+1) break;
-        if (i == n) c = i-j < 2 ? 50 : 0;
-        else {
-          c = 2*(F.goal-len)*(F.goal-len);
+        if (i == n) {
+          c = 98;
+          if (i-j < 2 && F.wlen[j] < 81) c += fmt_short[F.wlen[j]];
+        } else {
+          c = 2*(F.goal-len)*(F.goal-len)+98;
           if (from[i] != n) c += (len-flen[i])*(len-flen[i]);
-          if (se[i-1]) c -= 40;
-          if (i == 1 || se[i-2]) c += 128;
+          if (se[i-1]) c -= 54;
+          else if (F.words[i-1][strlen(F.words[i-1])-1] == ',') c -= 40;
+          if (i > 1 && se[i-2]) c += 100;
           if (se[i] && i != n-1) c += 50;
         }
         c += best[i];
@@ -332,7 +349,7 @@ void fmt_main(void)
     {"tagged-paragraph", 0, 0, 't'}, {"prefix", 1, 0, 'p'},
     {"version", 0, 0, 'V'}, {0, 0, 0, 0}
   };
-  int c, i, goal_given = 0;
+  int c, i, goal_given = 0, width_given = 0;
   char **argv = toys.argv, *e;
 
   F.width = 75;
@@ -344,6 +361,7 @@ void fmt_main(void)
       toys.exitval = 1;
       return;
     }
+    width_given = 1;
     argv[1] = argv[0];
     argv++;
     toys.optc--;
@@ -359,6 +377,7 @@ void fmt_main(void)
           toys.exitval = 1;
           return;
         }
+        width_given = 1;
         break;
       case 'g':
         F.goal = strtol(optarg, &e, 10);
@@ -381,11 +400,16 @@ void fmt_main(void)
         return;
     }
   }
+  // -g alone sets the width to the goal plus 10
   if (!goal_given) F.goal = F.width*187/200;
-  if (F.goal > F.width) {
-    fprintf(stderr, "fmt: invalid width: '%ld'\n", F.goal);
-    toys.exitval = 1;
-    return;
+  else {
+    if (F.goal > F.width) {
+      fprintf(stderr, "fmt: invalid width: '%ld': %s\n", F.goal,
+              strerror(EOVERFLOW));
+      toys.exitval = 1;
+      return;
+    }
+    if (!width_given) F.width = F.goal+10;
   }
   if (F.width < 1) F.width = 1;
 
