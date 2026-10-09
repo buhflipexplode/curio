@@ -7,7 +7,7 @@
  * Note: setting a 2 year date is 50 years back/forward from today,
  * not posix's hardwired magic dates.
 
-USE_DATE(NEWTOY(date, ">1(debug)(rfc-3339):f:(file)d:(date)D:I(iso-8601):;r:(reference)s:(set)u(utc)(universal)R(rfc-email)[!dr]", TOYFLAG_BIN))
+USE_DATE(NEWTOY(date, "(debug)(rfc-3339):f:(file)d:(date)D:I(iso-8601):;r:(reference)s:(set)u(utc)(universal)R(rfc-email)[!dr]", TOYFLAG_BIN))
 
 config DATE
   bool "date"
@@ -26,8 +26,7 @@ config DATE
     --rfc-3339=date|seconds|ns	RFC 3339 format
     -s DATE	Set the system clock to DATE.
     -u	Use UTC instead of current timezone
-    --debug	Describe how DATE was read (to stderr; only @SECONDS is
-		analysed, other strings get the time zone and result lines)
+    --debug	Describe how DATE was read, and the result (to stderr)
 
     Supported input formats:
 
@@ -36,7 +35,7 @@ config DATE
     YYYY-MM-DD [hh:mm[:ss]]   ISO 8601
     hh:mm[:ss]                24-hour time today
     Jan 2 2020, 2 Jan 2020    month names, also 01/02/2020 and 20200102
-    now yesterday tomorrow noon midnight, weekday names (Mon, next monday)
+    now yesterday tomorrow, weekday names (Mon, next monday, third friday)
     +1 day, 3 weeks ago, next month   relative to the rest of the string
 
     All input formats can be followed by fractional seconds, and/or a UTC
@@ -73,16 +72,80 @@ GLOBALS(
   unsigned nano;
 )
 
+// For --debug: the globals of lib/getdate.c
+extern int gd_debug, gd_utc;
+extern char *gd_tzstr;
+
+// --debug: what was done, as "date: ..." lines on stderr
+static void debug_line(char *fmt, ...)
+{
+  va_list va;
+
+  fputs("date: ", stderr);
+  va_start(va, fmt);
+  vfprintf(stderr, fmt, va);
+  va_end(va);
+  fputc('\n', stderr);
+}
+
+// The time as the zone of the string (TZ="...") or the local zone has it
+static void debug_time(time_t t, int local)
+{
+  struct tm tm;
+  char off[16] = "UTC", *old = NULL;
+  int swap = local && gd_tzstr;
+
+  if (swap) {
+    if ((old = getenv("TZ"))) old = xstrdup(old);
+    setenv("TZ", gd_tzstr, 1);
+    tzset();
+  }
+  if (local) {
+    long z;
+
+    localtime_r(&t, &tm);
+    z = tm.tm_gmtoff<0 ? -tm.tm_gmtoff : tm.tm_gmtoff;
+    sprintf(off, "UTC%c%02ld", tm.tm_gmtoff<0 ? '-' : '+', z/3600);
+    if (z%3600) sprintf(off+strlen(off), ":%02ld", z%3600/60);
+  } else gmtime_r(&t, &tm);
+  if (swap) {
+    if (old) setenv("TZ", old, 1);
+    else unsetenv("TZ");
+    tzset();
+    free(old);
+  }
+  debug_line("final: (Y-M-D) %d-%02d-%02d %02d:%02d:%02d (%s)",
+    tm.tm_year+1900, tm.tm_mon+1, tm.tm_mday, tm.tm_hour, tm.tm_min,
+    tm.tm_sec, off);
+}
+
+// --debug, after the date was read: the zone, the result and the format
+static void debug_final(char *format_string, time_t t, int dated)
+{
+  if (dated) {
+    char *e = gd_tzstr ? gd_tzstr : getenv("TZ");
+
+    debug_line("timezone: %s", FLAG(u) ? "Universal Time" : e
+      ? xmprintf("TZ=\"%s\" environment value", e) : "system default");
+    debug_line("final: %lld.%09u (epoch-seconds)", (long long)t, TT.nano);
+    debug_time(t, 0);
+    debug_time(t, 1);
+  }
+  debug_line("output format: %s", quote_name(format_string, Q_LOCALE));
+}
+
 // Handles any leading `TZ="blah" ` in the input string.
 static void parse_date(char *str, time_t *t, int gnu)
 {
-  char *new_tz = NULL, *old_tz QUIET, *s = str;
+  char *new_tz = NULL, *old_tz QUIET, *s = str, *q = NULL;
+  struct timespec ts;
   int i = 0;
 
+  gd_tzstr = NULL;
   if (!strncmp(str, "TZ=\"", 4)) {
     // Extract the time zone and skip any whitespace.
     new_tz = str+4;
-    if (!(str = strchr(new_tz, '"'))) xvali_date(0, s);
+    if (!(q = str = strchr(new_tz, '"'))) xvali_date(0, s);
     *str++ = 0;
     while (isspace(*str)) str++;
 
@@ -90,10 +153,21 @@ static void parse_date(char *str, time_t *t, int gnu)
     old_tz = getenv("TZ");
     setenv("TZ", new_tz, 1);
     tzset();
+    gd_tzstr = xstrdup(new_tz);
   }
-  time(t);
-  if (gnu && (i = parse_gnudate(str, t, &TT.nano))==-2) xvali_date(0, str);
-  if (!gnu || i) xparsedate(str, t, &TT.nano, 1);
+
+  // The time is kept to the nanosecond for a string with no date or time
+  clock_gettime(CLOCK_REALTIME, &ts);
+  *t = ts.tv_sec;
+  TT.nano = ts.tv_nsec;
+  if (gnu) i = parse_gnudate(str, t, &TT.nano);
+  if (q) *q = '"';
+  if (i==-2) xvali_date(0, s);
+  if (!gnu || i) {
+    xparsedate(str, t, &TT.nano, 1);
+    if (gnu && gd_debug)
+      debug_line("parsed with the formats of the old numeric forms");
+  }
   if (new_tz) {
     if (old_tz) setenv("TZ", old_tz, 1);
     else unsetenv("TZ");
@@ -144,41 +218,15 @@ static void puts_time(char *fmt, struct tm *tm)
   xputc('\n');
 }
 
-// --debug: what was done, as "date: ..." lines on stderr
-static void debug_line(char *fmt, ...)
-{
-  va_list va;
-
-  fputs("date: ", stderr);
-  va_start(va, fmt);
-  vfprintf(stderr, fmt, va);
-  va_end(va);
-  fputc('\n', stderr);
-}
-
-static void debug_time(time_t t, int local)
-{
-  struct tm tm;
-  char off[16] = "UTC";
-
-  if (local) {
-    long z;
-
-    localtime_r(&t, &tm);
-    z = tm.tm_gmtoff<0 ? -tm.tm_gmtoff : tm.tm_gmtoff;
-    sprintf(off, "UTC%c%02ld", tm.tm_gmtoff<0 ? '-' : '+', z/3600);
-    if (z%3600) sprintf(off+strlen(off), ":%02ld", z%3600/60);
-  } else gmtime_r(&t, &tm);
-  debug_line("final: (Y-M-D) %04d-%02d-%02d %02d:%02d:%02d (%s)",
-    tm.tm_year+1900, tm.tm_mon+1, tm.tm_mday, tm.tm_hour, tm.tm_min,
-    tm.tm_sec, off);
-}
-
 void date_main(void)
 {
   char *setdate = *toys.optargs, *format_string = "%a %b %e %H:%M:%S %Z %Y",
     *tz = NULL;
   time_t t;
+
+  if (toys.optc>1)
+    error_exit("extra operand %s", quote_name(toys.optargs[1], Q_LOCALE));
+  if (FLAG(debug)) gd_debug = 1;
 
   if (FLAG(I)) {
     char *iso_formats[] = {"%F","%FT%H%:z","%FT%R%:z","%FT%T%:z","%FT%T,%N%:z"};
@@ -192,6 +240,7 @@ void date_main(void)
     tz = getenv("TZ");
     setenv("TZ", "UTC", 1);
     tzset();
+    gd_utc = 1;
   }
 
   if (FLAG(R)) format_string = xstrdup("%a, %d %b %Y %H:%M:%S %z");
@@ -219,6 +268,7 @@ void date_main(void)
       line[strcspn(line, "\n")] = 0;
       if (!*line) continue;
       parse_date(line, &t, 1);
+      if (FLAG(debug)) debug_final(format_string, t, 1);
       puts_time(xstrdup(format_string), localtime(&t));
     }
     free(line);
@@ -273,30 +323,7 @@ void date_main(void)
     if (settimeofday(&tv, NULL) < 0) perror_msg("cannot set date");
   }
 
-  if (FLAG(debug)) {
-    char *lq = "'", *rq = "'", *e = getenv("TZ");
-
-    if (locale_is_utf8()) lq = "\xe2\x80\x98", rq = "\xe2\x80\x99";
-    if (TT.d) {
-      char *d = TT.d;
-      long long secs;
-
-      while (isspace(*d)) d++;
-      if (*d=='@' && sscanf(d, "@%lld", &secs)==1) {
-        debug_line("parsed number of seconds part: number of seconds: %lld",
-          secs);
-        debug_line("input timezone: '@timespec' - always UTC");
-      }
-    }
-    if (TT.d) {
-      debug_line("timezone: %s", FLAG(u) ? "Universal Time" : e
-        ? xmprintf("TZ=\"%s\" environment value", e) : "system default");
-      debug_line("final: %lld.%09u (epoch-seconds)", (long long)t, TT.nano);
-      debug_time(t, 0);
-      debug_time(t, 1);
-    }
-    debug_line("output format: %s%s%s", lq, format_string, rq);
-  }
+  if (FLAG(debug)) debug_final(format_string, t, !!TT.d);
 
   puts_time(format_string, localtime(&t));
 

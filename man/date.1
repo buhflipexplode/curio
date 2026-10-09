@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: 0BSD
-.Dd November 25, 2026
+.Dd November 27, 2026
 .Dt DATE 1
 .Os
 .Sh NAME
@@ -36,10 +36,12 @@ The options are as follows:
 .It Fl \-debug
 Print to the standard error how the date was read, then print the result as
 usual.
-For a date of the form
-.Ql @ Ns Ar seconds
-every step is shown; for other strings the lines show the time zone, the
-result and the output format, but not how the string was split.
+Each part of the string is shown in the order it was read
+.Pq Ql parsed date part ,
+then the time zone of the input, the starting time, the relative items as they
+are applied, and, for a date that does not exist, the fields that differ from
+what the system makes of them.
+The result, the time zone and the output format follow.
 .It Fl D Ar format
 The format that
 .Fl d
@@ -122,14 +124,21 @@ the ISO 8601 form; the time part is optional
 a time today, in 24 hour form
 .It Ql Jan 2 2020 , 2 Jan 2020 , 01/02/2020 , 20200102
 a date with month names, or with slashes, or in eight digits
-.It Ql now , yesterday , tomorrow , noon , midnight
+.It Ql now , yesterday , tomorrow
 words for times
-.It Ql Monday , next monday
+.It Ql Monday , next monday , third friday
 a day of the week
 (the words
 .Ql next ,
 .Ql last ,
-.Ql this
+.Ql this ,
+the ordinals
+.Ql first
+to
+.Ql twelfth
+(but not
+.Ql second ,
+which is the unit)
 and the names of the days are ignored when the string has a day of the month,
 as in
 .Ql 2020-01-01 next friday ,
@@ -143,7 +152,16 @@ A time zone can follow: a name such as
 .Ql UTC ,
 or an offset such as
 .Ql -0800 .
+A signed number right after a time is always a zone, so
+.Ql 12:00 +1 day
+is 12:00 at +01:00 plus one day.
 A fraction of a second can be added.
+The empty string is today at 00:00:00.
+The words
+.Ql noon
+and
+.Ql midnight
+are not known.
 A date that does not exist, like
 .Ql 2021-02-29 ,
 is an error.
@@ -213,6 +231,8 @@ The other options are extensions.
 .Sh DIFFERENCES
 With
 .Fl \-debug
-the program shows how a string was read only for
-.Ql @ Ns Ar seconds ;
-for other strings it prints the time zone, the result and the format.
+the lines follow those of the GNU program; the date
+.Ql @-1.5
+is read as -1.5 seconds (GNU shows -2.5), and the second of two parts of one
+kind, like two dates, is not shown.
+A second operand is an error: the message names it.
