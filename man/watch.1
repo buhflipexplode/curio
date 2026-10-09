@@ -27,6 +27,10 @@ unless
 .Fl x
 is given.
 A terminal is needed on the standard input.
+The screen is the alternate screen of the terminal, which is left when
+.Nm
+ends.
+The standard error of the command is shown with its standard output.
 .Pp
 The first line is a header.
 On its left is
@@ -36,6 +40,20 @@ and the time, as
 .Ql host: 09:42:24 .
 When the width of the screen is too small, the command on the left is cut, and
 in a locale with UTF-8 the cut ends with an ellipsis.
+The right part is left out when the screen is narrower than it.
+.Pp
+When the command has ended, the second line shows, at the right, how long it
+ran and its exit status, as
+.Ql in 0.302s (0) ,
+or
+.Ql in <0.001s (0)
+for less than a millisecond.
+The status of a command ended by a signal is 128 plus the number of the signal.
+The line is not shown with
+.Fl t .
+The output of the command begins on the third line, or on the first with
+.Fl t ,
+and a carriage return in it is ignored.
 .Pp
 The options are as follows:
 .Bl -tag -width Ds
@@ -95,5 +113,25 @@ The
 utility is not part of POSIX.
 .Sh DIFFERENCES
 curio, like the procps program, needs a terminal on the standard input.
-It does not draw the line of procps that tells how long the command took, as
-.Ql in 0.002s (0) .
+When there is none and the variable
+.Ev TERM
+is
+.Ql dumb ,
+it writes blanks for the whole screen, drawn from the size of the terminal or
+the variables
+.Ev LINES
+and
+.Ev COLUMNS
+(24 by 80 if unknown), then the header (unless
+.Fl t
+is given, or the screen has fewer than five lines) and a carriage return,
+and then the error.
+With any other value of
+.Ev TERM
+only the error is written.
+With
+.Fl e
+curio stops at once and prints
+.Ql Exit status N ;
+the procps program shows a line at the bottom of the screen and waits for a
+key.

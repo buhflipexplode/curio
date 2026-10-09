@@ -20,3 +20,11 @@ testing "no terminal" "watch -n 0.1 true 2>&1 </dev/null; echo rc=\$?" "watch: g
 testing "-r is a flag" "watch -r -n 0.1 true 2>&1 </dev/null; echo rc=\$?" "watch: getchar(): Inappropriate ioctl for device\nrc=1\n" "" ""
 
 testing "-h names the ignored options" "watch -h | grep -c 'accepted and ignored'" "1\n" "" ""
+
+# with TERM=dumb the screen is cleared (blanks) before the error about the terminal
+testing "dumb clear" "TERM=dumb LINES=3 COLUMNS=10 watch -t -g true 2>/dev/null </dev/null | tr ' \r' '_R'" "______________________________R" "" ""
+testing "dumb clear size" "TERM=dumb watch -t -g true 2>&1 </dev/null | head -n 1 | wc -c" "1970\n" "" ""
+testing "dumb clear bad size" "TERM=dumb LINES=-4 COLUMNS=abc watch -t -g true 2>/dev/null </dev/null | wc -c" "1921\n" "" ""
+testing "dumb clear title" "TERM=dumb LINES=5 COLUMNS=60 watch -n 2 -g true 2>/dev/null </dev/null | wc -c" "361\n" "" ""
+testing "dumb clear title text" "TERM=dumb LINES=5 COLUMNS=60 watch -n 2 -g true 2>/dev/null </dev/null | tail -c +301 | tr -d '\r' | sed 's/  *[^ ]*: [0-9][0-9]:[0-9][0-9]:[0-9][0-9]$//'; echo" "Every 2.0s: true\n" "" ""
+testing "dumb clear order" "TERM=dumb LINES=3 COLUMNS=10 watch -t -g true 2>&1 </dev/null | tail -c 49" "watch: getchar(): Inappropriate ioctl for device\n" "" ""
