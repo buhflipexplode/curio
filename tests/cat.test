@@ -53,3 +53,67 @@ testing "quote plain" "cat nofile_q 2>&1" "cat: nofile_q: No such file or direct
 testing "quote space" "cat 'a b' 2>&1" "cat: 'a b': No such file or directory\n" "" ""
 testing "quote C locale" "LC_ALL=C cat \$'caf\\303\\251' 2>&1" "cat: 'caf'\$'\\\\303\\\\251': No such file or directory\n" "" ""
 testing "quote utf8 locale" "LC_ALL=C.UTF-8 cat \$'caf\\303\\251' 2>&1" "cat: café: No such file or directory\n" "" ""
+
+# An input that is the output file would be read again as it is written, and
+# the file would grow without end.  The limit on the file size makes a cat
+# without the check stop instead of filling the disk.
+echo one > file1; echo two > file2; echo three > file3
+testing "input is output (append)" \
+        "(ulimit -f 64; cat file1 >> file1 2>err; echo \$?; cat err; cat file1)" \
+        "1\ncat: file1: input file is output file\none\n" "" ""
+testing "input is output (truncated first)" \
+        "(ulimit -f 64; cat file1 file1 > file1; echo \$?; wc -c < file1)" \
+        "0\n0\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "input is output, others go on" \
+        "(ulimit -f 64; cat file2 file1 file3 >> file1 2>err; echo \$?; cat err; cat file1)" \
+        "1\ncat: file1: input file is output file\none\ntwo\nthree\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "input is output, name is quoted" \
+        "(ulimit -f 64; cp file1 'a b'; cat 'a b' 2>&1 >> 'a b'; echo \$?; rm 'a b')" \
+        "cat: 'a b': input file is output file\n1\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "input is output, hard link" \
+        "(ulimit -f 64; ln file1 link1; cat link1 2>&1 >> file1; echo \$?; rm link1)" \
+        "cat: link1: input file is output file\n1\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "input is output, symlink" \
+        "(ulimit -f 64; ln -s file1 sym1; cat sym1 2>&1 >> file1; echo \$?; rm sym1)" \
+        "cat: sym1: input file is output file\n1\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "input is output, options" \
+        "(ulimit -f 64; for o in -n -v -A -s -b -u; do cat \$o file1 2>&1 >> file1; done; cat file1)" \
+        "cat: file1: input file is output file\ncat: file1: input file is output file\ncat: file1: input file is output file\ncat: file1: input file is output file\ncat: file1: input file is output file\ncat: file1: input file is output file\none\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "input is output, standard input" \
+        "(ulimit -f 64; cat - < file1 2>&1 >> file1; echo \$?; cat < file1 2>&1 >> file1; echo \$?)" \
+        "cat: -: input file is output file\n1\ncat: -: input file is output file\n1\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "input is output, standard input and a file" \
+        "(ulimit -f 64; cat - file2 < file1 2>&1 >> file1; echo \$?; cat file1)" \
+        "cat: -: input file is output file\n1\none\ntwo\n" "" ""
+testing "empty file is not output" \
+        "(ulimit -f 64; : > empty; cat empty >> empty; echo \$?; cat empty empty > empty; echo \$?; wc -c < empty; rm empty)" \
+        "0\n0\n0\n" "" ""
+# Writing at the start of an unappended output is safe, writing past the
+# input is not.
+printf 'aa\nbb\n' > file4
+testing "output position equal to input" \
+        "(ulimit -f 64; cat file4 1<>file4; echo \$?; cat file4)" \
+        "0\naa\nbb\n" "" ""
+testing "output position past input" \
+        "(ulimit -f 64; exec 3<>file4; read -r -u 3 x; cat file4 2>err >&3; echo \$?; cat err; cat file4)" \
+        "1\ncat: file4: input file is output file\naa\nbb\n" "" ""
+testing "output position at the input position" \
+        "(ulimit -f 64; exec 3<>file4 4<file4; read -r -u 3 x; read -r -u 4 x; cat - <&4 >&3; echo \$?; cat file4)" \
+        "0\naa\nbb\n" "" ""
+testing "output position behind the input" \
+        "(ulimit -f 64; exec 3<>file4 4<file4; read -r -u 4 x; cat - <&4 >&3; echo \$?; cat file4)" \
+        "0\nbb\nbb\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "other files with an output file" \
+        "cat file2 file3 >> file1; cat file1" "one\ntwo\nthree\n" "" ""
+echo one > file1; echo two > file2; echo three > file3
+testing "devices and pipes are not checked" \
+        "cat file1 > /dev/null && cat file1 | cat && echo ok" "one\nok\n" "" ""
+rm -f file1 file2 file3 file4

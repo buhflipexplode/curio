@@ -38,12 +38,40 @@ GLOBALS(
   int midline, blanks;
 )
 
+// True if reading this input would feed the output file back into itself.
+// The output must be a regular file with the same device and inode as the
+// input, and the output position (the end of the file when appending) must
+// lie beyond the input position: then every byte written is read again and
+// the file grows without end.  Writing at or behind the read position ends.
+static int input_is_output(int fd)
+{
+  struct stat in, out;
+  off_t ipos, opos;
+
+  if (fstat(fd, &in) || fstat(1, &out) || !S_ISREG(out.st_mode)
+      || in.st_dev != out.st_dev || in.st_ino != out.st_ino) return 0;
+  if (fcntl(1, F_GETFL)&O_APPEND) opos = out.st_size;
+  else opos = lseek(1, 0, SEEK_CUR);
+  ipos = lseek(fd, 0, SEEK_CUR);
+
+  return opos>=0 && ipos>=0 && opos>ipos;
+}
+
 static void do_cat(int fd, char *name)
 {
   int i, len, size = FLAG(u) ? 1 : sizeof(toybuf),
       showv = FLAG(v)||FLAG(e)||FLAG(t)||FLAG(A),
       showe = FLAG(E)||FLAG(e)||FLAG(A), showt = FLAG(T)||FLAG(t)||FLAG(A),
       number = FLAG(n)||FLAG(b), fancy = showv||showe||showt||number||FLAG(s);
+
+  if (input_is_output(fd)) {
+    char *q = quote_name(name, Q_NEEDED);
+
+    error_msg("%s: input file is output file", q);
+    free(q);
+
+    return;
+  }
 
   for(;;) {
     len = read(fd, toybuf, size);
