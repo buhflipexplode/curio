@@ -124,13 +124,20 @@ before; where a message text differs from before, it follows the GNU text.
 
 ``date``, ``touch -d``
     ``date -d`` and ``touch -d`` read the dates GNU date reads: ``now``,
-    ``yesterday``, ``tomorrow``, ``noon``, ``+1 month``, ``3 days ago``,
-    ``next friday``, ``Jan 2 2020``, ``January 2, 2020 3:04 PM``,
-    ``Thu, 02 Jan 2020 03:04:05 +0000``, ``01/02/2020``, ``20200102``, zone
-    names and offsets (``lib/getdate.c``). A date that doesn't exist
-    (``2021-02-29``) is an error instead of rolling over. The older
-    ``MMDDhhmm[[CC]YY]`` forms still work. Added ``-f``/``--file``, ``-R``,
-    ``--rfc-3339``, ``--reference``, ``--universal`` and ``%q``.
+    ``yesterday``, ``tomorrow``, ``+1 month``, ``3 days ago``,
+    ``next friday``, ``third friday``, ``Jan 2 2020``,
+    ``January 2, 2020 3:04 PM``, ``Thu, 02 Jan 2020 03:04:05 +0000``,
+    ``01/02/2020``, ``20200102``, zone names and offsets
+    (``lib/getdate.c``). A date that doesn't exist (``2021-02-29``) is an
+    error instead of rolling over. ``noon`` and ``midnight`` are not words
+    (as in GNU date), and ``second`` is the unit, not an ordinal. A signed
+    number right after a time is a zone (``12:00 +1 day`` is 12:00 at +01:00,
+    plus one day), a string with no date and no time keeps the nanoseconds of
+    the clock, ``-d ''`` is today at 00:00:00, and hours, minutes and seconds
+    are added as elapsed time. The older ``MMDDhhmm[[CC]YY]`` forms still
+    work. Added ``-f``/``--file``, ``-R``, ``--rfc-3339``, ``--reference``,
+    ``--universal`` and ``%q``. A second operand is an error
+    (``extra operand '+%m'``).
 
 ``sed``
     ``first~step``, ``addr,~N``, ``0,/re/``, ``/re/I`` and ``/re/M``; the
@@ -142,8 +149,19 @@ before; where a message text differs from before, it follows the GNU text.
     ``/dev/stderr``; status 2 for a missing input file; ``y`` with UTF-8
     characters; the long options ``--in-place``, ``--quiet``, ``--silent``,
     ``--expression``, ``--file``, ``--regexp-extended``, ``--separate``,
-    ``--null-data`` and ``--line-length``; ``-u``, ``-b`` and ``--posix`` are
-    accepted without effect.
+    ``--null-data`` and ``--line-length``; ``-u`` and ``-b`` are accepted
+    without effect. ``--debug`` prints the program as GNU lists it (the
+    compiled form), then for each cycle the input line, the pattern space,
+    every command that runs, the registers of the first match of an ``s``
+    (``MATCHED REGEX REGISTERS``), the hold space after ``g h H x`` and the end
+    of the cycle. ``--posix`` turns off the GNU extensions that can be told
+    apart: ``N`` on the last line deletes the pattern space without printing
+    it; the commands ``e F z v``, one-line ``a i c`` and the address forms
+    ``I M first~step addr,+N addr,~N`` are errors; in a BRE ``\+ \? \|`` and
+    the class letters (``\s \w \b \<`` and the like) are plain characters;
+    ``\U \L \u \l \E`` in the replacement are plain letters; and ``w
+    /dev/stdout`` writes to a file of that name. The messages and the
+    ``char N`` positions are GNU's.
 
 ``head``, ``tail``, ``tac``, ``wc``, ``od``, ``tr``
     ``head -n -N`` and ``-c -N`` (all but the last N), ``-z``; ``tail -q``,
@@ -190,22 +208,77 @@ Known differences from GNU
 * The character type follows the locale (see "Phase 3 additions (part 4)"):
   bytes with no locale, ``C`` or ``POSIX``, as GNU. GNU ``fmt`` counts bytes
   also in a UTF-8 locale, curio counts display columns there. GNU ``paste``
-  takes the bytes of ``-d`` as delimiters, curio takes the characters.
+  takes the bytes of ``-d`` as delimiters, curio takes the characters (an
+  invalid byte in the list is a delimiter of one byte). ``cut -n -b`` in a
+  UTF-8 locale treats bytes; GNU numbers characters.
+* Accidents of the GNU programs that are not copied: ``sed`` ``\U``, ``\L``,
+  ``\u`` and ``\l`` turn every byte above 127 into 0xFF in the C locale
+  (curio leaves the bytes), ``sed --debug`` prints such a byte as ``\o3777...``
+  (curio prints the byte), ``rev`` fails in the C locale on a byte above 127
+  (curio reverses bytes), ``expand`` leaves a tab unexpanded after an invalid
+  byte in UTF-8, ``ls -C`` puts no separator after a name with a control
+  character in a UTF-8 locale, ``watch`` stops a line at a byte above 127 in
+  the C locale, ``date -d @-1.5`` gives -2.5 (curio -1.5) and ``--cols`` of
+  ``ps`` may print rows up to twice the width.
+* ``--version`` prints curio's own line (``NAME (curio) 0.8.15``) and the
+  comparison suite lists those cases as accepted differences
+  (``cases/accepted.txt``).
 * Toybox resets ``SIGPIPE`` to the default in every applet.
-* ``sed --posix`` does nothing. ``sed --debug`` prints the program and the
-  trace of every cycle but not the "MATCHED REGEX REGISTERS" lines.
-* ``date --debug`` analyses ``@SECONDS`` fully; for other strings it prints
-  the time zone, result and format lines but not how the string was parsed.
+* ``sed --debug`` writes the bytes above 127 of the pattern space and of the
+  hold space as they are; GNU writes each as ``\o`` and a sign-extended
+  number (``\o37777777703``). GNU lists ``addr,+0`` and ``addr,~0`` as
+  ``[ADDR-NULL]`` and writes a NUL byte after the text of an ``e`` command in
+  the trace from the second cycle on; curio does neither. ``sed --posix`` does not
+  check ``l``, ``q``, ``Q`` and ``}`` for extra characters (GNU: "extra
+  characters after command") and keeps ``-s``, ``-i`` and ``-z``.
+* ``date --debug`` shows how the string was read as GNU does: one line for
+  each item (``parsed date part``, ``parsed time part``, ...), the starting
+  time, the relative items as they are applied, the errors (``unknown
+  word``, ``invalid date/time value`` with the fields that differ) and the
+  time zone, result and format lines. It differs from GNU in these points:
+  ``@-1.5`` is -1.5 (GNU shows -2.5); a second item of a kind that may come
+  once (two dates, two times) is not shown, the reading stops there; GNU
+  shows such an item with no text. A string that only the old
+  ``MMDDhhmm[[CC]YY]`` formats can read gets a line saying so after
+  ``parsing failed``. Forms GNU reads in another way (a number of one or two
+  digits alone as an hour, a comment in parentheses, a ``T`` apart from the
+  date, ``Jan 2021`` as a year) are read as before or rejected, and the
+  trace shows what curio did. Month names may be shortened to three letters
+  or more, GNU wants the full name or three letters. The zone names are the
+  few of the table in ``lib/getdate.c`` and the abbreviations of the zone in
+  use.
 * ``fmt`` breaks lines with a cost model fitted to GNU's output, not GNU's
-  own algorithm. On generated test text 99 percent of the plain paragraphs
-  and 85 percent of the paragraphs with sentences wrap as GNU does; the rest
-  would need GNU's exact cost function. ``watch`` needs a terminal on stdin
-  (as procps does) and does not draw the "in 0.002s (0)" line of procps.
+  own algorithm. On generated test text 99.8 to 100 percent of the plain
+  paragraphs wrap as GNU does (-w 20 to 150, -g, indented text). With
+  sentences the share is 75 to 96 percent, 89 percent for ordinary text
+  with commas and short sentences and 75 percent for long paragraphs: the
+  rules for breaks near sentence ends are only partly known.
+* ``watch`` needs a terminal on stdin (as procps does); with ``TERM=dumb`` it
+  first clears the screen with blanks and draws the header, as procps does,
+  and for any other ``TERM`` it only prints the error. It draws the "in
+  0.002s (0)" line, but with ``-e`` it stops at once with ``Exit status N``
+  and does not wait for a key under a footer line as procps does.
 * ``top`` uses ``-s`` for the sort column number (procps: secure mode) and
   ``-w`` needs a number. The TIME+ column is shown as ``M:SS.hh`` only.
-* ``ps -ef ww``, ``ps -F`` and ``ps -y`` are not the procps forms.
+* ``ps -l`` has an ``ADDR`` column four wide and right aligned (procps
+  aligns it differently, and its header does not line up with the rows),
+  ``ps l`` has other priority numbers, ``ps u`` and ``ps aux`` match the
+  procps columns only for ordinary names (``USER`` is cut at eight columns
+  with a ``+`` on a terminal, not when the output is piped), ``ps -l w`` and
+  ``ps -j w`` show the command name, not the command line. ``ps -f -j`` and
+  ``-F -j`` do not add ``PGID`` and ``SID``. ``ps --help`` is curio's help.
+  The usage text after an error is curio's own, short. The text of
+  the errors for ``-p``, ``-u`` and an unknown ``-o`` field is curio's.
+  ``--cols N`` cuts the rows at ``N`` columns, procps in most cases at
+  ``2*N``; the header is not cut.
 * ``pgrep`` and ``pkill`` have no ``--cgroup``, ``--ns`` and ``--nslist``;
-  ``pgrep -w`` is accepted without effect.
+  ``pgrep -w`` is accepted without effect. The usage text that they write
+  after an invalid option is curio's own, short (an unknown ``--cgroup``,
+  ``--ns`` or ``--nslist`` gets curio's usual message and exit status 1).
+  ``pkill`` has no ``-v``; ``pkill -l`` and ``-Q`` are curio's (procps does
+  not know them).
+* ``pidof -t`` and ``-w`` are accepted without effect (threads and kernel
+  threads are not listed); an unknown option gets curio's usual message.
 * ``md5sum -b`` is GNU's binary marker, not "brief" as in earlier curio.
 * Column widths of ``ls -C -w N`` and ``-x -w N`` at the exact fit follow GNU
   on all widths of a set of generated names, except for names of mixed
@@ -225,7 +298,7 @@ Rewritten or extended, with GNU options and messages:
 
 * process tools: ``killall``, ``uptime``, ``w``, ``pwdx``, ``pmap`` (``-x -X
   -XX -d -q -p -A``), ``vmstat``, ``sysctl``, ``watch``, ``top`` (``-c -S -i
-  -E -e -U -w -1 -V``), ``pgrep``/``pkill`` (``-F -r``, ``-v`` over selectors
+  -E -e -U -w -1 -V``), ``pgrep``/``pkill`` (``-F -r``, ``pgrep -v`` over selectors
   and pattern, ``-g`` is the process group).
 * ``ls`` (``-Q -I --hide -B --si -v --sort=version --time --time-style``,
   GNU columns with tabs), ``du`` (``-B -S -t -0 -X --exclude --time
@@ -267,20 +340,27 @@ marked [man].
 * ``watch`` shows ``Every Ns: COMMAND`` on the left and ``host: HH:MM:SS`` on
   the right of the first line (the command is cut, with an ellipsis in a
   UTF-8 locale). ``-r`` is a flag. [man]
-* ``fmt`` chooses the breaks with the squared distance to 93.5 percent of the
-  width, half the squared difference to the next line, a fixed cost for a
-  one word last line and the sentence rules (break after a sentence end,
-  not after its first word or before its last).
-* ``date -d`` ignores ``next``, ``last`` and weekday words when the string
-  has a day of the month, finds a weekday before it adds relative items, and
-  rejects two weekday words. ``--debug`` is accepted (see above). [man]
+* ``fmt`` chooses the breaks with the squared distance of each line to 93.5
+  percent of the width (integer division), a fixed cost per line, half the
+  squared difference to the next line (not for the line before the last), an
+  extra cost for a last line of one short word and the sentence rules (a
+  break after a sentence end or a comma is favoured, a break after the first
+  word of a sentence or before its last word is not). ``-g`` alone sets the
+  width to the goal plus 10; a goal larger than the width is the error
+  ``invalid width: 'N': Value too large for defined data type`` with status
+  1.
+* ``date -d`` ignores ``next``, ``last``, the ordinals ``first`` to
+  ``twelfth`` and weekday words when the string has a day of the month, finds
+  a weekday before it adds relative items, and rejects two weekday words.
+  ``--debug`` is accepted (see above). [man]
 * ``sed --debug`` and ``-l N`` / ``--line-length=N``. [man]
 * ``ps --forest`` (and the BSD letter ``f``) draws `` \_ `` lines, ``-H``
   indents by two spaces per level, ``-l`` has the ``F S UID PID PPID C PRI NI
   ADDR SZ WCHAN TTY TIME CMD`` columns (``PRI`` is the priority plus 60),
   ``-lf`` and ``-f`` have the procps layout (``UID`` 8 wide, ``STIME`` as
   ``HH:MM`` or ``MonDD``). [man]
-* ``pgrep -t`` with an unknown terminal matches nothing and prints no error.
+* ``pgrep -t`` with an unknown terminal matches nothing and prints no error
+  (``ps -t`` with one is an error, see "Phase 3 additions (part 4)").
   ``pkill`` takes ``-SIGNAL`` (a number or a name in capitals) anywhere on
   the command line, ``--signal SIGNAL``, ``-e`` (``NAME killed (pid N)``),
   ``-c``, ``-q VALUE``, ``-H``, ``-O SECONDS``, ``-A``, ``--env`` and ``-V``;
@@ -341,14 +421,112 @@ environment themselves.
   counts an invalid byte as one character, ``expand`` counts display columns
   and passes invalid bytes through (it stopped with an error at the first
   multibyte character), and ``expr match`` returns characters.
-* ``date --debug`` and ``watch`` use curly quotes and an ellipsis when the
-  locale libc loaded is UTF-8, not when the environment names one.
+* ``date --debug`` (the ``output format`` line), ``invalid date`` and
+  ``extra operand`` of ``date``, and ``watch`` use curly quotes and an
+  ellipsis when the locale libc loaded is UTF-8, not when the environment
+  names one.
 * ``file`` and ``pstree -U`` recognise and draw UTF-8 whatever the locale is.
 * The tests in ``tests/`` that need UTF-8 call ``utf8locale``; ``make tests``
   runs under ``LC_ALL=C``.
 * Not changed: ``awk``, ``sh`` and ``vi`` (not built by default) still decode
-  UTF-8 unconditionally. Names in error messages are not quoted for the
-  locale (GNU writes ``'caf\303\251'`` in the C locale).
+  UTF-8 unconditionally.
+
+Phase 3 additions (part 5)
+==========================
+
+Differences from GNU left open by the Phase 3 audit and fixed here.
+
+* Names in diagnostics are quoted by ``quote_name()`` (``lib/utf8.c``) the
+  way GNU quotes them. ``perror_msg_raw()`` and ``perror_exit_raw()``, which
+  most programs use for a file that cannot be opened (``cat``, ``wc``,
+  ``od``, ``cut``, ``cksum``, ``head``, ``tee``, ``xopen()``, ``dirtree``),
+  quote only when a shell would need it: ``cat: 'a b': No such file or
+  directory``, ``cat: nofile: ...``. ``ls``, ``rm``, ``cp`` and ``mv`` always
+  quote (``rm: cannot remove 'x': ...``, ``'a'$'\n''b'`` for a newline,
+  ``"a'b"`` for a quote). ``mkdir``, ``mktemp`` and ``date`` quote with the
+  locale's quotation marks (``'name'`` in the C locale, curly marks in a
+  UTF-8 locale, with C escapes inside). Bytes that the locale cannot print
+  and invalid bytes are written as octal, ``'caf'$'\303\251'`` in the C
+  locale and ``café`` in a UTF-8 locale. The other programs still print the
+  name raw.
+* ``ls --quoting-style=WORD`` takes ``literal``, ``escape``, ``c``,
+  ``locale``, ``shell``, ``shell-always``, ``shell-escape`` and
+  ``shell-escape-always``. ``ls`` orders names with ``strcoll()`` (the
+  locale's collation, bytes in the C locale; ``locale_init()`` now sets
+  ``LC_COLLATE``), and keeps the two bytes of a valid but unprintable
+  character such as U+0085 together.
+* ``printf`` converts ``\uHHHH`` and ``\UHHHHHHHH`` (in the format and in
+  ``%b``) to the character of the locale, and writes the escape back with
+  upper case digits when the locale has no such character; a surrogate or a
+  short escape is an error. ``printf %q`` quotes its argument for a shell.
+  ``echo -e`` has no ``\u`` escape any more: the text stays as written.
+* ``rev`` reverses characters in a multibyte locale and bytes elsewhere, keeps
+  NUL bytes and does not add a newline to a last line without one.
+* ``wc -w`` in a multibyte locale reads characters and takes U+00A0, U+2007
+  and U+202F as separators of words; a directory is counted (as nothing)
+  before its error is printed. ``expand`` counts a byte of a single byte
+  locale with the width of its character, ``expand -i`` and ``--initial``
+  expand only the tabs at the start of a line, ``od -c`` prints the printable
+  bytes above 127 of a single byte locale as themselves, and ``tr`` knows
+  ``[:print:]`` and ``[:graph:]`` and takes every class from the locale's
+  tables for the bytes above 127. ``tr`` with no operand, or with one operand
+  when translating, is an error as in GNU. ``paste`` has ``-z``,
+  ``--serial``, ``--delimiters``, ``--zero-terminated`` and names the file it
+  cannot open.
+
+``ps``, ``pgrep``, ``pkill`` and ``pidof``
+------------------------------------------
+
+``ps`` has the formats and the messages of procps ``ps`` where scripts depend
+on them:
+
+* ``-F`` is the full format with ``SZ``, ``RSS`` and ``PSR`` after ``C``
+  (``-F -l`` is ``F S UID PID PPID C PRI NI ADDR SZ WCHAN RSS PSR STIME TTY
+  TIME CMD``). ``-y`` is a modifier of ``-l``: it drops ``F`` and shows ``RSS``
+  in the place of ``ADDR``; ``-y`` without ``-l`` and without BSD letters is an
+  error. ``-V`` prints the version line, as ``--version``.
+* BSD letters next to ``-f``, ``-F`` or ``-j`` (``ps -ef ww``, ``ps -f a``,
+  ``ps -F x``) insert ``STAT`` before ``TIME``, and every format of BSD style
+  (``ps w``, ``ps -e w``, ``ps u``, ``ps l``, ``ps j``) shows ``TIME`` as
+  minutes and seconds (``0:03``, ``62:05``: minutes have no limit), six columns
+  wide. ``-l w``, ``-o ... ww`` and ``-ww`` change nothing. The BSD letter
+  ``e`` appends the environment of the process to the command (``ps ef``).
+  ``-o cputime`` is another name of ``time``.
+* ``--cols N``, ``--columns N`` and ``--width N`` cut the rows at ``N``
+  columns, as does ``COLUMNS`` when the output is not a terminal (``-w`` and
+  the BSD letter ``w`` win over ``COLUMNS``, not over ``--cols``). ``N`` must
+  be a number above zero.
+* ``-t`` takes ``?`` (the processes without a terminal) and device names
+  such as ``/dev/null``; a terminal that does not exist is an error.
+* Errors are written as procps does, on standard error, with exit status 1:
+  ``error: MESSAGE``, a blank line and two lines of usage (``Usage: ps
+  [options]`` and a reference to ``ps --help`` and ps(1)). The messages are
+  ``unknown gnu long option``, ``unsupported SysV option`` (an unknown short
+  option), ``unsupported option (BSD syntax)`` (an unknown BSD letter),
+  ``TTY could not be found``, ``improper format list`` (a blank next to a
+  comma, an empty name between commas or a blank at the start of a ``-o``
+  list), ``conflicting format options`` (two formats: ``-f u``, ``-l -o``,
+  ``u l``), ``can not use output modifiers with user-defined output``
+  (``-y -o``), ``modifier -y without format -l makes no sense`` and ``number of
+  columns must follow --cols, --width, or --columns``.
+
+``pkill`` rejects ``-v`` as an invalid option (exit status 2); ``pgrep -v``
+negates the match as before. ``pgrep`` and ``pkill`` write an unknown short
+option as ``NAME: invalid option -- 'X'`` and an unknown long option as
+``NAME: unrecognized option '--NAME'``, each followed by a blank line, two
+lines of usage and exit status 2; an unknown signal in ``--signal`` (or ``-L``) is
+``Unknown signal "NAME".`` with the same usage lines.
+
+``pidof`` lists the PIDs highest first, and the matching of a name follows
+procps: a name without a slash matches the command name (``argv[0]``
+without its directory) or the name of the executable file; a name with a
+slash matches the path of the executable file (the same file counts), an
+``argv[0]`` equal to it, or an ``argv[0]`` without a directory equal to its
+last component. With ``-x`` a script is also found by its own name, when the
+kernel named the process after it (it was started as ``./script`` and not
+as ``sh script``). ``-S SEP`` separates the PIDs with ``SEP``, ``-q`` writes
+nothing and only sets the exit status, ``-c`` skips processes with another
+root directory, and ``-o %PPID`` omits the parent of ``pidof``.
 
 Unchanged
 =========
