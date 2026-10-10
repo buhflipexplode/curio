@@ -100,6 +100,20 @@ before; where a message text differs from before, it follows the GNU text.
     ``cat`` on a device or a pipe copy as before. Without the check a file
     that is read and appended to at the same time grows without end.
 
+``id``, ``groups``, ``whoami``
+    A process whose effective ids differ from its real ids (a set-user-id
+    program, or one that called ``seteuid()``) keeps its effective ids: curio
+    used to give them up before ``id`` ran, so ``id -u`` printed the real user
+    ID. ``-u`` and ``-g`` print the effective ID and ``-r`` the real one.
+    Without options the line starts with the real ``uid=`` and ``gid=``, adds
+    ``euid=`` and ``egid=`` when they differ, and ``groups=`` starts with the
+    effective group. ``-G`` prints the real group, the effective group when it
+    is another, then the others, each once (``-r`` does not change it). An ID
+    that has no entry in the user or group database is printed as a number
+    (no ``(name)``); with ``-n`` it is a message ``cannot find name for user
+    ID N`` and exit status 1, and the number is printed. ``-n`` and ``-r``
+    without ``-u``, ``-g`` or ``-G`` are an error (exit status 1).
+
 ``ls``
     ``-R`` titles are the directory names as typed (``ls -R lib/`` prints
     ``lib/:``) and subdirectories are appended with one slash.
