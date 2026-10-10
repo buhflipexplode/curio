@@ -21,3 +21,81 @@ testing "-u root" "id -u root" "0\n" "" ""
 testing "-nu root" "id -nu root" "root\n" "" ""
 testing "no-such-user" "id no-such-user 2>/dev/null ; echo \$?" "1\n" "" ""
 testing "2147483647" "id 2147483647 2>/dev/null ; echo \$?" "1\n" "" ""
+
+# -n and -r only make sense with -u, -g or -G.
+testing "-n alone" "id -n 2>&1; echo \$?" \
+  "id: printing only names or real IDs requires -u, -g, or -G\n1\n" "" ""
+testing "-r alone" "id -r 2>&1; echo \$?" \
+  "id: printing only names or real IDs requires -u, -g, or -G\n1\n" "" ""
+testing "-nr alone" "id -nr 2>&1; echo \$?" \
+  "id: printing only names or real IDs requires -u, -g, or -G\n1\n" "" ""
+testing "-ur is -u without a user operand" "[ \"\$(id -ur)\" = \"\$(id -u)\" ] && echo ok" \
+  "ok\n" "" ""
+
+# A process whose effective ids are not its real ids (a program that is set-user-id,
+# or one that called seteuid): -u and -g print the effective id, -r the real
+# one. This needs root and python3 to make such a process. The ids have no
+# entries in the user and group databases (4242, 4343, 4444 are assumed free
+# on the system); the real ids are root's.
+withids()
+{
+  python3 -c 'import os, sys
+ruid, euid, rgid, egid, groups = sys.argv[1:6]
+os.setgroups([int(g) for g in groups.split(",") if g])
+os.setresgid(int(rgid), int(egid), int(egid))
+os.setresuid(int(ruid), int(euid), int(euid))
+os.execvp(sys.argv[6], sys.argv[6:])' "$@"
+}
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-u effective" "withids 0 4242 0 4343 4444 id -u" "4242\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-g effective" "withids 0 4242 0 4343 4444 id -g" "4343\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-ur real" "withids 0 4242 0 4343 4444 id -ur" "0\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-gr real" "withids 0 4242 0 4343 4444 id -gr" "0\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-unr real name" "withids 0 4242 0 4343 4444 id -unr" "root\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-un effective, no name" \
+  "withids 0 4242 0 4343 4444 id -un 2>&1; echo \$?" \
+  "id: cannot find name for user ID 4242\n4242\n1\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-gn effective, no name" \
+  "withids 0 4242 0 4343 4444 id -gn 2>&1; echo \$?" \
+  "id: cannot find name for group ID 4343\n4343\n1\n" "" ""
+# The real group, the effective group, then the others, without repeats.
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-G real, effective, others" \
+  "withids 0 4242 0 4343 4444,4343,0 id -G" "0 4343 4444\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-Gr is -G" "withids 0 4242 0 4343 4444 id -Gr" "0 4343 4444\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "-G, one group" "withids 0 4242 0 0 '' id -G" "0\n" "" ""
+# The default output: the real ids, then the effective ones when they differ,
+# and the groups with the effective group first.
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "default output, effective ids" \
+  "withids 0 4242 0 4343 4444 id | $CLEAN" \
+  "uid=0(root) gid=0(root) euid=4242 egid=4343 groups=4343,4444\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "default output, effective user only" \
+  "withids 0 4242 0 0 '' id | $CLEAN" \
+  "uid=0(root) gid=0(root) euid=4242 groups=0(root)\n" "" ""
+skipnot [ "$(id -u)" -eq 0 ]
+skipnot command -v python3
+testing "default output, ids without names" \
+  "withids 4242 4343 4444 4545 4646 id" \
+  "uid=4242 gid=4444 euid=4343 egid=4545 groups=4545,4646\n" "" ""

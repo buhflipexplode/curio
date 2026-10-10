@@ -6,10 +6,10 @@
  *
  * See http://opengroup.org/onlinepubs/9699919799/utilities/id.html
 
-USE_ID(NEWTOY(id, ">1"SKIP_TOYBOX_LSM_NONE("Z")"nGgru[!"SKIP_TOYBOX_LSM_NONE("Z")"Ggu]", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_MOREHELP(!CFG_TOYBOX_LSM_NONE)))
-USE_GROUPS(NEWTOY(groups, NULL, TOYFLAG_USR|TOYFLAG_BIN))
+USE_ID(NEWTOY(id, ">1"SKIP_TOYBOX_LSM_NONE("Z")"nGgru[!"SKIP_TOYBOX_LSM_NONE("Z")"Ggu]", TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_STAYROOT|TOYFLAG_MOREHELP(!CFG_TOYBOX_LSM_NONE)))
+USE_GROUPS(NEWTOY(groups, NULL, TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_STAYROOT))
 USE_LOGNAME(NEWTOY(logname, ">0", TOYFLAG_USR|TOYFLAG_BIN))
-USE_WHOAMI(OLDTOY(whoami, logname, TOYFLAG_USR|TOYFLAG_BIN))
+USE_WHOAMI(OLDTOY(whoami, logname, TOYFLAG_USR|TOYFLAG_BIN|TOYFLAG_STAYROOT))
 
 config ID
   bool "id"
@@ -59,25 +59,52 @@ GLOBALS(
   int is_groups;
 )
 
-static void showone(char *prefix, char *s, unsigned u, int done)
+// Name of a user or group id, or NULL if the id has no entry.
+static char *idname(int group, unsigned u)
 {
-  if (FLAG(n)) printf("%s%s", prefix, s);
-  else printf("%s%u", prefix, u);
+  if (group) {
+    struct group *gr = getgrgid(u);
+
+    return gr ? gr->gr_name : 0;
+  } else {
+    struct passwd *pw = getpwuid(u);
+
+    return pw ? pw->pw_name : 0;
+  }
+}
+
+// Print one id, as a number or with -n as a name. An id that has no name is
+// printed as a number and is an error with -n (the exit status is 1).
+static void showone(char *prefix, int group, unsigned u, int done)
+{
+  char *s = FLAG(n) ? idname(group, u) : 0;
+
+  if (s) printf("%s%s", prefix, s);
+  else {
+    if (FLAG(n)) {
+      error_msg("cannot find name for %s ID %u", group ? "group" : "user", u);
+      toys.exitval = 1;
+    }
+    printf("%s%u", prefix, u);
+  }
   if (done) {
     xputc('\n');
     xexit();
   }
 }
 
-static void showid(char *prefix, unsigned u, char *s)
+// Print an id as number(name), or only the number if it has no name.
+static void showid(char *prefix, int group, unsigned u)
 {
-  printf("%s%u(%s)", prefix, u, s);
+  char *s = idname(group, u);
+
+  if (s) printf("%s%u(%s)", prefix, u, s);
+  else printf("%s%u", prefix, u);
 }
 
 static void do_id(char *username)
 {
   struct passwd *pw;
-  struct group *grp;
   uid_t uid = getuid(), euid = geteuid();
   gid_t gid = getgid(), egid = getegid();
   gid_t *groups = (gid_t *)toybuf;
@@ -96,50 +123,33 @@ static void do_id(char *username)
     if (TT.is_groups) printf("%s : ", pw->pw_name);
   }
 
-  pw = xgetpwuid(FLAG(r) ? uid : euid);
-  if (FLAG(u)) showone("", pw->pw_name, pw->pw_uid, 1);
-
-  grp = xgetgrgid(FLAG(r) ? gid : egid);
-  if (FLAG(g)) showone("", grp->gr_name, grp->gr_gid, 1);
+  // The ids of the process need no entry in the user and group databases.
+  if (FLAG(u)) showone("", 0, FLAG(r) ? uid : euid, 1);
+  if (FLAG(g)) showone("", 1, FLAG(r) ? gid : egid, 1);
 
   ngroups = username ? getgrouplist(username, gid, groups, &i)
     : getgroups(i, groups);
   if (ngroups<0) perror_exit("getgroups");
 
+  // The real group, the effective group if it is another, then the others.
   if (FLAG(G)) {
-    showone("", grp->gr_name, grp->gr_gid, 0);
-    for (i = 0; i<ngroups; i++) {
-      if (groups[i] != egid) {
-        if ((grp=getgrgid(groups[i]))) showone(" ",grp->gr_name,grp->gr_gid,0);
-        else printf(" %u", groups[i]);
-      }
-    }
+    showone("", 1, gid, 0);
+    if (egid != gid) showone(" ", 1, egid, 0);
+    for (i = 0; i<ngroups; i++)
+      if (groups[i] != gid && groups[i] != egid) showone(" ", 1, groups[i], 0);
     xputc('\n');
     return;
   }
 
   if (!FLAG(Z)) {
-    showid("uid=", pw->pw_uid, pw->pw_name);
-    showid(" gid=", grp->gr_gid, grp->gr_name);
+    showid("uid=", 0, uid);
+    showid(" gid=", 1, gid);
+    if (uid != euid) showid(" euid=", 0, euid);
+    if (gid != egid) showid(" egid=", 1, egid);
 
-    if (!FLAG(r)) {
-      if (uid != euid) {
-        pw = xgetpwuid(euid);
-        showid(" euid=", pw->pw_uid, pw->pw_name);
-      }
-      if (gid != egid) {
-        grp = xgetgrgid(egid);
-        showid(" egid=", grp->gr_gid, grp->gr_name);
-      }
-    }
-
-    showid(" groups=", gid, grp->gr_name);
-    for (i = 0; i<ngroups; i++) {
-      if (groups[i] != egid) {
-        if ((grp=getgrgid(groups[i]))) showid(",", grp->gr_gid, grp->gr_name);
-        else printf(",%u", groups[i]);
-      }
-    }
+    showid(" groups=", 1, egid);
+    for (i = 0; i<ngroups; i++)
+      if (groups[i] != egid) showid(",", 1, groups[i]);
   }
 
   if (!CFG_TOYBOX_LSM_NONE) {
@@ -156,6 +166,9 @@ static void do_id(char *username)
 
 void id_main(void)
 {
+  if ((FLAG(n) || FLAG(r)) && !(FLAG(G) || FLAG(g) || FLAG(u)))
+    error_exit("printing only names or real IDs requires -u, -g, or -G");
+
   if (toys.optc) while(*toys.optargs) do_id(*toys.optargs++);
   else do_id(NULL);
 }
