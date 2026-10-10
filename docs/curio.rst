@@ -90,6 +90,15 @@ before; where a message text differs from before, it follows the GNU text.
 ``cat``
     ``-e``, ``-t`` and ``-A`` imply ``-v``, as ``-vE``, ``-vT`` and ``-vET``.
     Added ``-E``, ``-T``, ``-n``, ``-b``, ``-s`` and the long options.
+    An input that is the output file is refused with ``cat: NAME: input file
+    is output file`` and exit status 1, and ``cat`` goes on with the next
+    file. The input and the output must be the same file (device and inode)
+    and the output a regular file, and the output position, which is the end
+    of the file when it is opened for appending, must lie past the input
+    position. So ``cat f >> f`` and ``cat a f >> f`` are refused, while
+    ``cat f f > f`` (the shell has emptied ``f``), ``cat f 1<>f`` and a
+    ``cat`` on a device or a pipe copy as before. Without the check a file
+    that is read and appended to at the same time grows without end.
 
 ``ls``
     ``-R`` titles are the directory names as typed (``ls -R lib/`` prints

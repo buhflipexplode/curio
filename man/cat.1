@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: 0BSD
-.Dd November 25, 2026
+.Dd November 28, 2026
 .Dt CAT 1
 .Os
 .Sh NAME
@@ -66,6 +66,13 @@ An unreadable
 .Ar file
 is reported and the utility goes on with the next one, but the exit status
 is then non-zero.
+A
+.Ar file
+that is the output file is reported in the same way, as
+.Dq cat: file: input file is output file ,
+and is not copied.
+See
+.Sx DIFFERENCES .
 .Sh EXAMPLES
 Print two files one after the other:
 .Pp
@@ -102,3 +109,29 @@ as in the GNU program.
 The option
 .Fl u
 does not change the output; it only makes the copy slower.
+.Pp
+A
+.Ar file
+is refused when it is the same file as the standard output (the same device
+and inode, whichever name it has, with
+.Ql -
+for the standard input), the standard output is a regular file, and the
+position of the output is beyond the position of the input.
+The position of the output is the end of the file if it is open for
+appending.
+Without this check, a file that is read while the output is added to it would
+grow without end.
+So
+.Ql cat f >> f
+and
+.Ql cat a f >> f
+are refused.
+The command
+.Ql cat f f > f
+is not: the shell has emptied
+.Pa f
+before
+.Nm
+starts, and there is nothing to copy.
+An output that is a device, a pipe or a terminal is never checked.
+This is the behaviour of the GNU program, as measured from outside.
