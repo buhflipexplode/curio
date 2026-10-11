@@ -2,7 +2,7 @@
  *
  * Copyright 2012 Elie De Brauwer <eliedebrauwer@gmail.com>
  *
- * No support for PAM/securetty/selinux/login script/issue/utmp
+ * No support for PAM/securetty/selinux/login script/issue
  * Relies on libcrypt for hash calculation.
 
 USE_LOGIN(NEWTOY(login, ">1f:ph:", TOYFLAG_BIN|TOYFLAG_NEEDROOT))
@@ -33,6 +33,31 @@ static void login_timeout_handler(int sig __attribute__((unused)))
 {
   printf("\nLogin timed out after %d seconds.\n", TT.login_timeout);
   xexit();
+}
+
+static void record_utmp(struct passwd *pwd, int tty, const char *host)
+{
+  struct utmpx entry = {.ut_pid = getpid()}, *ep;
+  char *tn = ttyname(tty), *line;
+
+  if (!tn || !*tn) line = "unknown";
+  else if (!strncmp(tn, "/dev/", 5) && tn[5]) line = tn + 5;
+  else line = (*tn == '/') ? getbasename(tn) : tn;
+
+  setutxent();
+  while ((ep = getutxent()))
+    if (ep->ut_pid == entry.ut_pid && ep->ut_type >= INIT_PROCESS) break;
+  if (ep) entry = *ep;
+
+  entry.ut_type = USER_PROCESS;
+  entry.ut_pid = getpid();
+  entry.ut_tv.tv_sec = time(0);
+  entry.ut_tv.tv_usec = 0;
+  snprintf(entry.ut_user, sizeof(entry.ut_user), "%s", pwd->pw_name);
+  snprintf(entry.ut_line, sizeof(entry.ut_line), "%s", line);
+  if (host) snprintf(entry.ut_host, sizeof(entry.ut_host), "%s", host);
+  pututxline(&entry);
+  endutxent();
 }
 
 void login_main(void)
@@ -122,6 +147,7 @@ void login_main(void)
 
   if (fchown(tty, pwd->pw_uid, pwd->pw_gid) || fchmod(tty, 0600))
     printf("can't claim tty");
+  record_utmp(pwd, tty, TT.h);
   xsetuser(pwd);
   reset_env(pwd, !FLAG(p));
 
