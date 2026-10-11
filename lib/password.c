@@ -130,7 +130,7 @@ int update_password(char *filename, char *username, char *entry, int pos)
   long long ll = 0;
 
   // Open old filename ("r" won't let us lock) and get blocking lock
-  if (!(ofp = fopen(filename, "w+")) || 0>fcntl(fileno(ofp), F_SETLK, &lock)\
+  if (!(ofp = fopen(filename, "r+")) || 0>fcntl(fileno(ofp), F_SETLK, &lock)\
       || fstat(fileno(ofp), &st))
   {
     perror_msg_raw(filename);
@@ -153,33 +153,36 @@ int update_password(char *filename, char *username, char *entry, int pos)
     // find matching line
     oo = 0;
     start = end = chomp(line);
-    if (strncmp(line, username, len) || !(line[len] && line[len]!=':'))
+    if (!len || strncmp(line, username, len) || line[len] != ':')
       out = line;
     else {
       found++;
 
-    // Delete or replace whole line?
+      // Delete or replace whole line?
       if (!entry) out = 0;
       else if (strchr(entry, ':')) out = entry;
 
-      // Replace entry at pos
+      // Replace entry at field index pos (0-based colon-separated field)
       else {
-        for (;; pos--, start = ++end) {
+        int p = pos;
+        for (;;) {
           while (*end && *end != ':') end++;
-          if (!pos || !*end) break;
+          if (!p) break;
+          if (!*end) { p = -1; break; }
+          p--;
+          start = ++end;
         }
-        if (pos>=0) out = line;
-        else oo = out = xmprintf("%*s%s%s\n", (int)(start-line),line,entry,end);
+        if (p < 0) out = line;
+        else oo = out = xmprintf("%.*s%s%s", (int)(start-line), line, entry, end);
       }
     }
     if (out) {
       rc = dprintf(nfd, "%s\n", out);
-      free(out);
+      free(oo);
       if (rc<0) {
         perror_msg_raw(ff);
         goto free_storage;
       }
-      free(oo);
     }
   }
   free(line);

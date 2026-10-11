@@ -9,7 +9,7 @@ USE_LOGIN(NEWTOY(login, ">1f:ph:", TOYFLAG_BIN|TOYFLAG_NEEDROOT))
 
 config LOGIN
   bool "login"
-  default n
+  default y
   help
     usage: login [-p] [-h host] [-f USERNAME] [USERNAME]
 

@@ -12,7 +12,7 @@ USE_SULOGIN(NEWTOY(sulogin, "t#<0=0", TOYFLAG_SBIN|TOYFLAG_NEEDROOT))
 
 config SULOGIN
   bool "sulogin"
-  default n
+  default y
   help
     usage: sulogin [-t time] [tty]
 
@@ -43,6 +43,7 @@ static int validate_password(char *pwd)
     "(or type Control-D for normal startup):",
     *pass;
 
+  memset(&sa, 0, sizeof(sa));
   tcgetattr(0, &(TT.crntio));
   sa.sa_handler = timeout_handle;
 
@@ -60,6 +61,7 @@ static int validate_password(char *pwd)
   }
 
   pass = crypt(toybuf, pwd);
+  memset(toybuf, 0, sizeof(toybuf));
   ret = 1;
   if( pass && !strcmp(pass, pwd)) ret = 0;
 
@@ -69,7 +71,7 @@ static int validate_password(char *pwd)
 static void run_shell(char *shell)
 {
   snprintf(toybuf,sizeof(toybuf), "-%s", shell);
-  execl(shell, toybuf, NULL);
+  execl(shell, toybuf, (char *)0);
   error_exit("Failed to spawn shell");
 }
 

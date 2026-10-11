@@ -13,16 +13,17 @@ USE_IP(OLDTOY(iplink, ip, TOYFLAG_SBIN))
 USE_IP(OLDTOY(iproute, ip, TOYFLAG_SBIN))
 USE_IP(OLDTOY(iprule, ip, TOYFLAG_SBIN))
 USE_IP(OLDTOY(iptunnel, ip, TOYFLAG_SBIN))
+USE_IP(OLDTOY(ipneigh, ip, TOYFLAG_SBIN))
 
 config IP
   bool "ip"
-  default n
+  default y
   help
     usage: ip [ OPTIONS ] OBJECT { COMMAND }
 
-    Show / manipulate routing, devices, policy routing and tunnels.
+    Show / manipulate routing, devices, policy routing, neighbors and tunnels.
 
-    where OBJECT := {address | link | route | rule | tunnel}
+    where OBJECT := {address | link | neigh | route | rule | tunnel}
     OPTIONS := { -f[amily] { inet | inet6 | link } | -o[neline] }
 */
 #define FOR_ip
@@ -33,6 +34,7 @@ config IP
 #include <linux/if_arp.h>
 #include <linux/if_ether.h>
 #include <linux/if_tunnel.h>
+#include <linux/neighbour.h>
 #include <ifaddrs.h>
 #include <fnmatch.h>
 
@@ -2811,6 +2813,170 @@ static int iptunnel(char **argv)
 }
 
 // ===========================================================================
+// Neighbor table management (ip neigh)
+// ===========================================================================
+
+static const char *nud_state_str(uint16_t state)
+{
+  if (state & NUD_INCOMPLETE) return "INCOMPLETE";
+  if (state & NUD_REACHABLE) return "REACHABLE";
+  if (state & NUD_STALE) return "STALE";
+  if (state & NUD_DELAY) return "DELAY";
+  if (state & NUD_PROBE) return "PROBE";
+  if (state & NUD_FAILED) return "FAILED";
+  if (state & NUD_NOARP) return "NOARP";
+  if (state & NUD_PERMANENT) return "PERMANENT";
+  return "NONE";
+}
+
+static uint16_t parse_nud_state(const char *s)
+{
+  if (!strcasecmp(s, "permanent")) return NUD_PERMANENT;
+  if (!strcasecmp(s, "noarp")) return NUD_NOARP;
+  if (!strcasecmp(s, "reachable")) return NUD_REACHABLE;
+  if (!strcasecmp(s, "stale")) return NUD_STALE;
+  if (!strcasecmp(s, "none")) return NUD_NONE;
+  if (!strcasecmp(s, "incomplete")) return NUD_INCOMPLETE;
+  if (!strcasecmp(s, "delay")) return NUD_DELAY;
+  if (!strcasecmp(s, "probe")) return NUD_PROBE;
+  if (!strcasecmp(s, "failed")) return NUD_FAILED;
+  error_exit("invalid nud state '%s'", s);
+}
+
+static int display_neigh_info(struct nlmsghdr *mhdr, char **argv)
+{
+  struct ndmsg *ndm = NLMSG_DATA(mhdr);
+  struct rtattr *rta = RTM_RTA(ndm);
+  int len = mhdr->nlmsg_len - NLMSG_LENGTH(sizeof(*ndm));
+  void *dst = NULL, *lladdr = NULL;
+  int llalen = 0;
+  char ifname[IF_NAMESIZE], ipbuf[INET6_ADDRSTRLEN];
+  unsigned int devfilter = 0;
+
+  if (mhdr->nlmsg_type != RTM_NEWNEIGH && mhdr->nlmsg_type != RTM_DELNEIGH)
+    return 0;
+  if (TT.addressfamily && ndm->ndm_family != TT.addressfamily) return 0;
+
+  if (argv && *argv) {
+    char **p;
+    for (p = argv; *p; p++) {
+      if (!strcmp(*p, "dev") && p[1]) {
+        devfilter = get_ifaceindex(*++p, 1);
+      }
+    }
+    if (devfilter && (unsigned int)ndm->ndm_ifindex != devfilter) return 0;
+  }
+
+  for (; RTA_OK(rta, len); rta = RTA_NEXT(rta, len)) {
+    if (rta->rta_type == NDA_DST) dst = RTA_DATA(rta);
+    else if (rta->rta_type == NDA_LLADDR) {
+      lladdr = RTA_DATA(rta);
+      llalen = RTA_PAYLOAD(rta);
+    }
+  }
+  if (!dst) return 0;
+  if (!inet_ntop(ndm->ndm_family, dst, ipbuf, sizeof(ipbuf))) return 0;
+
+  printf("%s", ipbuf);
+  if (if_indextoname(ndm->ndm_ifindex, ifname)) printf(" dev %s", ifname);
+  if (lladdr && llalen > 0) {
+    unsigned char *b = lladdr;
+    int i;
+    printf(" lladdr ");
+    for (i = 0; i < llalen; i++) printf("%s%02x", i ? ":" : "", b[i]);
+  }
+  if (ndm->ndm_flags & NTF_ROUTER) printf(" router");
+  printf(" %s\n", nud_state_str(ndm->ndm_state));
+  return 0;
+}
+
+static int neigh_modify(int cmd, int flags, char **argv)
+{
+  struct {
+    struct nlmsghdr nlh;
+    struct ndmsg ndm;
+    char buf[256];
+  } req;
+  uint8_t af = TT.addressfamily ? TT.addressfamily : AF_UNSPEC;
+  unsigned char ipaddr[16], lladdr[32];
+  int has_ip = 0, has_ll = 0, llalen = 6;
+
+  memset(&req, 0, sizeof(req));
+  req.nlh.nlmsg_len = NLMSG_LENGTH(sizeof(struct ndmsg));
+  req.nlh.nlmsg_type = cmd;
+  req.nlh.nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK | flags;
+  req.ndm.ndm_state = NUD_PERMANENT;
+
+  for (; *argv; argv++) {
+    if (!strcmp(*argv, "dev")) {
+      if (!*++argv) error_exit("missing dev name");
+      req.ndm.ndm_ifindex = get_ifaceindex(*argv, 1);
+    } else if (!strcmp(*argv, "lladdr")) {
+      if (!*++argv) error_exit("missing lladdr");
+      fill_hwaddr(*argv, 6, lladdr);
+      has_ll = 1;
+    } else if (!strcmp(*argv, "nud")) {
+      if (!*++argv) error_exit("missing nud state");
+      req.ndm.ndm_state = parse_nud_state(*argv);
+    } else if (!strcmp(*argv, "to")) {
+      if (!*++argv) error_exit("missing address");
+      if (inet_pton(AF_INET, *argv, ipaddr) == 1) { af = AF_INET; has_ip = 4; }
+      else if (inet_pton(AF_INET6, *argv, ipaddr) == 1) { af = AF_INET6; has_ip = 16; }
+      else error_exit("invalid address '%s'", *argv);
+    } else if (!has_ip) {
+      if (inet_pton(AF_INET, *argv, ipaddr) == 1) { af = AF_INET; has_ip = 4; }
+      else if (inet_pton(AF_INET6, *argv, ipaddr) == 1) { af = AF_INET6; has_ip = 16; }
+      else error_exit("invalid argument '%s'", *argv);
+    } else error_exit("unknown argument '%s'", *argv);
+  }
+
+  if (!has_ip || !req.ndm.ndm_ifindex)
+    error_exit("ip neigh requires address and dev");
+  req.ndm.ndm_family = af;
+  add_string_to_rtattr(&req.nlh, sizeof(req), NDA_DST, (char *)ipaddr, has_ip);
+  if (has_ll)
+    add_string_to_rtattr(&req.nlh, sizeof(req), NDA_LLADDR, (char *)lladdr, llalen);
+
+  send_nlmesg(cmd, req.nlh.nlmsg_flags, af, &req, req.nlh.nlmsg_len);
+  return filter_nlmesg(NULL, NULL);
+}
+
+static int ipneigh(char **argv)
+{
+  struct arglist cmdlist[] = {
+    {"show", 0}, {"list", 0}, {"add", 1}, {"replace", 2},
+    {"change", 3}, {"delete", 4}, {"del", 4}, {NULL, -1}
+  };
+  int cmd = 0;
+
+  if (*argv) {
+    cmd = substring_to_idx(*argv, cmdlist);
+    if (cmd < 0) {
+      // Allow "ip neigh dev eth0" without explicit "show"
+      if (!strcmp(*argv, "dev") || !strcmp(*argv, "to")) cmd = 0;
+      else error_exit("unknown neigh command '%s'", *argv);
+    } else argv++;
+  }
+
+  if (cmd == 0) {
+    struct {
+      struct nlmsghdr nlh;
+      struct ndmsg ndm;
+    } req;
+    memset(&req, 0, sizeof(req));
+    req.nlh.nlmsg_len = NLMSG_LENGTH(sizeof(struct ndmsg));
+    req.nlh.nlmsg_type = RTM_GETNEIGH;
+    req.nlh.nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP;
+    req.ndm.ndm_family = TT.addressfamily ? TT.addressfamily : AF_UNSPEC;
+    send_nlmesg(RTM_GETNEIGH, req.nlh.nlmsg_flags, req.ndm.ndm_family, &req, req.nlh.nlmsg_len);
+    return filter_nlmesg(display_neigh_info, argv);
+  } else if (cmd == 1) return neigh_modify(RTM_NEWNEIGH, NLM_F_CREATE | NLM_F_EXCL, argv);
+  else if (cmd == 2) return neigh_modify(RTM_NEWNEIGH, NLM_F_CREATE | NLM_F_REPLACE, argv);
+  else if (cmd == 3) return neigh_modify(RTM_NEWNEIGH, NLM_F_REPLACE, argv);
+  else return neigh_modify(RTM_DELNEIGH, 0, argv);
+}
+
+// ===========================================================================
 // Common code, which is used for all ip options.
 // ===========================================================================
 
@@ -2865,7 +3031,7 @@ void ip_main(void)
 {
   char **optargv = toys.argv;
   int idx, isip = !(toys.which->name[2]); //1 -> if only ip
-  cmdobj ipcmd, cmdobjlist[] = {ipaddr, iplink, iproute, iprule, iptunnel};
+  cmdobj ipcmd, cmdobjlist[] = {ipaddr, iplink, iproute, iprule, iptunnel, ipneigh};
 
   for (++optargv; *optargv; ++optargv) {
     char *ptr = *optargv;
@@ -2911,7 +3077,8 @@ void ip_main(void)
   if (isip) {// only for ip
     if (*optargv) {
       struct arglist ip_objectlist[] = { {"address", 0}, {"link", 1},
-        {"route", 2}, {"rule", 3}, {"tunnel", 4}, {"tunl", 4}, {NULL, -1}};
+        {"route", 2}, {"rule", 3}, {"tunnel", 4}, {"tunl", 4},
+        {"neighbour", 5}, {"neighbor", 5}, {NULL, -1}};
 
       if ((idx = substring_to_idx(*optargv, ip_objectlist)) == -1) help_exit(0);
       ipcmd = cmdobjlist[idx];
@@ -2919,7 +3086,7 @@ void ip_main(void)
     } else help_exit(0);
   } else {
     struct arglist ip_objectlist[] = { {"ipaddr", 0}, {"iplink", 1},
-      {"iproute", 2}, {"iprule", 3}, {"iptunnel", 4}, {NULL, -1}};
+      {"iproute", 2}, {"iprule", 3}, {"iptunnel", 4}, {"ipneigh", 5}, {NULL, -1}};
     if ((idx = string_to_idx(toys.which->name, ip_objectlist)) == -1)
       help_exit(0);
     ipcmd = cmdobjlist[idx];

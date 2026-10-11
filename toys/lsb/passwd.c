@@ -9,13 +9,13 @@ USE_PASSWD(NEWTOY(passwd, ">1a:dlu", TOYFLAG_STAYROOT|TOYFLAG_USR|TOYFLAG_BIN|TO
 
 config PASSWD
   bool "passwd"
-  default n
+  default y
   help
     usage: passwd [-a ALGO] [-dlu] [USER]
 
     Update user's login password. Defaults to current user.
 
-    -a ALGO	Encryption method (des, md5, sha256, sha512) default: md5
+    -a ALGO	Encryption method (des, md5, sha256, sha512) default: sha512
     -d		Set password to ''
     -l		Lock (disable) account
     -u		Unlock (enable) account
@@ -84,16 +84,17 @@ void passwd_main(void)
     printf("Deleting password for '%s'\n", name);
     *(encrypted = toybuf) = 0;
   } else {
-    if (!TT.a) TT.a = "des";
+    if (!TT.a) TT.a = "sha512";
     if (get_salt(salt, TT.a, 1)<0) error_exit("bad -a '%s'", TT.a);
 
     printf("Changing password for %s\n", name);
     if (myuid) {
+      char *chk;
       if (*pass=='!') error_exit("'%s' locked", name);
 
       if (read_password(toybuf+2048, 2048, "Old password:")) return;
-      pass = crypt(toybuf+2048, pw->pw_passwd);
-      if (!pass || strcmp(pass, pw->pw_passwd)) error_exit("No");
+      chk = crypt(toybuf+2048, pass);
+      if (!chk || strcmp(chk, pass)) error_exit("No");
     }
 
     if (read_password(toybuf, 2048, "New password:")) return;
@@ -103,14 +104,17 @@ void passwd_main(void)
     if (strcmp(toybuf, toybuf+2048)) error_exit("Passwords do not match.");
 
     encrypted = crypt(toybuf, salt);
+    if (!encrypted) error_exit("crypt failed");
   }
 
   // Update the passwd
-  if (update_password(*pw->pw_passwd=='x' ? "/etc/shadow" : "/etc/passwd",
+  if (!update_password(*pw->pw_passwd=='x' ? "/etc/shadow" : "/etc/passwd",
     name, encrypted, 1)) error_msg("Failure");
   else fprintf(stderr, "Success\n");
 
   memset(toybuf, 0, sizeof(toybuf));
-  memset(encrypted, 0, strlen(encrypted));
-  free(encrypted);
+  if (FLAG(l)) {
+    memset(encrypted, 0, strlen(encrypted));
+    free(encrypted);
+  }
 }
