@@ -20,9 +20,12 @@
 // it in rodata, but neither gcc nor llvm is smart enough to do so, and
 // neither static PIE nor fdpic would benefit.
 #define toybox CURIO_ID  // only affects the multiplexer entry's name
+#pragma push_macro("basename")
+#undef basename
 struct toy_list toy_list[] = {
 #include "generated/newtoys.h"
 };
+#pragma pop_macro("basename")
 #undef toybox
 
 // global context for this command.
