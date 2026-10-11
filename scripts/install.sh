@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 # usage: PREFIX=/target/path scripts/install.sh [--options]
 
@@ -12,29 +12,29 @@
 
 # Grab default values for $CFLAGS and such (to build scripts/install.c)
 
-source scripts/portability.sh
+. scripts/portability.sh
 
 [ -z "$PREFIX" ] && PREFIX="$PWD/install"
 
 # Parse command line arguments.
 
 LONG_PATH=""
-while [ ! -z "$1" ]
+while [ -n "$1" ]
 do
   # Create symlinks instead of hardlinks?
-  [ "$1" == "--symlink" ] && TYPE="-s"
+  [ "$1" = "--symlink" ] && TYPE="-s"
 
   # Uninstall?
-  [ "$1" == "--uninstall" ] && UNINSTALL=Uninstall
+  [ "$1" = "--uninstall" ] && UNINSTALL=Uninstall
 
   # Delete destination command if it exists?
-  [ "$1" == "--force" ] && FORCE="-f"
+  [ "$1" = "--force" ] && FORCE="-f"
 
   # Use {,usr}/{bin,sbin} paths instead of all files in one directory?
-  [ "$1" == "--long" ] && LONG_PATH="bin/"
+  [ "$1" = "--long" ] && LONG_PATH="bin/"
 
   # Symlink host toolchain binaries to destination to create cross compile $PATH
-  [ "$1" == "--airlock" ] && AIRLOCK=1
+  [ "$1" = "--airlock" ] && AIRLOCK=1
 
   shift
 done
@@ -114,7 +114,7 @@ done
 # python and deciding to #include Python.h).
 
 # mkroot has patches to remove the need for "bc" and "gcc"
-TOOLCHAIN="${TOOLCHAIN//,/ } as cc ld objdump   bc gcc"
+TOOLCHAIN="$(printf '%s' "$TOOLCHAIN" | tr ',' ' ') as cc ld objdump   bc gcc"
 
 # The following are commands toybox should provide, but doesn't yet.
 # For now symlink the host version. This list must go away by 1.0.
@@ -141,7 +141,7 @@ do
         ln -sf "$j" "$FALLBACK/$i" || exit 1
       fi
 
-      X=$[$X+1]
+      X=$((X + 1))
       FALLBACK="$PREFIX/fallback-$X"
     done
 

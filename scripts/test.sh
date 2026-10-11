@@ -1,7 +1,7 @@
-#!/bin/bash
+#!/bin/sh
 
-source scripts/runtest.sh
-source scripts/portability.sh
+. scripts/runtest.sh
+. scripts/portability.sh
 
 # Kill child processes when we exit
 trap 'kill $(jobs -p) 2>/dev/null; exit 1' INT
@@ -27,14 +27,17 @@ then
 fi
 
 # Add prefix to $PATH
-export -n PREFIX
+_prefix="$PREFIX"
+unset PREFIX
+PREFIX="$_prefix"
+unset _prefix
 cd "$PREFIX"
 PATH="$PWD:$PATH" TESTDIR="$PWD"
 export LC_COLLATE=C
 
 # Collection OPTIONFLAGS for optional()
 [ -f "$TOPDIR/generated/config.h" ] &&
-  export OPTIONFLAGS=:$($SED -nr 's/^#define CFG_(.*) 1$/\1/p' "$TOPDIR/generated/config.h" | tr '\n' :)
+  export OPTIONFLAGS=:$($SED -En 's/^#define CFG_(.*) 1$/\1/p' "$TOPDIR/generated/config.h" | tr '\n' :)
 
 # Run a test file in $TESTDIR/testdir with $CMDNAME and $C set, parse $FAILCOUNT
 do_test()
@@ -51,7 +54,7 @@ do_test()
     [ ! -e "$C" ] && echo "$SHOWSKIP: $CMDNAME disabled" && return
     C="$(dirname $(realpath "$C"))/$CMDNAME"
   else
-    C="$(which $CMDNAME 2>/dev/null)"
+    C="$(command -v "$CMDNAME" 2>/dev/null)"
     [ -z "$C" ] && printf '%s\n' "$SHOWSKIP: no $CMDNAME" && return
   fi
 

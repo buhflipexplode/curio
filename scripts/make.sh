@@ -1,8 +1,8 @@
-#!/bin/bash
+#!/bin/sh
 
 # Grab default values for $CFLAGS and such.
 set -o pipefail
-source scripts/portability.sh
+. scripts/portability.sh
 
 [ -e "$KCONFIG_CONFIG" ] || {
   echo "No $KCONFIG_CONFIG (run \"scripts/genconfig.sh -d\" for defconfig)"
@@ -23,19 +23,20 @@ ratelimit()
   if [ "$#" -eq 0 ]
   then
     [ -z "$DASHN" ] && PIDS="$PIDS$! "
-    [ $((++COUNT)) -lt $CPUS ] && return 0
+    COUNT=$((COUNT + 1))
+    [ "$COUNT" -lt "$CPUS" ] && return 0
   fi
-  ((--COUNT))
+  COUNT=$((COUNT - 1))
   if [ -n "$DASHN" ]
   then
     wait -n
-    DONE=$(($DONE+$?))
+    DONE=$((DONE + $?))
   else
     # MacOS uses an ancient version of bash which hasn't got "wait -n", and
     # wait without arguments always returns 0 instead of process exit code.
     # This keeps $CPUS less busy when jobs finish out of order.
     wait ${PIDS%% *}
-    DONE=$(($DONE+$?))
+    DONE=$((DONE + $?))
     PIDS=${PIDS#* }
   fi
 
@@ -45,7 +46,7 @@ ratelimit()
 # Respond to V= by echoing command lines as well as running them
 do_loudly()
 {
-  { [ -n "$V" ] && echo "$@" || echo -n "$DOTPROG" ; } >&2
+  { [ -n "$V" ] && echo "$@" || printf '%s' "$DOTPROG" ; } >&2
   "$@"
 }
 
@@ -56,16 +57,17 @@ LIBRARIES=$(
   [ -z "$V" ] && X=/dev/null || X=/dev/stderr
   for i in util crypt m resolv selinux smack attr crypto z log iconv tls ssl
   do
-    do_loudly ${CROSS_COMPILE}${CC} $CFLAGS $LDFLAGS -xc - -l$i >>$X 2>&1 \
-      -o /dev/null <<<"int main(int argc,char*argv[]){return 0;}" &&
-      echo -l$i &
+    (printf 'int main(int argc,char*argv[]){return 0;}\n' |
+      do_loudly ${CROSS_COMPILE}${CC} $CFLAGS $LDFLAGS -xc - -l$i >>$X 2>&1 \
+        -o /dev/null && echo -l$i) &
   done | sort | xargs
 )
 # Actually resolve dangling dependencies in extra libraries when static linking
-[ -n "$LIBRARIES" ] && [ "$LDFLAGS" != "${LDFLAGS/-static/}" ] &&
-  LIBRARIES="-Wl,--start-group $LIBRARIES -Wl,--end-group"
+case " $LDFLAGS " in *-static*)
+  [ -n "$LIBRARIES" ] && LIBRARIES="-Wl,--start-group $LIBRARIES -Wl,--end-group" ;;
+esac
 
-[ -z "$VERSION" ] && [ -d ".git" ] && [ -n "$(which git 2>/dev/null)" ] &&
+[ -z "$VERSION" ] && [ -d ".git" ] && [ -n "$(command -v git 2>/dev/null)" ] &&
   VERSION="$(git describe --tags --abbrev=12 2>/dev/null)"
 
 # build environment information
@@ -83,35 +85,38 @@ compflags()
 
 # Make sure rm -rf isn't gonna go funny
 B="$(readlink -f "$PWD")/" A="$(readlink -f "$UNSTRIPPED")" A="${A%/}"/
-[ "$A" == "${B::${#A}}" ] &&
-  { echo "\$UNSTRIPPED=$UNSTRIPPED cannot include \$PWD=$PWD"; exit 1; }
+case "$B" in "$A"*)
+  echo "\$UNSTRIPPED=$UNSTRIPPED cannot include \$PWD=$PWD"; exit 1 ;;
+esac
 unset A B DOTPROG
 
 # Force full rebuild if our compiler/linker options changed
 OBJDIR="$UNSTRIPPED/obj"
-cmp -s <(compflags | grep '#d') <(grep '#d' "$GENDIR"/build.sh 2>/dev/null) ||
-  rm -rf "$UNSTRIPPED"
+mkdir -p "$GENDIR"
+compflags | grep '#d' > "$GENDIR/.cf1"
+grep '#d' "$GENDIR"/build.sh 2>/dev/null > "$GENDIR/.cf2" || true
+cmp -s "$GENDIR/.cf1" "$GENDIR/.cf2" || rm -rf "$UNSTRIPPED"
+rm -f "$GENDIR/.cf1" "$GENDIR/.cf2"
 mkdir -p "$OBJDIR" "$(dirname $OUTNAME)" || exit 1
 
 # Extract a list of toys/*/*.c files to compile from the data in $KCONFIG_CONFIG
 # (First command names, then filenames with relevant {NEW,OLD}TOY() macro.)
 
-[ -n "$V" ] && echo -e "\nWhich C files to build..."
+[ -n "$V" ] && printf '\nWhich C files to build...\n'
 TOYFILES="$($SED -n 's/^CONFIG_\([^=]*\)=.*/\1/p' "$KCONFIG_CONFIG" | xargs | tr ' ' '|')"
-TOYFILES="main.c $(egrep -l "^USE_($TOYFILES)[(]...TOY[(]" toys/*/*.c | xargs)"
+TOYFILES="main.c $(grep -El "^USE_($TOYFILES)[(]...TOY[(]" toys/*/*.c | xargs)"
 
-if [ "${TOYFILES/pending//}" != "$TOYFILES" ]
-then
-  echo -e "\n\033[1;31mwarning: using unfinished code from toys/pending\033[0m"
-fi
+case "$TOYFILES" in *pending*)
+  printf '\n\033[1;31mwarning: using unfinished code from toys/pending\033[0m\n' ;;
+esac
 
 # Write build variables (and set them locally), then append build invocation.
 COMPFLAGS="$(compflags)" && eval "$COMPFLAGS" &&
 {
-  echo $'#!/bin/sh\n'
-  echo "$COMPFLAGS"
-  echo FILES=$'"\n'"$(fold -s <<<"$TOYFILES")"$'\n"\n' &&
-  echo -e "\$SKIP \$BUILD lib/*.c \$FILES \$LINK -o $OUTNAME"
+  printf '#!/bin/sh\n\n'
+  printf '%s\n' "$COMPFLAGS"
+  printf 'FILES="\n%s\n"\n\n' "$(printf '%s\n' "$TOYFILES" | fold -s)" &&
+  printf '$SKIP $BUILD lib/*.c $FILES $LINK -o %s\n' "$OUTNAME"
 } > "$GENDIR"/build.sh && chmod +x "$GENDIR"/build.sh || exit 1
 
 # newtoys.h is a list of USE_XXX(NEWTOY(xxx...)) lines, one per command.
@@ -137,8 +142,8 @@ $SED -En $KCONFIG_CONFIG > "$GENDIR"/config.h \
 # .config and once to get flags for allyesconfig
 for I in A B; do {
     echo "#define NEWTOY(aa,bb,cc) aa $I bb"
-    echo -e '#define OLDTOY(...)\n#include "lib/toyflags.h"'
-    if [ "$I" == A ]
+    printf '#define OLDTOY(...)\n#include "lib/toyflags.h"\n'
+    if [ "$I" = A ]
     then
       cat "$GENDIR"/config.h
     else
@@ -168,8 +173,7 @@ done | $SED -n -e 's/" *"//g;/^#/d;t no;:no;s/"/"/p;t;s/\( [AB] \).*/\1 " "/p'|\
   $TOYFILES)"
   echo "$STRUX" &&
   echo "extern union global_union {" &&
-  $SED -n 's/^struct \(.*\)_data .*/\1/;T;s/.*/\tstruct &_data &;/p' \
-    <<<"$STRUX" &&
+  printf '%s\n' "$STRUX" | $SED -n 's/^struct \(.*\)_data .*/\1/;T;s/.*/\tstruct &_data &;/p' &&
   echo "} this;"
 } > "$GENDIR"/globals.h || exit 1
 
@@ -182,7 +186,8 @@ while read i; do
     [ $X -eq 31 ] && LL=LL
     NAME="$HEAD$j"
     printf "#define $NAME %*s%s\n#define _$NAME %*s%s\n" \
-      $((32-${#NAME})) "" "$X" $((31-${#NAME})) "" "(1$LL<<$((X++)))" || exit 1
+      $((32-${#NAME})) "" "$X" $((31-${#NAME})) "" "(1$LL<<$X)" || exit 1
+    X=$((X + 1))
   done
 done > "$GENDIR"/tags.h || exit 1
 
@@ -193,7 +198,7 @@ if grep -qx 'CONFIG_TOYBOX_ZHELP=y' "$KCONFIG_CONFIG"
 then
   do_loudly $HOSTCC -I . scripts/install.c -o "$UNSTRIPPED"/instlist || exit 1
   { echo "#define ZHELP_LEN $("$UNSTRIPPED"/instlist --help | wc -c)" &&
-    "$UNSTRIPPED"/instlist --help | gzip -9 | od -Anone -vtx1 | \
+    "$UNSTRIPPED"/instlist --help | gzip -9n | od -Anone -vtx1 | \
     sed 's/ /,0x/g;1s/^,/static char zhelp_data[] = {\n /;$s/.*/&};/'
   } > "$GENDIR"/zhelp.h || exit 1
 else
@@ -222,9 +227,9 @@ fi
 PENDING= LNKFILES= CLICK= DONE=0 COUNT=0
 for i in lib/*.c click $TOYFILES
 do
-  [ "$i" == click ] && CLICK=1 && continue
+  [ "$i" = click ] && CLICK=1 && continue
 
-  X=${i/lib\//lib_}
+  case "$i" in lib/*) X="lib_${i#lib/}" ;; *) X="$i" ;; esac
   X=${X##*/}
   OUT="$OBJDIR/${X%%.c}.o"
   LNKFILES="$LNKFILES $OUT"
@@ -245,7 +250,7 @@ do
 done
 [ $DONE -ne 0 ] && exit 1
 
-UNSTRIPPED="$UNSTRIPPED/${OUTNAME/*\//}"
+UNSTRIPPED="$UNSTRIPPED/${OUTNAME##*/}"
 do_loudly $BUILD $LNKFILES $LINK -o "$UNSTRIPPED" || exit 1
 if [ -n "$NOSTRIP" ] ||
   ! do_loudly ${CROSS_COMPILE}${STRIP} "$UNSTRIPPED" -o "$OUTNAME"

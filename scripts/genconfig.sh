@@ -1,23 +1,23 @@
-#!/bin/bash
+#!/bin/sh
 
 # This has to be a separate file from scripts/make.sh so it can be called
 # before menuconfig. (It's called again from scripts/make.sh just to be sure.)
 
-source scripts/portability.sh
+. scripts/portability.sh
 
 mkdir -p "$GENDIR"
 
 genconfig()
 {
   # Convert compiler builtin #defines to config symbols
-  local i j DIR X DEFINES="$($CROSS_COMPILE$CC $CFLAGS -E -dM - </dev/null)"
+  DEFINES="$($CROSS_COMPILE$CC $CFLAGS -E -dM - </dev/null)"
 
   for i in ANDROID FDPIC
   do
     X=n
-    [ "${DEFINES/\#define __${i}__ /}" != "$DEFINES" ] && X=y
+    case "$DEFINES" in *"#define __${i}__ "*) X=y ;; esac
 
-    echo -e "config IS_$i\n\tbool\n\tdefault $X\n" || return 1
+    printf 'config IS_%s\n\tbool\n\tdefault %s\n\n' "$i" "$X" || return 1
   done
 
   # Reverse sort puts posix first, examples last.
@@ -56,20 +56,23 @@ WORKING= PENDING= EXAMPLE=
 toys toys/*/*.c | (
 while IFS=":" read FILE NAME
 do
-  echo -e "test_$NAME:\n\tscripts/test.sh $NAME\n"
-  [ "$NAME" == help ] && continue
-  [ "$NAME" == install ] && continue
-  [ "$NAME" == sh ] && FILE="toys/*/*.c"
-  echo -e "$NAME: $FILE *.[ch] lib/*.[ch]\n\tscripts/single.sh $NAME\n"
-  [ "${FILE/example//}" != "$FILE" ] && EXAMPLE="$EXAMPLE $NAME" ||
-  [ "${FILE/pending//}" != "$FILE" ] && PENDING="$PENDING $NAME" ||
-    WORKING="$WORKING $NAME"
+  printf 'test_%s:\n\tscripts/test.sh %s\n\n' "$NAME" "$NAME"
+  [ "$NAME" = help ] && continue
+  [ "$NAME" = install ] && continue
+  [ "$NAME" = man ] && continue
+  [ "$NAME" = sh ] && FILE="toys/*/*.c"
+  printf '%s: %s *.[ch] lib/*.[ch]\n\tscripts/single.sh %s\n\n' "$NAME" "$FILE" "$NAME"
+  case "$FILE" in
+  *example*) EXAMPLE="$EXAMPLE $NAME" ;;
+  *pending*) PENDING="$PENDING $NAME" ;;
+  *) WORKING="$WORKING $NAME" ;;
+  esac
 done &&
-echo -e "clean::\n\t@rm -f $WORKING $PENDING" &&
-echo -e "list:\n\t@echo $(echo $WORKING | tr ' ' '\n' | sort | xargs)" &&
-echo -e "list_example:\n\t@echo $(echo $EXAMPLE | tr ' ' '\n' | sort | xargs)"&&
-echo -e "list_pending:\n\t@echo $(echo $PENDING | tr ' ' '\n' | sort | xargs)"&&
-echo -e ".PHONY: $WORKING $PENDING" | $SED 's/ \([^ ]\)/ test_\1/g'
+printf 'clean::\n\t@rm -f %s %s\n' "$WORKING" "$PENDING" &&
+printf 'list:\n\t@echo %s\n' "$(echo $WORKING | tr ' ' '\n' | sort | xargs)" &&
+printf 'list_example:\n\t@echo %s\n' "$(echo $EXAMPLE | tr ' ' '\n' | sort | xargs)" &&
+printf 'list_pending:\n\t@echo %s\n' "$(echo $PENDING | tr ' ' '\n' | sort | xargs)" &&
+printf '.PHONY: %s %s\n' "$WORKING" "$PENDING" | $SED 's/ \([^ ]\)/ test_\1/g'
 ) > .singlemake
 
 brun kconfig -h > "$GENDIR"/help.h || exit 1

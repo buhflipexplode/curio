@@ -1,6 +1,6 @@
 # sourced to find alternate names for things
 
-source ./configure
+. ./configure
 
 if [ -z "$(command -v "$CROSS_COMPILE$CC")" ]
 then
@@ -14,9 +14,9 @@ then
 fi
 
 # Tell linker to do dead code elimination at function level
-if [ "$(uname)" == "Darwin" ]
+if [ "$(uname)" = "Darwin" ]
 then
-  CFLAGS+=" -Wno-deprecated-declarations"
+  CFLAGS="$CFLAGS -Wno-deprecated-declarations"
   : ${LDOPTIMIZE:=-Wl,-dead_strip} ${STRIP:=strip}
 else
   : ${LDOPTIMIZE:=-Wl,--gc-sections -Wl,--as-needed} ${STRIP:=strip -s -R .note* -R .comment}
@@ -24,9 +24,9 @@ fi
 
 # Disable pointless warnings only clang produces
 [ -n "$("$CROSS_COMPILE$CC" --version | grep -w clang)" ] &&
-  CFLAGS+=" -Wno-string-plus-int -Wno-invalid-source-encoding -Wno-incompatible-pointer-types-discards-qualifiers" ||
+  CFLAGS="$CFLAGS -Wno-string-plus-int -Wno-invalid-source-encoding -Wno-incompatible-pointer-types-discards-qualifiers" ||
 # And ones only gcc produces
-  CFLAGS+=" -Wno-restrict -Wno-format-overflow -Wno-discarded-qualifiers"
+  CFLAGS="$CFLAGS -Wno-restrict -Wno-format-overflow -Wno-discarded-qualifiers"
 
 # Address Sanitizer
 if [ -n "$ASAN" ]; then
@@ -49,15 +49,17 @@ export LC_ALL=C
 
 # Respond to V= by echoing command lines as well as running them
 do_loudly() {
-  { [ -n "$V" ] && echo "$@" || echo -n "$DOTPROG" ; } >&2
+  { [ -n "$V" ] && echo "$@" || printf '%s' "$DOTPROG" ; } >&2
   "$@"
 }
 
 # Run a C file from scripts/*.c using $HOSTCC as necessary
 brun() {
-  [ ! -e "$UNSTRIPPED"/$1 -o "$UNSTRIPPED"/$1 -ot scripts/$1.c ] &&
+  _b=$1
+  shift
+  [ ! -e "$UNSTRIPPED/$_b" -o "$UNSTRIPPED/$_b" -ot "scripts/$_b.c" ] &&
     { mkdir -p "$UNSTRIPPED" &&
-      do_loudly $HOSTCC scripts/$1.c -o "$UNSTRIPPED"/$1 || exit 1; }
-  do_loudly "$UNSTRIPPED"/$1 "${@:2}"
+      do_loudly $HOSTCC "scripts/$_b.c" -o "$UNSTRIPPED/$_b" || exit 1; }
+  do_loudly "$UNSTRIPPED/$_b" "$@"
 }
 

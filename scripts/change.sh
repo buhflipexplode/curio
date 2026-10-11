@@ -1,8 +1,8 @@
-#!/bin/bash
+#!/bin/sh
 
 # build each command as a standalone executable
 
-source scripts/portability.sh
+. scripts/portability.sh
 
 NOBUILD=1 scripts/make.sh > /dev/null &&
 ${HOSTCC:-cc} -I . scripts/install.c -o "$UNSTRIPPED"/instlist &&
@@ -12,8 +12,8 @@ mkdir -p "$PREFIX" || exit 1
 # Build all the commands standalone
 for i in $("$UNSTRIPPED"/instlist)
 do
-  echo -n " $i" &&
-  scripts/single.sh $i &>$PREFIX/${i}.bad &&
-    rm $PREFIX/${i}.bad || echo -n '*'
+  printf ' %s' "$i" &&
+  scripts/single.sh $i >"$PREFIX/${i}.bad" 2>&1 &&
+    rm "$PREFIX/${i}.bad" || printf '*'
 done
 echo

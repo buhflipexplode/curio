@@ -1,13 +1,13 @@
-#!/bin/bash
+#!/bin/sh
 
 # Build a standalone toybox command
 
 [ -z "$1" ] && { echo "usage: single.sh command..." >&2; exit 1; }
 
-source scripts/portability.sh
+. scripts/portability.sh
 
 # Add trailing / to PREFIX when it's set but hasn't got one
-[ "$PREFIX" == "${PREFIX%/}" ] && PREFIX="${PREFIX:+$PREFIX/}"
+[ "$PREFIX" = "${PREFIX%/}" ] && PREFIX="${PREFIX:+$PREFIX/}"
 
 # Harvest TOYBOX_* symbols from .config, or fresh defconfig if none
 export KCONFIG_CONFIG
@@ -23,36 +23,37 @@ KCONFIG_CONFIG=.singleconfig
 
 for i in "$@"
 do
-  echo -n "$i:"
-  NEWTOY="$(egrep -H "TOY[(]($i)[ ,]" toys/*/*.c)"
+  printf '%s:' "$i"
+  NEWTOY="$(grep -EH "TOY[(]($i)[ ,]" toys/*/*.c)"
 
   if [ -z "$NEWTOY" ]
   then
     echo "Unknown command '$i'" >&2
     exit 1
   fi
-  TOYFILE="${NEWTOY/:*/}"
+  TOYFILE="${NEWTOY%%:*}"
 
   make allnoconfig > /dev/null || exit 1
 
   # For the shell pull in MAYFORK commands from other source files as builtins.
   unset DEPENDS MPDEL
-  if [ "$i" == sh ]
+  if [ "$i" = sh ]
   then
     DEPENDS="$($SED -n 's/USE_\([^(]*\)(...TOY([^,]*,.*TOYFLAG_MAYFORK.*/\1/p' toys/*/*.c)"
   else
     # Disable multiplexer and features not needed by this command to save space
     MPDEL='s/CONFIG_TOYBOX=y/# CONFIG_TOYBOX is not set/;t'
-    [ "${NEWTOY/NOHELP/}" != "$NEWTOY" ] && GLOBDEP="${GLOBDEP/TOYBOX_HELP/}"
-    [ "${NEWTOY/ROOT/}" != "$NEWTOY" ] && GLOBDEP="${GLOBDEP/TOYBOX_SUID/}"
+    case "$NEWTOY" in *NOHELP*) GLOBDEP="$(printf '%s\n' "$GLOBDEP" | grep -vx 'TOYBOX_HELP' || true)" ;; esac
+    case "$NEWTOY" in *ROOT*) GLOBDEP="$(printf '%s\n' "$GLOBDEP" | grep -vx 'TOYBOX_SUID' || true)" ;; esac
   fi
 
   # Enable stuff this command depends on
   DEPENDS="$({ echo $DEPENDS $GLOBDEP; $SED -n "/^config *$i"'$/,/^$/{s/^[ \t]*depends on //;T;s/[!][A-Z0-9_]*//g;s/ *&& */|/g;p}' $TOYFILE;}| xargs | tr ' ' '|')"
   NAME=$(echo $i | tr a-z- A-Z_)
-  $SED -ri -e "$MPDEL" \
+  $SED -E -e "$MPDEL" \
     -e "s/# (CONFIG_($NAME|${NAME}_.*${DEPENDS:+|$DEPENDS})) is not set/\1=y/" \
-    "$KCONFIG_CONFIG" || exit 1
+    "$KCONFIG_CONFIG" > "$KCONFIG_CONFIG.tmp" &&
+  mv "$KCONFIG_CONFIG.tmp" "$KCONFIG_CONFIG" || exit 1
 
   export OUTNAME="$PREFIX$i"
   rm -f "$OUTNAME" &&
