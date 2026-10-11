@@ -1,0 +1,69 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 11, 2026
+.Dt MODINFO 8
+.Os
+.Sh NAME
+.Nm modinfo
+.Nd display metadata embedded in a Linux kernel module
+.Sh SYNOPSIS
+.Nm
+.Op Fl 0
+.Op Fl b Ar basedir
+.Op Fl F Ar field
+.Op Fl k Ar kernel
+.Ar module ...
+.Sh DESCRIPTION
+The
+.Nm
+utility inspects the
+.Ql .modinfo
+metadata of one or more Linux kernel modules and prints their attributes,
+including filename, license, description, author, aliases, dependencies,
+parameters, and version magic.
+Each
+.Ar module
+operand may be a path ending in
+.Pa .ko
+or a module name searched beneath
+.Pa /lib/modules/ Ns Ar kernel
+(matching hyphens and underscores equivalently).
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl 0
+Terminate output records with a NUL byte instead of a newline.
+.It Fl b Ar basedir
+Use
+.Ar basedir
+as the root prefix ahead of
+.Pa /lib/modules/ Ns Ar kernel .
+.It Fl F Ar field
+Print only the values of the single named
+.Ar field ,
+without field labels.
+.It Fl k Ar kernel
+Search modules for kernel version
+.Ar kernel
+instead of the running kernel release.
+.El
+.Sh FILES
+.Bl -tag -width "/lib/modules/kernel" -compact
+.It Pa /lib/modules/ Ns Ar kernel
+directory tree of installed kernel modules
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ modinfo ext4
+$ modinfo -F license dummy.ko
+.Ed
+.Sh SEE ALSO
+.Xr insmod 8 ,
+.Xr lsmod 8 ,
+.Xr modprobe 8 ,
+.Xr rmmod 8
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.

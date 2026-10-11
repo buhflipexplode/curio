@@ -66,7 +66,10 @@ Build configuration
 from Toybox's in these defaults (the ``default`` line of the ``config`` block
 of each applet):
 
-* On: ``expr``, ``tr``, ``csplit``, ``stty`` (all in ``toys/pending``).
+* On: ``getty``, ``modprobe``, ``syslogd``, ``klogd`` (promoted from
+  ``toys/pending`` to ``toys/other``), and ``expr``, ``tr``, ``csplit``,
+  ``stty`` (in ``toys/pending``). Build and test scripts under ``configure``
+  and ``scripts/`` run with POSIX ``/bin/sh`` without requiring ``bash``.
 * Off, because the Curve Linux image takes them from other packages:
   ``grep``, ``egrep``, ``fgrep``, ``find``, ``xargs``, ``sort`` (FreeBSD
   programs of chimerautils), ``awk`` (FreeBSD awk), and ``tar``, ``cmp``,
@@ -550,6 +553,38 @@ kernel named the process after it (it was started as ``./script`` and not
 as ``sh script``). ``-S SEP`` separates the PIDs with ``SEP``, ``-q`` writes
 nothing and only sets the exit status, ``-c`` skips processes with another
 root directory, and ``-o %PPID`` omits the parent of ``pidof``.
+
+System and module utilities
+===========================
+
+``getty``, ``modprobe``, ``syslogd`` and ``klogd`` live in ``toys/other`` and
+are enabled in ``defconfig``:
+
+* ``getty`` supports ``--noclear`` and ``--show-issue``, rejects login names
+  that start with ``-`` or contain control characters, passes ``--`` before
+  the user name to the login program, sets ``0:tty`` ownership (mode ``0620``,
+  falling back to ``0:0`` and ``0600``) and calls ``vhangup(2)`` when running
+  as root, preserves the current baud rate when the speed operand is ``0``,
+  and expands ``/etc/issue`` escapes (``\s``, ``\n``, ``\r``, ``\v``, ``\m``,
+  ``\l``, ``\d``, ``\t``, ``\b``, ``\\``).
+* ``modprobe`` matches raw alias and ``$MODALIAS`` patterns with ``fnmatch(3)``
+  without altering slashes or dots, normalizes hyphens to underscores on module
+  names (as does ``rmmod``), reads ``modules.builtin`` and ``softdep``
+  (``pre:`` and ``post:``) directives, prints ``insmod`` and ``builtin`` lines
+  under ``-D``/``--show-depends`` without loading modules, and supports
+  ``-a``/``--all``, ``-b``/``--use-blacklist``, ``-C``, ``-d``,
+  ``--first-time``, ``-l``, ``-n``/``--dry-run``, ``-q``/``--quiet``,
+  ``-r``/``--remove``, ``-S``/``--set-version``, ``-s``/``--syslog`` and
+  ``-v``/``--verbose`` for uncompressed ``.ko`` modules.
+* ``syslogd`` evaluates ``syslog.conf`` rules with per-facility priority
+  bitmasks (combining multiple rules for the same destination and supporting
+  ``-`` path prefixes to omit forced sync, as well as ``-O -`` for standard
+  output), reloads configuration on ``SIGHUP`` without leaking descriptors,
+  and removes listening sockets on exit.
+* ``klogd`` installs a ``sigaction(2)`` stop flag without ``SA_RESTART`` so
+  termination signals interrupt its read loop cleanly, opens the ``kernel``
+  syslog connection before logging startup, parses ``<N>`` priority prefixes,
+  and restores console printk level on shutdown when ``-c`` is active.
 
 Unchanged
 =========

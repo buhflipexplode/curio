@@ -1,0 +1,65 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 11, 2026
+.Dt KILLALL5 8
+.Os
+.Sh NAME
+.Nm killall5
+.Nd send a signal to all processes outside the current session
+.Sh SYNOPSIS
+.Nm
+.Op Fl Ns Ar signal | Fl s Ar signal
+.Op Fl o Ar pid ...
+.Nm
+.Fl l Op Ar signal ...
+.Sh DESCRIPTION
+The
+.Nm
+utility is the System V
+.Ic killall
+command used by shutdown and runlevel scripts.
+It scans
+.Pa /proc
+and sends a signal (by default
+.Dv SIGTERM )
+to every user process except process 1, kernel threads,
+.Nm
+itself, processes belonging to the same session as
+.Nm ,
+and any process IDs explicitly omitted with
+.Fl o .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl l Op Ar signal ...
+List signal names and numbers, or translate each
+.Ar signal
+between name and number, and exit without sending any signal.
+.It Fl o Ar pid
+Omit process
+.Ar pid
+from signaling.
+This option may be specified multiple times.
+.It Fl s Ar signal , Fl Ns Ar signal
+Specify the signal to send by name or number (default
+.Dv SIGTERM ) .
+.El
+.Sh FILES
+.Bl -tag -width "/proc" -compact
+.It Pa /proc
+process information pseudo-filesystem
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+# killall5 -15
+# killall5 -9 -o 1234
+.Ed
+.Sh SEE ALSO
+.Xr kill 1 ,
+.Xr killall 1 ,
+.Xr pkill 1
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.

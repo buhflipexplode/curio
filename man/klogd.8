@@ -1,0 +1,78 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 11, 2026
+.Dt KLOGD 8
+.Os
+.Sh NAME
+.Nm klogd
+.Nd kernel log forwarding daemon
+.Sh SYNOPSIS
+.Nm
+.Op Fl ns
+.Op Fl c Ar level
+.Sh DESCRIPTION
+The
+.Nm
+daemon reads kernel messages from
+.Pa /proc/kmsg
+(or via the
+.Xr klogctl 2
+system call when
+.Fl s
+is given), parses leading
+.Ql <N>
+priority tags, and forwards each line to the system logger via
+.Xr syslog 3
+under the
+.Ql kernel
+identifier and
+.Dv LOG_KERN
+facility.
+.Pp
+On receipt of
+.Dv SIGTERM ,
+.Dv SIGINT ,
+.Dv SIGQUIT ,
+or
+.Dv SIGHUP ,
+.Nm
+interrupts its read loop cleanly, logs an exit notice, restores the default
+console log level if
+.Fl c
+was used, closes its kernel message descriptor, and exits 0.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c Ar level
+Set the kernel console printk threshold to
+.Ar level
+(1 to 8) on startup and restore level 7 on exit.
+.It Fl n
+Run in the foreground instead of daemonizing.
+.It Fl s
+Read kernel messages with
+.Xr klogctl 2
+instead of opening
+.Pa /proc/kmsg .
+.El
+.Sh FILES
+.Bl -tag -width "/proc/sys/kernel/printk" -compact
+.It Pa /proc/kmsg
+kernel log message stream
+.It Pa /proc/sys/kernel/printk
+kernel console log level control file
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+# klogd
+# klogd -n -c 4
+.Ed
+.Sh SEE ALSO
+.Xr dmesg 1 ,
+.Xr syslog 3 ,
+.Xr syslogd 8
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.

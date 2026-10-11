@@ -1,0 +1,168 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 11, 2026
+.Dt GETTY 8
+.Os
+.Sh NAME
+.Nm getty
+.Nd open a terminal line, display issue, and invoke login
+.Sh SYNOPSIS
+.Nm
+.Op Fl hiLmnw
+.Op Fl \-noclear
+.Op Fl f Ar file
+.Op Fl H Ar host
+.Op Fl I Ar initstr
+.Op Fl l Ar login
+.Op Fl t Ar seconds
+.Ar baud Ns Op , Ns Ar baud ...
+.Ar tty
+.Op Ar termtype
+.Nm
+.Op Fl hiLmnw
+.Op Fl \-noclear
+.Op Fl f Ar file
+.Op Fl H Ar host
+.Op Fl I Ar initstr
+.Op Fl l Ar login
+.Op Fl t Ar seconds
+.Ar tty
+.Ar baud Ns Op , Ns Ar baud ...
+.Op Ar termtype
+.Nm
+.Fl \-show-issue
+.Op Fl f Ar file
+.Sh DESCRIPTION
+The
+.Nm
+utility opens a terminal device, configures line modes and speed, updates
+the utmp accounting record, displays an issue banner and login prompt, reads
+a user name, and executes the login program.
+.Pp
+The
+.Ar tty
+operand names a device under
+.Pa /dev ,
+an absolute device path, or
+.Ql -
+to use the already opened standard input.
+The
+.Ar baud
+operand gives one or more comma-separated line speeds; a speed of
+.Ql 0
+leaves the current kernel speed unchanged.
+When multiple speeds are given, receiving a NUL or BREAK character at the
+start of the prompt advances to the next listed speed.
+If
+.Ar termtype
+is given, it is exported in the
+.Ev TERM
+environment variable.
+.Pp
+User names beginning with
+.Ql -
+or containing control characters are rejected before invoking the login
+program, and
+.Ql --
+is passed before the user name argument.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl f Ar file
+Read the issue banner from
+.Ar file
+instead of
+.Pa /etc/issue .
+.It Fl H Ar host
+Record
+.Ar host
+in the utmp entry as the remote host name.
+.It Fl h
+Enable hardware RTS/CTS flow control on the terminal line.
+.It Fl I Ar initstr
+Write
+.Ar initstr
+to the terminal before prompting.
+.It Fl i
+Suppress displaying the issue file before the login prompt.
+.It Fl L
+Set
+.Dv CLOCAL
+on the line so carrier detect is not required.
+.It Fl l Ar login
+Execute
+.Ar login
+instead of
+.Pa /bin/login .
+.It Fl m
+Attempt to extract the line speed from a modem CONNECT status string.
+.It Fl n
+Do not prompt for a user name before executing the login program.
+.It Fl \-noclear
+Do not clear the terminal screen before displaying the issue banner and
+login prompt.
+.It Fl \-show-issue
+Print the expanded issue file to standard output and exit without opening a
+terminal or invoking login.
+.It Fl t Ar seconds
+Terminate if no user name is read within
+.Ar seconds
+seconds.
+.It Fl w
+Wait until a carriage return or newline is received from the terminal before
+sending the issue banner and prompt.
+.El
+.Pp
+Within the issue file, backslash and percent escape sequences expand system
+and terminal fields:
+.Ql \es
+(operating system name),
+.Ql \en
+or
+.Ql \eh
+(node name),
+.Ql \er
+(operating system release),
+.Ql \ev
+(operating system version),
+.Ql \em
+(machine architecture),
+.Ql \el
+(terminal line name),
+.Ql \ed
+(current date),
+.Ql \et
+(current time),
+.Ql \eb
+(baud rate), and
+.Ql \e\e
+(literal backslash).
+.Sh FILES
+.Bl -tag -width "/var/run/utmp" -compact
+.It Pa /etc/issue
+default pre-login banner file
+.It Pa /var/run/utmp
+active login session accounting file
+.It Pa /bin/login
+default login program
+.El
+.Sh EXIT STATUS
+If the login program is executed,
+.Nm
+does not return.
+With
+.Fl \-show-issue ,
+or on end-of-file while waiting for input, it exits 0; on error it exits >0.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+# getty 38400 tty1 linux
+# getty -L 115200 ttyS0 vt100
+$ getty --show-issue -f /etc/issue
+.Ed
+.Sh SEE ALSO
+.Xr stty 1 ,
+.Xr setsid 2 ,
+.Xr termios 3
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.

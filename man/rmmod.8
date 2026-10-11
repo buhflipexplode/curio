@@ -1,0 +1,48 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 11, 2026
+.Dt RMMOD 8
+.Os
+.Sh NAME
+.Nm rmmod
+.Nd unload modules from the Linux kernel
+.Sh SYNOPSIS
+.Nm
+.Op Fl fw
+.Ar module ...
+.Sh DESCRIPTION
+The
+.Nm
+utility removes one or more loaded modules from the running Linux kernel.
+Each
+.Ar module
+operand may be a module name or a
+.Pa .ko
+file path; any leading directory components and trailing
+.Pa .ko
+suffix are stripped, and hyphens are converted to underscores before calling
+the kernel unload interface.
+.Pp
+Unloading kernel modules requires superuser privileges, and the kernel
+refuses to unload a module that is still in use unless forced support is
+enabled in the kernel.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl f
+Request forced module removal.
+.It Fl w
+Wait until the module is no longer in use instead of failing immediately.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl # rmmod snd-timer
+.Sh SEE ALSO
+.Xr insmod 8 ,
+.Xr lsmod 8 ,
+.Xr modinfo 8 ,
+.Xr modprobe 8
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.

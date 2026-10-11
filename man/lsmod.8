@@ -1,0 +1,36 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 11, 2026
+.Dt LSMOD 8
+.Os
+.Sh NAME
+.Nm lsmod
+.Nd list loaded Linux kernel modules
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+The
+.Nm
+utility reads
+.Pa /proc/modules
+and prints a formatted table of currently loaded Linux kernel modules,
+showing each module's name, memory size in bytes, reference count, and
+dependent modules.
+The utility takes no options.
+.Sh FILES
+.Bl -tag -width "/proc/modules" -compact
+.It Pa /proc/modules
+kernel table of loaded modules
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl $ lsmod
+.Sh SEE ALSO
+.Xr insmod 8 ,
+.Xr modinfo 8 ,
+.Xr modprobe 8 ,
+.Xr rmmod 8
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.

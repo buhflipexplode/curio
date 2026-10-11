@@ -1,0 +1,142 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 11, 2026
+.Dt MODPROBE 8
+.Os
+.Sh NAME
+.Nm modprobe
+.Nd load and unload kernel modules with dependencies
+.Sh SYNOPSIS
+.Nm
+.Op Fl abDlnqrsv
+.Op Fl \-first-time
+.Op Fl C Ar config
+.Op Fl d Ar dir
+.Op Fl S Ar version
+.Op Ar module Op Ar symbol Ns = Ns Ar value ...
+.Sh DESCRIPTION
+The
+.Nm
+utility loads or unloads Linux kernel modules, resolving module aliases,
+hard dependencies, soft dependencies, blacklists, and configured module
+options from metadata under
+.Pa /lib/modules/ Ns Ar version
+and configuration files under
+.Pa /etc/modprobe.d .
+.Pp
+Module names normalize hyphens and underscores equivalently, whereas alias
+and modalias patterns are matched raw with shell wildcard patterns so device
+and bus modalias strings containing slashes or dots match without alteration.
+Modules listed in
+.Pa modules.builtin
+are recognized as built into the kernel.
+Only uncompressed
+.Pa .ko
+object files are loaded.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a , Fl \-all
+Treat all positional operands as module names or aliases to load rather than
+treating trailing operands as module parameters.
+.It Fl b , Fl \-use-blacklist
+Apply
+.Ic blacklist
+directives to module names given directly on the command line in addition to
+alias resolutions.
+.It Fl C Ar config
+Read configuration from the file or directory
+.Ar config
+instead of
+.Pa /etc/modprobe.conf
+and
+.Pa /etc/modprobe.d .
+.It Fl D , Fl \-show-depends
+Print the sequence of
+.Ic insmod
+or
+.Ic builtin
+lines required for the target module without loading anything into the kernel.
+.It Fl d Ar dir
+Use
+.Ar dir
+as the root prefix ahead of
+.Pa /lib/modules/ Ns Ar version .
+This option may be given more than once.
+.It Fl \-first-time
+Fail if the requested module is already loaded or built into the kernel, or
+when combined with
+.Fl r ,
+if the module is not currently loaded.
+.It Fl l
+List modules from
+.Pa modules.dep
+matching an optional shell pattern operand.
+.It Fl n , Fl \-dry-run
+Perform dependency and configuration resolution without invoking kernel
+module load or unload system calls.
+.It Fl q , Fl \-quiet
+Suppress error diagnostics while still returning a non-zero exit status when
+a requested module cannot be resolved or loaded.
+.It Fl r , Fl \-remove
+Unload the named modules and attempt to unload unused dependencies; with no
+module operands, request kernel unused-module cleanup.
+.It Fl S Ar version , Fl \-set-version Ns = Ns Ar version
+Look up module metadata for kernel release
+.Ar version
+instead of the running kernel release reported by
+.Xr uname 2 .
+.It Fl s , Fl \-syslog
+Write diagnostics to
+.Xr syslog 3
+instead of standard error.
+.It Fl v , Fl \-verbose
+Print each module operation performed.
+.El
+.Pp
+Configuration files and module metadata files support
+.Ql #
+comments, backslash line continuations, and the directives
+.Ic alias ,
+.Ic options ,
+.Ic blacklist ,
+.Ic softdep
+(with
+.Ic pre:
+and
+.Ic post:
+lists), and
+.Ic include .
+.Sh FILES
+.Bl -tag -width "/lib/modules/version/modules.softdep" -compact
+.It Pa /etc/modprobe.d/*.conf
+system module configuration files
+.It Pa /lib/modules/ Ns Ar version Ns Pa /modules.dep
+module dependency table
+.It Pa /lib/modules/ Ns Ar version Ns Pa /modules.alias
+module alias patterns
+.It Pa /lib/modules/ Ns Ar version Ns Pa /modules.builtin
+list of modules compiled into the kernel
+.It Pa /lib/modules/ Ns Ar version Ns Pa /modules.softdep
+optional pre- and post-load soft dependencies
+.It Pa /lib/modules/ Ns Ar version Ns Pa /modules.symbols
+symbol alias table
+.It Pa /proc/modules
+currently loaded kernel modules
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+# modprobe ext4
+# modprobe -D snd-timer
+# modprobe -r dummy
+.Ed
+.Sh SEE ALSO
+.Xr insmod 8 ,
+.Xr lsmod 8 ,
+.Xr modinfo 8 ,
+.Xr rmmod 8
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.

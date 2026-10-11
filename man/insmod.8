@@ -1,0 +1,45 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 11, 2026
+.Dt INSMOD 8
+.Os
+.Sh NAME
+.Nm insmod
+.Nd load a module file into the Linux kernel
+.Sh SYNOPSIS
+.Nm
+.Ar filename
+.Op Ar symbol Ns = Ns Ar value ...
+.Sh DESCRIPTION
+The
+.Nm
+utility loads the uncompressed kernel object file
+.Ar filename
+into the running Linux kernel, passing any
+.Ar symbol Ns = Ns Ar value
+arguments as module parameters.
+If
+.Ar filename
+is
+.Ql - ,
+the module image is read from standard input.
+.Pp
+Unlike
+.Xr modprobe 8 ,
+.Nm
+does not search
+.Pa /lib/modules
+or resolve module dependencies.
+Loading kernel modules requires superuser privileges.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Dl # insmod /lib/modules/$(uname -r)/kernel/drivers/net/dummy.ko numdummies=1
+.Sh SEE ALSO
+.Xr lsmod 8 ,
+.Xr modinfo 8 ,
+.Xr modprobe 8 ,
+.Xr rmmod 8
+.Sh STANDARDS
+The
+.Nm
+utility is not part of POSIX.
