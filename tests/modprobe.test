@@ -1,0 +1,104 @@
+#!/bin/sh
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+MDIR="modroot/lib/modules/6.6.0-test"
+mkdir -p "$MDIR/kernel/sound" "$MDIR/kernel/drivers/pci" "$MDIR/kernel/crypto" "conf.d"
+
+# Dummy uncompressed .ko placeholders
+for f in \
+  "$MDIR/kernel/sound/snd.ko" \
+  "$MDIR/kernel/sound/snd-timer.ko" \
+  "$MDIR/kernel/drivers/pci/my_pci.ko" \
+  "$MDIR/kernel/drivers/pci/bad_pci.ko" \
+  "$MDIR/kernel/drivers/pci/acme_wmi.ko" \
+  "$MDIR/kernel/crypto/crc32c_hw.ko" \
+  "$MDIR/kernel/crypto/post_helper.ko"
+do
+  printf 'ELF-DUMMY' > "$f"
+done
+
+cat > "$MDIR/modules.dep" << 'EOF'
+# synthetic modules.dep with inline and full-line comments
+kernel/sound/snd-timer.ko: kernel/sound/snd.ko # inline comment
+kernel/sound/snd.ko:
+kernel/drivers/pci/my_pci.ko:
+kernel/drivers/pci/bad_pci.ko:
+kernel/drivers/pci/acme_wmi.ko:
+kernel/crypto/crc32c_hw.ko:
+kernel/crypto/post_helper.ko:
+EOF
+
+cat > "$MDIR/modules.builtin" << 'EOF'
+kernel/fs/ext4/ext4.ko
+kernel/drivers/base/core-builtin.ko
+EOF
+
+cat > "$MDIR/modules.alias" << 'EOF'
+# Real $MODALIAS patterns containing '/' and '.' and '-'
+alias devname:snd/timer snd-timer
+alias pci:v00001234d00005678* my_pci
+alias pci:v00001234d00005678* bad_pci
+alias dmi:*bvnAcme.Corp:bvr1.2/3:* acme-wmi
+EOF
+
+cat > "$MDIR/modules.softdep" << 'EOF'
+softdep snd_timer pre: crc32c_hw missing_optional_pre post: post_helper missing_optional_post
+EOF
+
+cat > "conf.d/10-test.conf" << 'EOF'
+  # Leading spaces, tabs, continuations, inline comments
+   options   snd-timer   limit=32 \
+     tstamp=1 # trailing comment
+	options	snd	major=116
+blacklist bad-pci
+EOF
+
+testing "-D dependency order, softdeps, and options without -v" \
+  "\"\$C\" -d modroot -S 6.6.0-test -C conf.d -D snd-timer extra=9" \
+  "insmod modroot/lib/modules/6.6.0-test/kernel/crypto/crc32c_hw.ko\ninsmod modroot/lib/modules/6.6.0-test/kernel/sound/snd.ko major=116\ninsmod modroot/lib/modules/6.6.0-test/kernel/sound/snd-timer.ko limit=32 tstamp=1 extra=9\ninsmod modroot/lib/modules/6.6.0-test/kernel/crypto/post_helper.ko\n" \
+  "" ""
+
+testing "MODALIAS with slash (devname:snd/timer)" \
+  "\"\$C\" -d modroot -S 6.6.0-test -C conf.d -D devname:snd/timer" \
+  "insmod modroot/lib/modules/6.6.0-test/kernel/crypto/crc32c_hw.ko\ninsmod modroot/lib/modules/6.6.0-test/kernel/sound/snd.ko major=116\ninsmod modroot/lib/modules/6.6.0-test/kernel/sound/snd-timer.ko limit=32 tstamp=1\ninsmod modroot/lib/modules/6.6.0-test/kernel/crypto/post_helper.ko\n" \
+  "" ""
+
+testing "MODALIAS pci wildcard + blacklist filtering on alias" \
+  "\"\$C\" -d modroot -S 6.6.0-test -C conf.d -D pci:v00001234d00005678sv00000001sd00000002" \
+  "insmod modroot/lib/modules/6.6.0-test/kernel/drivers/pci/my_pci.ko\n" \
+  "" ""
+
+testing "MODALIAS dmi with dots and slashes" \
+  "\"\$C\" -d modroot -S 6.6.0-test -C conf.d -D 'dmi:bvnAcme.Corp:bvr1.2/3:bd2026:'" \
+  "insmod modroot/lib/modules/6.6.0-test/kernel/drivers/pci/acme_wmi.ko\n" \
+  "" ""
+
+testing "direct blacklisted module allowed without -b, skipped with -b" \
+  "\"\$C\" -d modroot -S 6.6.0-test -C conf.d -D bad-pci && printf 'sep\n' && \"\$C\" -d modroot -S 6.6.0-test -C conf.d -D -b bad-pci" \
+  "insmod modroot/lib/modules/6.6.0-test/kernel/drivers/pci/bad_pci.ko\nsep\n" \
+  "" ""
+
+testing "modules.builtin exit 0 and -D output" \
+  "\"\$C\" -d modroot -S 6.6.0-test -C conf.d ext4 && \"\$C\" -d modroot -S 6.6.0-test -C conf.d -D core-builtin" \
+  "builtin core_builtin\n" "" ""
+
+testing "modules.builtin with --first-time fails" \
+  "\"\$C\" -d modroot -S 6.6.0-test -C conf.d --first-time -q ext4; echo \$?" \
+  "1\n" "" ""
+
+testing "-q sets exit status 1 on missing module while suppressing stderr" \
+  "\"\$C\" -d modroot -S 6.6.0-test -C conf.d -q nonexistent_mod_xyz 2>err.txt; echo \$?; wc -c < err.txt | tr -d ' '" \
+  "1\n0\n" "" ""
+
+# Directory with missing modules.dep, modules.alias, modules.softdep, modules.symbols
+mkdir -p "minroot/lib/modules/6.6.0-min"
+echo "kernel/fs/ramfs/ramfs.ko" > "minroot/lib/modules/6.6.0-min/modules.builtin"
+testing "missing modules.dep graceful builtin + missing exit code" \
+  "\"\$C\" -d minroot -S 6.6.0-min ramfs && echo builtin_ok; \"\$C\" -d minroot -S 6.6.0-min -q nope; echo \$?" \
+  "builtin_ok\n1\n" "" ""
+
+rm -rf modroot minroot conf.d err.txt

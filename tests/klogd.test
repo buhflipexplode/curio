@@ -1,0 +1,175 @@
+#!/bin/sh
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+cat > klogd_harness.py << 'EOF'
+import os, signal, socket, subprocess, sys, tempfile, time
+
+klogd_bin = sys.argv[1]
+td = tempfile.mkdtemp(dir="/tmp", prefix="curio_klogd_")
+fifo = os.path.join(td, "fake_kmsg")
+os.mkfifo(fifo)
+printk = os.path.join(td, "fake_printk")
+open(printk, "w").write("7\n")
+csrc = os.path.join(td, "preload.c")
+cso = os.path.join(td, "preload.so")
+
+# Bind /dev/log inside test container when available and unoccupied
+devlog = "/dev/log"
+srv = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+srv.bind(devlog)
+srv.setblocking(False)
+
+with open(csrc, "w") as f:
+    f.write(r"""
+#define _GNU_SOURCE
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+static const char *map_path(const char *p) {
+  if (p && !strcmp(p, "/proc/kmsg")) {
+    const char *r = getenv("FAKE_KMSG");
+    if (r) return r;
+  }
+  if (p && !strcmp(p, "/proc/sys/kernel/printk")) {
+    const char *r = getenv("FAKE_PRINTK");
+    if (r) return r;
+  }
+  return p;
+}
+
+int open(const char *path, int flags, ...) {
+  mode_t mode = 0;
+  if (flags & O_CREAT) {
+    va_list ap;
+    va_start(ap, flags);
+    mode = va_arg(ap, int);
+    va_end(ap);
+  }
+  return (int)syscall(SYS_openat, AT_FDCWD, map_path(path), flags, mode);
+}
+
+int open64(const char *path, int flags, ...) {
+  mode_t mode = 0;
+  if (flags & O_CREAT) {
+    va_list ap;
+    va_start(ap, flags);
+    mode = va_arg(ap, int);
+    va_end(ap);
+  }
+  return (int)syscall(SYS_openat, AT_FDCWD, map_path(path), flags, mode);
+}
+
+FILE *fopen(const char *path, const char *mode) {
+  int flags = O_RDONLY;
+  if (strchr(mode, 'w')) flags = O_WRONLY | O_CREAT | O_TRUNC;
+  else if (strchr(mode, 'a')) flags = O_WRONLY | O_CREAT | O_APPEND;
+  int fd = (int)syscall(SYS_openat, AT_FDCWD, map_path(path), flags, 0666);
+  if (fd < 0) return NULL;
+  return fdopen(fd, mode);
+}
+
+FILE *fopen64(const char *path, const char *mode) {
+  return fopen(path, mode);
+}
+""")
+
+subprocess.check_call(["cc", "-shared", "-fPIC", "-O2", csrc, "-o", cso])
+
+# Check if klogd_bin links shared libasan.so so we can prepend it to LD_PRELOAD
+preload = cso
+ldd_out = subprocess.run(["ldd", klogd_bin], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True).stdout
+for line in ldd_out.splitlines():
+    if "libasan.so" in line and "=>" in line:
+        asan_path = line.split("=>")[1].strip().split()[0]
+        if os.path.exists(asan_path):
+            preload = f"{asan_path}:{cso}"
+        break
+
+pklog = None
+wfd = None
+try:
+    env = os.environ.copy()
+    env["LD_PRELOAD"] = preload
+    env["FAKE_KMSG"] = fifo
+    env["FAKE_PRINTK"] = printk
+
+    pklog = subprocess.Popen(
+        [klogd_bin, "-n", "-c", "4"],
+        env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+
+    for _ in range(100):
+        if pklog.poll() is not None:
+            raise AssertionError(f"klogd exited early: rc={pklog.returncode} err={pklog.stderr.read()}")
+        try:
+            wfd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+            break
+        except OSError:
+            time.sleep(0.02)
+    assert wfd is not None, f"timeout waiting for klogd to open fifo: {pklog.stderr.read()}"
+    import fcntl
+    fl = fcntl.fcntl(wfd, fcntl.F_GETFL)
+    fcntl.fcntl(wfd, fcntl.F_SETFL, fl & ~os.O_NONBLOCK)
+    time.sleep(0.1)
+    assert open(printk).read().strip() == "4", open(printk).read()
+
+    os.write(wfd, b"<6>Booting test kernel\n<4>Test warning\n")
+    os.write(wfd, b"<3>Split ")
+    time.sleep(0.05)
+    os.write(wfd, b"error line\nUntagged notice\n<bad>Raw tag\n")
+    time.sleep(0.2)
+
+    os.kill(pklog.pid, signal.SIGTERM)
+    rc = pklog.wait(timeout=3.0)
+    assert rc == 0, (rc, pklog.stderr.read())
+    assert open(printk).read().strip() == "7", open(printk).read()
+
+    pkts = []
+    while True:
+        try:
+            pkts.append(srv.recv(4096).decode("utf-8", "replace"))
+        except BlockingIOError:
+            break
+    joined = "\n".join(pkts)
+    # LOG_KERN (0) | LOG_NOTICE (5) = <5>, LOG_INFO = <6>, LOG_WARNING = <4>, LOG_ERR = <3>
+    assert "<5>" in joined and "kernel: klogd: started" in joined, joined
+    assert "<6>" in joined and "kernel: Booting test kernel" in joined, joined
+    assert "<4>" in joined and "kernel: Test warning" in joined, joined
+    assert "<3>" in joined and "kernel: Split error line" in joined, joined
+    assert "<6>" in joined and "kernel: Untagged notice" in joined, joined
+    assert "kernel: <bad>Raw tag" in joined, joined
+    assert "<5>" in joined and "kernel: klogd: exiting" in joined, joined
+    print("ok")
+finally:
+    srv.close()
+    try:
+        os.unlink(devlog)
+    except OSError:
+        pass
+    if wfd is not None:
+        try:
+            os.close(wfd)
+        except OSError:
+            pass
+    if pklog and pklog.poll() is None:
+        pklog.kill()
+        pklog.wait()
+EOF
+
+skipnot command -v python3
+skipnot command -v cc
+skipnot [ -w /dev ]
+skipnot [ ! -e /dev/log ]
+testing "priority parsing, partial lines, console level restore, and SIGTERM shutdown" \
+  "python3 klogd_harness.py \"\$C\"" "ok\n" "" ""
+
+rm -f klogd_harness.py

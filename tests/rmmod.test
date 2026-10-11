@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+skipnot [ "$(id -u)" -eq 0 ]
+testing "normalizes hyphen and strips path and .ko" \
+  "\"\$C\" /lib/modules/fake/snd-timer-test-nonexistent.ko 2>&1 | sed 's/: [^:]*\$/: ERR/'" \
+  "rmmod: failed to unload snd_timer_test_nonexistent: ERR\n" "" ""
+
+skipnot [ "$(id -u)" -eq 0 ]
+testing "normalizes bare hyphenated module name" \
+  "\"\$C\" my-fake-mod-nonexistent 2>&1 | sed 's/: [^:]*\$/: ERR/'" \
+  "rmmod: failed to unload my_fake_mod_nonexistent: ERR\n" "" ""

@@ -27,13 +27,15 @@ void rmmod_main(void)
   unsigned flags;
 
   for (args = toys.optargs; *args; args++) {
-    module = basename(*args);
-    // Remove .ko if present
+    module = xstrdup(getbasename(*args));
+    // Remove .ko if present and normalize '-' to '_'
     if ((s = strend(module, ".ko"))) *s = 0;
+    for (s = module; *s; s++) if (*s == '-') *s = '_';
 
     flags = O_NONBLOCK;
     if (FLAG(f)) flags |= O_TRUNC;
     if (FLAG(w)) flags &= ~O_NONBLOCK;
     if (delete_module(module, flags)) perror_msg("failed to unload %s", module);
+    free(module);
   }
 }

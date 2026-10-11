@@ -1,0 +1,271 @@
+#!/bin/sh
+# SPDX-License-Identifier: 0BSD
+
+[ -f testing.sh ] && . testing.sh
+
+#testing "name" "command" "result" "infile" "stdin"
+
+cat > getty_harness.py << 'EOF'
+import os, pty, select, subprocess, sys, termios, time
+
+mode = sys.argv[1]
+cmd = sys.argv[2]
+
+if mode == "show_issue":
+    mfd, sfd = pty.openpty()
+    tty_path = os.ttyname(sfd)
+    tty_short = tty_path[5:] if tty_path.startswith("/dev/") else os.path.basename(tty_path)
+    u = os.uname()
+
+    with open("issue.tmp", "wb") as f:
+        f.write(b"OS=\\s NODE=%n REL=\\r VER=\\v ARCH=\\m TTY=\\l SLASH=\\\\ END=\\")
+
+    p = subprocess.run([cmd, "--show-issue", "-f", "issue.tmp"],
+                       stdin=sfd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    os.close(sfd)
+    os.close(mfd)
+    out = p.stdout.decode("utf-8", "replace")
+    assert p.returncode == 0, (p.returncode, p.stderr)
+    assert "<bad escape>" not in out, out
+    expected = (
+        f"OS={u.sysname} NODE={u.nodename} REL={u.release} "
+        f"VER={u.version} ARCH={u.machine} TTY={tty_short} SLASH=\\ END="
+    )
+    assert out == expected, f"got {out!r} != {expected!r}"
+
+    # Also check \d and \t produce non-empty output without <bad escape>
+    with open("issue_dt.tmp", "wb") as f:
+        f.write(b"DATE=\\d TIME=\\t\n")
+    mfd2, sfd2 = pty.openpty()
+    p2 = subprocess.run([cmd, "--show-issue", "-f", "issue_dt.tmp"],
+                        stdin=sfd2, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    os.close(sfd2)
+    os.close(mfd2)
+    out2 = p2.stdout.decode("utf-8", "replace")
+    assert p2.returncode == 0 and "<bad escape>" not in out2 and ":" in out2, out2
+    print("ok")
+
+elif mode == "login_injection":
+    with open("stub_login.sh", "w") as f:
+        f.write('#!/bin/sh\nprintf "ARGS:%s|%s|%s|%s\\n" "$#" "$1" "$2" "$TERM" > login_out.txt\n')
+    os.chmod("stub_login.sh", 0o755)
+    with open("issue_banner", "w") as f:
+        f.write("BANNER_LINE\n")
+
+    mfd, sfd = pty.openpty()
+    attrs = termios.tcgetattr(sfd)
+    termios.tcsetattr(sfd, termios.TCSANOW, attrs)
+    tty_path = os.ttyname(sfd)
+
+    p = subprocess.Popen(
+        [cmd, "-L", "--noclear", "-f", "issue_banner",
+         "-l", os.path.abspath("stub_login.sh"), "0", tty_path, "vt220"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True
+    )
+
+    def read_until(substr, timeout=4.0):
+        buf = b""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            r, _, _ = select.select([mfd], [], [], 0.1)
+            if r:
+                try:
+                    chunk = os.read(mfd, 4096)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                buf += chunk
+                if substr in buf:
+                    return buf
+        raise AssertionError(f"timeout waiting for {substr!r}, got {buf!r}")
+
+    out1 = read_until(b"login: ")
+    os.close(sfd)
+    assert b"\x1b[H\x1b[2J" not in out1, out1
+    assert b"BANNER_LINE" in out1, out1
+
+    # 1. Leading '-' option injection attempt must be rejected
+    os.write(mfd, b"-f root\r")
+    out2 = read_until(b"login: ")
+    assert b"invalid login name" in out2, out2
+    assert not os.path.exists("login_out.txt")
+
+    # 2. Leading spaces before '-' must also be rejected
+    os.write(mfd, b"  -root\r")
+    out3 = read_until(b"login: ")
+    assert b"invalid login name" in out3, out3
+    assert not os.path.exists("login_out.txt")
+
+    # 3. Valid username must pass "--" before username
+    os.write(mfd, b"alice\r")
+    p.wait(timeout=4.0)
+    os.close(mfd)
+    assert p.returncode == 0, p.returncode
+    got = open("login_out.txt").read().strip()
+    assert got == "ARGS:2|--|alice|vt220", got
+    print("ok")
+
+elif mode == "wait_crlf":
+    with open("stub_w.sh", "w") as f:
+        f.write('#!/bin/sh\necho "$1:$2" > w_user.txt\n')
+    os.chmod("stub_w.sh", 0o755)
+
+    mfd, sfd = pty.openpty()
+    tty_path = os.ttyname(sfd)
+    p = subprocess.Popen(
+        [cmd, "-L", "-w", "-i", "--noclear",
+         "-l", os.path.abspath("stub_w.sh"), "38400", tty_path],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True
+    )
+
+    # Wait until child has opened tty_path on fd 0, keeping sfd open meanwhile
+    for _ in range(50):
+        try:
+            if os.readlink(f"/proc/{p.pid}/fd/0") == tty_path:
+                break
+        except OSError:
+            pass
+        time.sleep(0.02)
+    os.close(sfd)
+
+    # Must stay silent before CR/LF
+    r, _, _ = select.select([mfd], [], [], 0.25)
+    assert not r, f"unexpected output before CR under -w: {os.read(mfd, 1024)!r}"
+
+    os.write(mfd, b"\r")
+    buf = b""
+    end = time.monotonic() + 3.0
+    while time.monotonic() < end:
+        r, _, _ = select.select([mfd], [], [], 0.1)
+        if r:
+            buf += os.read(mfd, 4096)
+            if b"login: " in buf:
+                break
+    assert b"login: " in buf, buf
+    os.write(mfd, b"bob\r")
+    p.wait(timeout=3.0)
+    os.close(mfd)
+    assert p.returncode == 0
+    assert open("w_user.txt").read().strip() == "--:bob"
+
+    # 2. True VEOF (Ctrl-D, \x04) under -w makes read() return 0 and exit 0 cleanly
+    mfd2, sfd2 = pty.openpty()
+    tty_path2 = os.ttyname(sfd2)
+    p2 = subprocess.Popen(
+        [cmd, "-L", "-w", "-i", "--noclear", "38400", tty_path2],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True
+    )
+    for _ in range(50):
+        try:
+            if os.readlink(f"/proc/{p2.pid}/fd/0") == tty_path2:
+                break
+        except OSError:
+            pass
+        time.sleep(0.02)
+    os.close(sfd2)
+    os.write(mfd2, b"\x04")
+    p2.wait(timeout=3.0)
+    os.close(mfd2)
+    assert p2.returncode == 0, p2.returncode
+
+    # 3. Master PTY hangup under -w also terminates promptly without hanging
+    import signal as _sig
+    mfd3, sfd3 = pty.openpty()
+    tty_path3 = os.ttyname(sfd3)
+    p3 = subprocess.Popen(
+        [cmd, "-L", "-w", "-i", "--noclear", "38400", tty_path3],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True
+    )
+    for _ in range(50):
+        try:
+            if os.readlink(f"/proc/{p3.pid}/fd/0") == tty_path3:
+                break
+        except OSError:
+            pass
+        time.sleep(0.02)
+    os.close(sfd3)
+    os.close(mfd3)
+    p3.wait(timeout=3.0)
+    assert p3.returncode in (0, -_sig.SIGHUP), p3.returncode
+
+    # 4. Also test VEOF (Ctrl-D) at the login prompt itself -> clean exit 0
+    mfd4, sfd4 = pty.openpty()
+    tty_path4 = os.ttyname(sfd4)
+    p4 = subprocess.Popen(
+        [cmd, "-L", "-i", "--noclear", "38400", tty_path4],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True
+    )
+    end = time.monotonic() + 3.0
+    b4 = b""
+    while time.monotonic() < end:
+        r, _, _ = select.select([mfd4], [], [], 0.1)
+        if r:
+            b4 += os.read(mfd4, 4096)
+            if b"login: " in b4:
+                break
+    os.close(sfd4)
+    os.write(mfd4, b"\x04")
+    p4.wait(timeout=3.0)
+    os.close(mfd4)
+    assert p4.returncode == 0, p4.returncode
+    print("ok")
+
+elif mode == "noprompt_and_timeout":
+    with open("stub_n.sh", "w") as f:
+        f.write('#!/bin/sh\necho "NARGS:$#" > n_out.txt\n')
+    os.chmod("stub_n.sh", 0o755)
+
+    mfd, sfd = pty.openpty()
+    tty_path = os.ttyname(sfd)
+    p = subprocess.Popen(
+        [cmd, "-L", "-n", "--noclear",
+         "-l", os.path.abspath("stub_n.sh"), tty_path, "38400"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True
+    )
+    os.close(sfd)
+    p.wait(timeout=3.0)
+    os.close(mfd)
+    assert p.returncode == 0
+    assert open("n_out.txt").read().strip() == "NARGS:0"
+
+    mfd2, sfd2 = pty.openpty()
+    tty_path2 = os.ttyname(sfd2)
+    t0 = time.monotonic()
+    p2 = subprocess.Popen(
+        [cmd, "-L", "-i", "--noclear", "-t", "1", "38400", tty_path2],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True
+    )
+    os.close(sfd2)
+    p2.wait(timeout=4.0)
+    dt = time.monotonic() - t0
+    os.close(mfd2)
+    assert p2.returncode != 0 and dt < 3.5, (p2.returncode, dt)
+    print("ok")
+EOF
+
+skipnot command -v python3
+testing "--show-issue escapes and trailing backslash" \
+  "python3 getty_harness.py show_issue \"\$C\"" "ok\n" "" ""
+
+skipnot command -v python3
+testing "-l stub login: -- separator and reject leading - username" \
+  "python3 getty_harness.py login_injection \"\$C\"" "ok\n" "" ""
+
+skipnot command -v python3
+testing "-w waits for CR/LF and exits cleanly on EOF" \
+  "python3 getty_harness.py wait_crlf \"\$C\"" "ok\n" "" ""
+
+skipnot command -v python3
+testing "-n skips prompt and -t times out" \
+  "python3 getty_harness.py noprompt_and_timeout \"\$C\"" "ok\n" "" ""
+
+rm -f getty_harness.py issue.tmp issue_dt.tmp stub_login.sh login_out.txt \
+      issue_banner stub_w.sh w_user.txt stub_n.sh n_out.txt
