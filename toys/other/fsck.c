@@ -187,6 +187,7 @@ static char *resolve_device(char *dev)
 {
   char *s = 0;
 
+  fflush(stdout);
   if (!strncmp(dev, "UUID=", 5))
     s = chomp(xrunread((char *[]){"blkid", "-U", dev + 5, 0}, 0));
   else if (!strncmp(dev, "LABEL=", 6))
@@ -198,7 +199,10 @@ static char *resolve_device(char *dev)
 
 static char *detect_fstype(char *dev)
 {
-  char *s = chomp(xrunread((char *[]){"blkid", "-o", "value", "-s", "TYPE", dev, 0}, 0));
+  char *s;
+
+  fflush(stdout);
+  s = chomp(xrunread((char *[]){"blkid", "-o", "value", "-s", "TYPE", dev, 0}, 0));
 
   if (s && *s) return s;
   free(s);
@@ -380,7 +384,10 @@ static int scan_all(void)
   struct f_sys_info *finfo = filesys_info;
   int ret = 0, passno;
 
-  if (FLAG(V)) xprintf("Checking all filesystems\n");
+  if (FLAG(V)) {
+    xprintf("Checking all filesystems\n");
+    fflush(stdout);
+  }
   while (finfo) {
     if (to_be_ignored(finfo)) finfo->flag |= FLAG_DONE;
     finfo = finfo->next;
@@ -463,7 +470,10 @@ void fsck_main(void)
     perror_exit("setmntent %s", tmp);
   }
 
-  if (!FLAG(T)) xprintf("fsck (curio)\n");
+  if (!FLAG(T)) {
+    xprintf("fsck (curio)\n");
+    fflush(stdout);
+  }
 
   if ((tmp = getenv("FSCK_MAX_INST")))
     TT.max_nr_run = strtol_range(tmp, 0, INT_MAX);
