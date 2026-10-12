@@ -205,25 +205,39 @@ static char *detect_fstype(char *dev)
   return xstrdup("ext4");
 }
 
-static void exec_checker(char **args)
+static char *find_checker(const char *prog)
 {
   static const char *const dirs[] = { "/usr/sbin", "/sbin", "/usr/bin", "/bin", NULL };
+  char *path_env = getenv("PATH");
   int i;
 
-  execvp(args[0], args);
-  for (i = 0; dirs[i]; i++) {
-    char *path = xmprintf("%s/%s", dirs[i], args[0]);
-    execv(path, args);
-    free(path);
+  if (strchr(prog, '/'))
+    return !access(prog, X_OK) ? xstrdup(prog) : NULL;
+  if (path_env && *path_env) {
+    char *copy = xstrdup(path_env), *s = copy, *dir;
+
+    while ((dir = strsep(&s, ":"))) {
+      char *cand = xmprintf("%s/%s", *dir ? dir : ".", prog);
+      if (!access(cand, X_OK)) {
+        free(copy);
+        return cand;
+      }
+      free(cand);
+    }
+    free(copy);
   }
-  perror_msg("cannot execute %s", args[0]);
-  _exit(8);
+  for (i = 0; dirs[i]; i++) {
+    char *cand = xmprintf("%s/%s", dirs[i], prog);
+    if (!access(cand, X_OK)) return cand;
+    free(cand);
+  }
+  return NULL;
 }
 
 static void do_fsck(struct f_sys_info *finfo)
 {
   struct child_list *child;
-  char **args, *type = 0, *dev_resolved = 0;
+  char **args, *type = 0, *dev_resolved = 0, *checker = 0;
   pid_t pid;
   int i = 1, j = 0;
 
@@ -248,6 +262,22 @@ static void do_fsck(struct f_sys_info *finfo)
   args[i++] = dev_resolved;
   args[i] = NULL;
 
+  checker = find_checker(args[0]);
+  if (!checker) {
+    if (FLAG(A)) {
+      if (FLAG(V))
+        xprintf("fsck: %s not found; skipping %s\n", args[0], dev_resolved);
+      for (j = 0; j < i; j++) free(args[j]);
+      free(args);
+      return;
+    }
+    fprintf(stderr, "fsck: cannot execute %s: No such file or directory\n", args[0]);
+    for (j = 0; j < i; j++) free(args[j]);
+    free(args);
+    TT.sum_status |= 8;
+    return;
+  }
+
   TT.nr_run++;
   if (FLAG(V) || FLAG(N)) {
     printf("[%s (%d) -- %s]", args[0], TT.nr_run,
@@ -258,6 +288,7 @@ static void do_fsck(struct f_sys_info *finfo)
   }
 
   if (FLAG(N)) {
+    free(checker);
     for (j = 0; j < i; j++) free(args[j]);
     free(args);
     TT.nr_run--;
@@ -266,13 +297,19 @@ static void do_fsck(struct f_sys_info *finfo)
 
   if ((pid = fork()) < 0) {
     perror_msg_raw(args[0]);
+    free(checker);
     for (j = 0; j < i; j++) free(args[j]);
     free(args);
     TT.nr_run--;
     TT.sum_status |= 8;
     return;
   }
-  if (!pid) exec_checker(args);
+  if (!pid) {
+    execv(checker, args);
+    perror_msg("cannot execute %s", args[0]);
+    _exit(8);
+  }
+  free(checker);
 
   child = xzalloc(sizeof(struct child_list));
   child->dev_name = xstrdup(dev_resolved);
