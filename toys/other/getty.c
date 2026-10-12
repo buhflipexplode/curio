@@ -310,6 +310,7 @@ static void utmp_entry(void)
   struct utmpx entry = {.ut_pid = getpid()}, *ep;
   char *tn = ttyname(0);
   char *line = tty_short(tn ? tn : TT.tty_name);
+  size_t llen = strlen(line);
   int fd;
 
   if (access(_PATH_UTMP, F_OK) && (fd = open(_PATH_UTMP, O_CREAT, 0664)) != -1)
@@ -319,7 +320,12 @@ static void utmp_entry(void)
   while ((ep = getutxent()))
     if (ep->ut_pid == entry.ut_pid && ep->ut_type >= INIT_PROCESS) break;
   if (ep) entry = *ep;
-  else entry.ut_type = LOGIN_PROCESS;
+  else {
+    entry.ut_type = LOGIN_PROCESS;
+    memcpy(entry.ut_id,
+      llen > sizeof(entry.ut_id) ? line + llen - sizeof(entry.ut_id) : line,
+      llen > sizeof(entry.ut_id) ? sizeof(entry.ut_id) : llen);
+  }
 
   entry.ut_tv.tv_sec = time(0);
   snprintf(entry.ut_user, sizeof(entry.ut_user), "%s", "LOGIN");

@@ -39,15 +39,22 @@ static void record_utmp(struct passwd *pwd, int tty, const char *host)
 {
   struct utmpx entry = {.ut_pid = getpid()}, *ep;
   char *tn = ttyname(tty), *line;
+  size_t llen;
 
   if (!tn || !*tn) line = "unknown";
   else if (!strncmp(tn, "/dev/", 5) && tn[5]) line = tn + 5;
   else line = (*tn == '/') ? getbasename(tn) : tn;
+  llen = strlen(line);
 
   setutxent();
   while ((ep = getutxent()))
     if (ep->ut_pid == entry.ut_pid && ep->ut_type >= INIT_PROCESS) break;
   if (ep) entry = *ep;
+  else {
+    memcpy(entry.ut_id,
+      llen > sizeof(entry.ut_id) ? line + llen - sizeof(entry.ut_id) : line,
+      llen > sizeof(entry.ut_id) ? sizeof(entry.ut_id) : llen);
+  }
 
   entry.ut_type = USER_PROCESS;
   entry.ut_pid = getpid();
