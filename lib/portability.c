@@ -114,8 +114,11 @@ int mountlist_istype(struct mtab_list *ml, char *typelist)
     if (!(t = comma_iterate(&typelist, &len))) break;
     if (!skip) {
       // later "no" after first are ignored
-      strstart(&t, "no");
-      if (!strncmp(t, ml->type, len-2)) {
+      if (len >= 2 && !strncmp(t, "no", 2)) {
+        t += 2;
+        len -= 2;
+      }
+      if (!strncmp(t, ml->type, len) && !ml->type[len]) {
         skip = 1;
         break;
       }

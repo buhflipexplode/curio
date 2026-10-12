@@ -2,15 +2,18 @@
  *
  * Copyright 2009 Rob Landley <rob@landley.net>
 
-USE_MKSWAP(NEWTOY(mkswap, "<1>1L:", TOYFLAG_SBIN))
+USE_MKSWAP(NEWTOY(mkswap, "<1>1L:q", TOYFLAG_SBIN))
 
 config MKSWAP
   bool "mkswap"
   default y
   help
-    usage: mkswap [-L LABEL] DEVICE
+    usage: mkswap [-q] [-L LABEL] DEVICE
 
     Set up a Linux swap area on a device or file.
+
+    -L	Specify a label
+    -q	Quiet
 */
 
 #define FOR_mkswap
@@ -30,6 +33,7 @@ void mkswap_main(void)
   // Write header. Note that older kernel versions checked signature
   // on disk (not in cache) during swapon, so sync after writing.
 
+  memset(swap, 0, 129*sizeof(unsigned int));
   swap[0] = 1;
   swap[1] = pages;
   xlseek(fd, 1024, SEEK_SET);
@@ -42,9 +46,11 @@ void mkswap_main(void)
 
   if (CFG_TOYBOX_FREE) close(fd);
 
-  if (TT.L) sprintf(toybuf, ", LABEL=%.15s", TT.L);
-  else *toybuf = 0;
-  printf("Swapspace size: %luk%s, UUID=%s\n",
-    pages*(unsigned long)(pagesize/1024),
-    toybuf, show_uuid(uuid));
+  if (!FLAG(q)) {
+    if (TT.L) sprintf(toybuf, ", LABEL=%.15s", TT.L);
+    else *toybuf = 0;
+    printf("Swapspace size: %luk%s, UUID=%s\n",
+      pages*(unsigned long)(pagesize/1024),
+      toybuf, show_uuid(uuid));
+  }
 }

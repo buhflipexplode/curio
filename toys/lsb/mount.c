@@ -197,8 +197,10 @@ static void mount_filesystem(char *dev, char *dir, char *type,
       flags |= MS_BIND;
     } else fp = xfopen("/proc/filesystems", "r");
   } else if (!strcmp(type, "ignore")) return;
-  else if (!strcmp(type, "swap"))
-    toys.exitval |= xrun((char *[]){"swapon", "--", dev, 0});
+  else if (!strcmp(type, "swap")) {
+    if (!FLAG(a)) toys.exitval |= xrun((char *[]){"swapon", "--", dev, 0});
+    return;
+  }
 
   for (;;) {
     int fd = -1, ro = 0;
@@ -330,7 +332,8 @@ void mount_main(void)
     {
       char *aopts = 0;
       struct mtab_list *mmm = 0;
-      int aflags, noauto, len;
+      unsigned long aflags;
+      int noauto, len;
 
       // Check for noauto and get it out of the option list. (Unknown options
       // that make it to the kernel give filesystem drivers indigestion.)
@@ -343,6 +346,7 @@ void mount_main(void)
            if (strncmp(dev, mm->dir, len)
                || (mm->dir[len] && mm->dir[len] != '/')) continue;
         } else if (noauto) continue; // never present in the remount case
+        if (!strcmp(mm->type, "swap") || !strcmp(mm->type, "sw")) continue;
         if (!mountlist_istype(mm, TT.t) || !comma_scanall(mm->opts, TT.O))
           continue;
       } else {
@@ -354,7 +358,8 @@ void mount_main(void)
       // (Unless root explicitly says to in non -a mode.)
       if (mtl2 && !remount)
         for (mmm = mtl2; mmm; mmm = mmm->next)
-          if (!strcmp(mm->dir, mmm->dir) && !strcmp(mm->device, mmm->device))
+          if (!strcmp(mm->dir, mmm->dir) &&
+              (!strcmp(mm->device, mmm->device) || !strcmp(mm->dir, "/")))
             break;
 
       // user only counts from fstab, not opts.

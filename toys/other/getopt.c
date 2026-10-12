@@ -69,8 +69,17 @@ static char *parse_long_opt(void *data, char *str, int len)
 void getopt_main(void)
 {
   int argc = toys.optc+1, i = 0, j = 0, ch;
+  size_t nlong = 1;
+  struct arg_list *al;
   char **argv = xzalloc(sizeof(char *)*(argc+1));
-  struct option *lopts = xzalloc(sizeof(struct option)*argc), *lopt = lopts;
+  struct option *lopts, *lopt;
+
+  for (al = TT.l; al; al = al->next) {
+    char *s = al->arg;
+    nlong++;
+    for (; *s; s++) if (*s == ',') nlong++;
+  }
+  lopt = lopts = xzalloc(sizeof(struct option)*nlong);
 
   if (FLAG(T)) {
     toys.exitval = 4;
