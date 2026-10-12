@@ -9,7 +9,7 @@ USE_FDISK(NEWTOY(fdisk, "C#<0H#<0S#<0b#<512ul", TOYFLAG_SBIN))
 
 config FDISK
   bool "fdisk"
-  default n
+  default y
   help
     usage: fdisk [-lu] [-C CYLINDERS] [-H HEADS] [-S SECTORS] [-b SECTSZ] DISK
 
@@ -85,7 +85,7 @@ struct part_types {
 static int num_parts, disp_unit_cyl, dos_flag, dev_fd = 3;
 static long g_cylinders, g_heads, g_sectors, g_sect_size;
 static sector_t total_number_sectors, extended_offset;
-static char MBRbuf[2048], *disk_device;
+static char MBRbuf[4096], *disk_device;
 struct part_entry partitions[PARTITION_MAX];
 
 static struct partition* part_offset(char *secbuf, int i)
@@ -101,7 +101,7 @@ static void set_levalue(unsigned char *cp, sector_t value )
 
 static void set_hsc(struct partition *p, sector_t start, sector_t end)
 {
-  if (dos_flag && (start / (g_sectors * g_heads) > 1023))
+  if (start / (g_sectors * g_heads) > 1023)
     start = g_heads * g_sectors * ONE_K - 1;
   p->sector = (start % g_sectors) + 1;
   start /= g_sectors;
@@ -110,7 +110,7 @@ static void set_hsc(struct partition *p, sector_t start, sector_t end)
   p->cyl = start & 0xFF;
   p->sector |= (start >> 2) & 0xc0;
 
-  if (dos_flag && (end / (g_sectors * g_heads) > 1023))
+  if (end / (g_sectors * g_heads) > 1023)
     end = g_heads * g_sectors * ONE_K - 1;
   p->end_sector = (end % g_sectors) + 1;
   end /= g_sectors;
@@ -122,7 +122,7 @@ static void set_hsc(struct partition *p, sector_t start, sector_t end)
 
 static int chs_warn(void)
 {
-  if (g_heads && g_sectors && g_cylinders)
+  if (g_heads && g_sectors && (g_cylinders || (!disp_unit_cyl && total_number_sectors)))
     return 0;
 
   printf("Unknown value(s) for:");
@@ -145,10 +145,12 @@ static void list_types(void)
   xputc('\n');
 }
 
-static void read_sec_sz()
+static void read_sec_sz(void)
 {
   int arg;
-  if (ioctl(dev_fd, BLKSSZGET, &arg) == 0) g_sect_size = arg;
+  g_sect_size = SECTOR_SIZE;
+  if (ioctl(dev_fd, BLKSSZGET, &arg) == 0 && arg >= SECTOR_SIZE && arg <= 4096)
+    g_sect_size = arg;
   if (FLAG(b)) {
     if (TT.sect_sz !=  512 && TT.sect_sz != 1024 && TT.sect_sz != 2048 &&
         TT.sect_sz != 4096)
@@ -159,10 +161,12 @@ static void read_sec_sz()
   }
 }
 
-static sector_t read_size()
+static sector_t read_size(void)
 {
   uint64_t sec64 = 0;
   unsigned long sectors = 0;
+  struct stat st;
+
   if (ioctl(dev_fd, BLKGETSIZE64, &sec64) == 0) {
     sec64 = sec64 >> 9; //convert to 512 block size.
     if (sec64 != (uint32_t) sec64) {
@@ -171,15 +175,26 @@ static sector_t read_size()
     }
     return sec64;
   }
-  if (ioctl(dev_fd, BLKGETSIZE, &sectors) == 0)
+  if (ioctl(dev_fd, BLKGETSIZE, &sectors) == 0) {
     if (sizeof(long) > sizeof(sector_t) && sectors != (sector_t)sectors)
       sectors = (uint32_t) - 1L;
-  return sectors;
+    return sectors;
+  }
+  if (!fstat(dev_fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0) {
+    sec64 = (uint64_t)st.st_size >> 9;
+    if (sec64 != (uint32_t)sec64) {
+      perror_msg("device has more than 2^32 sectors, can't use all of them");
+      sec64 = (uint32_t) - 1L;
+    }
+    return sec64;
+  }
+  return 0;
 }
 
 static int validate_part_buff(char *buffer)
 {
-  if ((buffer[510] != 0x55) || (buffer[511] != 0xAA)) return 0;
+  if (((unsigned char)buffer[510] != 0x55) || ((unsigned char)buffer[511] != 0xAA))
+    return 0;
   return 1;
 }
 
@@ -345,13 +360,14 @@ static int read_mbr(char *device, int validate)
 {
   int fd, sector_fac, i, h = 0, s = 0;
   struct hd_geometry disk;
-  fd = open(device, O_RDWR);
+  fd = open(device, FLAG(l) ? O_RDONLY : O_RDWR);
   if(fd < 0) {
     perror_msg("can't open '%s'",device);
     return 1;
   }
 
-  disk_device = strdup(device);
+  free(disk_device);
+  disk_device = xstrdup(device);
   if(fd != dev_fd) {
     if(dup2(fd, dev_fd) != dev_fd) perror_exit("Can't dup2");
     close(fd);
@@ -359,8 +375,11 @@ static int read_mbr(char *device, int validate)
 
   //read partition table - MBR
   if (SECTOR_SIZE != readall(dev_fd, MBRbuf, SECTOR_SIZE)) {
-    close(dev_fd);
-    perror_exit("Couldn't read sector zero\n");
+    if (!FLAG(l)) {
+      close(dev_fd);
+      perror_exit("Couldn't read sector zero\n");
+    }
+    return 1;
   }
   if (validate && !validate_part_buff(MBRbuf)) {
     xprintf("Device contains neither a valid DOS "
@@ -381,7 +400,7 @@ static int read_mbr(char *device, int validate)
 
   if (!g_cylinders) g_cylinders = FLAG(C) ? TT.cylinders : 0;
   if ((g_cylinders > ONE_K) && !(FLAG(l) || FLAG(S)))
-    xprintf("\nThe number of cylinders for this disk is set to %lu.\n"
+    xprintf("\nThe number of cylinders for this disk is set to %ld.\n"
         "There is nothing wrong with that, but this is larger than 1024,\n"
         "and could in certain setups cause problems.\n", g_cylinders);
   for (i = 0; i < num_parts; i++) {
@@ -461,7 +480,7 @@ static void list_partitions(int validate)
     xprintf("Device %s: doesn't contain a valid partition table\n", disk_device);
     return;
   }
-  if (isdigit(dev[len - 1])) lastchar = 'p';
+  if (len && isdigit(dev[len - 1])) lastchar = 'p';
 
   xprintf("%*s Boot      Start         End      Blocks  Id System\n", len+1, "Device");
   for (i = 0; i < num_parts; i++) {
@@ -500,13 +519,13 @@ static void list_partitions(int validate)
 static void print_mbr(int validate)
 {
   unsigned long long bytes = ((unsigned long long)total_number_sectors << 9);
-  long mbytes = bytes/1000000;
+  unsigned long mbytes = bytes/1000000;
 
   if (mbytes < 10000) xprintf("Disk %s: %lu MB, %llu bytes\n", disk_device, mbytes, bytes);
   else xprintf("Disk %s: %lu.%lu GB, %llu bytes\n", disk_device, mbytes/1000, (mbytes/100)%10, bytes);
   xprintf("%ld heads, %ld sectors/track, %ld cylinders", g_heads, g_sectors, g_cylinders);
   if (!disp_unit_cyl) {
-    xprintf(", total %lld sectors\n", total_number_sectors/(g_sect_size/SECTOR_SIZE));
+    xprintf(", total %llu sectors\n", total_number_sectors/(g_sect_size/SECTOR_SIZE));
     xprintf("Units = sectors of 1 * %ld = %ld bytes\n",g_sect_size, g_sect_size);
   } else xprintf("\nUnits = cylinders of %ld * %ld = %ld bytes\n\n",
       g_heads * g_sectors, g_sect_size, g_heads * g_sectors * g_sect_size);
@@ -636,7 +655,7 @@ static int ask_partition(int num_parts)
   while (1) {
     do {
       xprintf("Partition (%u - %u):", 1, num_parts);
-      fgets(toybuf, 80, stdin);
+      if (!fgets(toybuf, 80, stdin)) error_exit("unexpected EOF");
     } while (!isdigit(*toybuf));
     val = atoi(toybuf);
     if (val > 0 && val <= num_parts) return val;
@@ -656,10 +675,11 @@ static void toggle_active_flag(int i)
 }
 
 //Write the partition details from Buffer to Disk.
-void write_table(void)
+static void write_table(void)
 {
-  int i =0;
+  int i = 0;
   struct part_entry *pe;
+  struct stat st;
   sector_t offset;
 
   for (i = 0; i < 4; i++)
@@ -675,12 +695,14 @@ void write_table(void)
     }
   }
   xprintf("The partition table has been altered.\n");
-  xprintf("Calling ioctl() to re-read partition table\n");
+  fsync(dev_fd);
   sync();
   for (i = 4; i < num_parts; i++) free(partitions[i].sec_buffer);
-  if(ioctl(dev_fd, BLKRRPART, NULL) < 0)
-    perror_exit("WARNING: rereading partition table failed, kernel still uses old table");
-
+  if (!fstat(dev_fd, &st) && S_ISBLK(st.st_mode)) {
+    xprintf("Calling ioctl() to re-read partition table\n");
+    if (ioctl(dev_fd, BLKRRPART, NULL) < 0)
+      perror_msg("WARNING: rereading partition table failed, kernel still uses old table");
+  }
 }
 
 /* try to find a partition for deletion, if only
@@ -732,7 +754,7 @@ static uint32_t ask_value(char *mesg, sector_t left, sector_t right, sector_t de
     use_default = 1;
     do {
       xprintf("%s",mesg);
-      fgets(str, 80, stdin);
+      if (!fgets(str, 80, stdin)) error_exit("unexpected EOF");
     } while (!isdigit(*str) && (*str != '\n')
         && (*str != '-') && (*str != '+') && (!isblank(*str)));
     while (isblank(*str)) str++; //remove leading white spaces
@@ -786,7 +808,7 @@ static uint32_t ask_value(char *mesg, sector_t left, sector_t right, sector_t de
     }
     if(use_default) {
       val = defalt;
-      xprintf("Using default value %lld\n", defalt);
+      xprintf("Using default value %llu\n", defalt);
     }
     if (val >= left && val <= right) return val;
     else xprintf("Value out of range\n");
@@ -800,7 +822,7 @@ static int validate(int start_index, sector_t* begin,sector_t* end, sector_t sta
   int i, valid = 0;
   for (i = start_index; i < num_parts; i++) {
     if (start >= begin[i] && start <= end[i]) {
-      if (asked) xprintf("Sector %lld is already allocated\n",start);
+      if (asked) xprintf("Sector %llu is already allocated\n",start);
       valid = 0;
       break;
     } else valid = 1;
@@ -1070,13 +1092,13 @@ static void check(int n, unsigned h, unsigned s, unsigned c, sector_t start)
   total = (real_c * g_sectors + real_s) * g_heads + h;
   if (!total) xprintf("Partition %u contains sector 0\n", n);
   if (h >= g_heads)
-    xprintf("Partition %u: head %u greater than maximum %lu\n", n, h + 1, g_heads);
+    xprintf("Partition %u: head %u greater than maximum %ld\n", n, h + 1, g_heads);
   if (real_s >= g_sectors)
-    xprintf("Partition %u: sector %u greater than maximum %lu\n", n, s, g_sectors);
+    xprintf("Partition %u: sector %u greater than maximum %ld\n", n, s, g_sectors);
   if (real_c >= g_cylinders)
-    xprintf("Partition %u: cylinder %lld greater than maximum %lu\n", n, real_c + 1, g_cylinders);
+    xprintf("Partition %u: cylinder %llu greater than maximum %ld\n", n, real_c + 1, g_cylinders);
   if (g_cylinders <= ONE_K && start != total)
-    xprintf("Partition %u: previous sectors %lld disagrees with total %lld\n", n, start, total);
+    xprintf("Partition %u: previous sectors %llu disagrees with total %llu\n", n, start, total);
 }
 
 static void verify_table(void)
@@ -1132,12 +1154,12 @@ static void verify_table(void)
         xprintf("Logical partition %u not entirely in partition %u\n", i + 1, ext_idx + 1);
     }
   }
-  if (total > g_heads * g_sectors * g_cylinders)
-    xprintf("Total allocated sectors %lld greater than the maximum "
-        "%lu\n", total, g_heads * g_sectors * g_cylinders);
+  if (total > (sector_t)g_heads * g_sectors * g_cylinders)
+    xprintf("Total allocated sectors %llu greater than the maximum "
+        "%ld\n", total, g_heads * g_sectors * g_cylinders);
   else {
-    total = g_heads * g_sectors * g_cylinders - total;
-    if (total) xprintf("%lld unallocated sectors\n", total);
+    total = (sector_t)g_heads * g_sectors * g_cylinders - total;
+    if (total) xprintf("%llu unallocated sectors\n", total);
   }
 }
 
@@ -1169,7 +1191,7 @@ static void move_begning(int idx)
   }
 }
 
-static void print_raw_sectors()
+static void print_raw_sectors(void)
 {
   int i, j;
   struct part_entry *pe;
@@ -1179,7 +1201,7 @@ static void print_raw_sectors()
     pe = &partitions[i];
     for (j = 0; j < g_sect_size; j++) {
       if (!(j % 16)) xprintf("\n0x%03X: ",j);
-      xprintf("%02X ",pe->sec_buffer[j]);
+      xprintf("%02X ", (unsigned char)pe->sec_buffer[j]);
     }
     xputc('\n');
   }
@@ -1191,7 +1213,7 @@ static void print_partitions_list(int ext)
   struct part_entry *pe;
   struct partition *p;
 
-  xprintf("Disk %s: %lu heads, %lu sectors, %lu cylinders\n\n", disk_device, g_heads, g_sectors, g_cylinders);
+  xprintf("Disk %s: %ld heads, %ld sectors, %ld cylinders\n\n", disk_device, g_heads, g_sectors, g_cylinders);
   xprintf("Nr AF  Hd Sec  Cyl  Hd Sec  Cyl      Start       Size ID\n");
 
   for (i = 0; i < num_parts; i++) {
@@ -1337,12 +1359,12 @@ static void expert_menu(void)
         move_begning(idx - 1);
         break;
       case 'c': //change cylinders
-          sprintf(mesg, "Number of cylinders (1 - 1048576, default %lu): ", g_cylinders);
+          sprintf(mesg, "Number of cylinders (1 - 1048576, default %ld): ", g_cylinders);
           value = ask_value(mesg, 1, 1048576, g_cylinders);
           g_cylinders = TT.cylinders = value;
           toys.optflags |= FLAG_C;
           if(g_cylinders > ONE_K)
-            xprintf("\nThe number of cylinders for this disk is set to %lu.\n"
+            xprintf("\nThe number of cylinders for this disk is set to %ld.\n"
                 "There is nothing wrong with that, but this is larger than 1024,\n"
                 "and could in certain setups cause problems.\n", g_cylinders);
         break;
@@ -1356,7 +1378,7 @@ static void expert_menu(void)
         fix_order();
         break;
       case 'h': //change number of heads
-          sprintf(mesg, "Number of heads (1 - 256, default %lu): ", g_heads);
+          sprintf(mesg, "Number of heads (1 - 256, default %ld): ", g_heads);
           value = ask_value(mesg, 1, 256, g_heads);
           g_heads = TT.heads = value;
           toys.optflags |= FLAG_H;
@@ -1374,10 +1396,10 @@ static void expert_menu(void)
         return;
         break;
       case 's': //change sector/track
-          sprintf(mesg, "Number of sectors (1 - 63, default %lu): ", g_sectors);
+          sprintf(mesg, "Number of sectors (1 - 63, default %ld): ", g_sectors);
           value = ask_value(mesg, 1, 63, g_sectors);
           g_sectors = TT.sectors = value;
-          toys.optflags |= FLAG_H;
+          toys.optflags |= FLAG_S;
         break;
       case 'v':
         verify_table();
@@ -1405,8 +1427,7 @@ static int disk_proper(const char *device)
 
   if (fd != -1) {
     struct hd_geometry dev_geo;
-    dev_geo.heads = 0;
-    dev_geo.sectors = 0;
+    memset(&dev_geo, 0, sizeof(dev_geo));
     int err = ioctl(fd, HDIO_GETGEO, &dev_geo);
     close(fd);
     if (!err) return (dev_geo.start == 0);
@@ -1416,7 +1437,7 @@ static int disk_proper(const char *device)
   return 1;
 }
 
-static void reset_entries()
+static void reset_entries(void)
 {
   int i;
 
@@ -1426,7 +1447,7 @@ static void reset_entries()
 }
 
 //this will keep dev_fd = 3 always alive
-static void move_fd()
+static void move_fd(void)
 {
   int fd = xopen("/dev/null", O_RDONLY);
   if(fd != dev_fd) {
@@ -1438,17 +1459,18 @@ static void move_fd()
 /* Read proc/partitions and then print the details
  * for partitions on each device
  */
-static void read_and_print_parts()
+static void read_and_print_parts(void)
 {
   unsigned int ma, mi, sz;
   char *name = toybuf, *buffer = toybuf + ONE_K, *device = toybuf + 2048;
   FILE* fp = xfopen("/proc/partitions", "r");
 
   while (fgets(buffer, ONE_K, fp)) {
+    free_bufs();
     reset_entries();
     num_parts = 4;
-    memset(name, 0, sizeof(*name));
-    if (sscanf(buffer, " %u %u %u %[^\n ]", &ma, &mi, &sz, name) != 4)
+    name[0] = 0;
+    if (sscanf(buffer, " %u %u %u %255[^\n ]", &ma, &mi, &sz, name) != 4)
       continue;
 
     sprintf(device,"/dev/%s",name);
@@ -1458,6 +1480,7 @@ static void read_and_print_parts()
       move_fd();
     }
   }
+  free_bufs();
   fclose(fp);
 }
 
@@ -1474,6 +1497,9 @@ void fdisk_main(void)
     if (!toys.optc) read_and_print_parts();
     else {
       while(*toys.optargs){
+        free_bufs();
+        reset_entries();
+        num_parts = 4;
         if (read_mbr(*toys.optargs, 0)) {
           toys.optargs++;
           continue;
@@ -1482,6 +1508,7 @@ void fdisk_main(void)
         move_fd();
         toys.optargs++;
       }
+      free_bufs();
     }
     toys.exitval = 0;
     return;

@@ -49,6 +49,31 @@ static int swap_is_active(const char *dev)
   return found;
 }
 
+static char *resolve_swap_dev(char *spec)
+{
+  char *val = spec, *s = 0;
+
+  if (strstart(&val, "UUID=")) {
+    if (*val) s = chomp(xrunread((char *[]){"blkid", "-U", val, 0}, 0));
+    if (!s || !*s) {
+      free(s);
+      error_msg("No uuid %s", val);
+      return 0;
+    }
+    return s;
+  }
+  if (strstart(&val, "LABEL=")) {
+    if (*val) s = chomp(xrunread((char *[]){"blkid", "-L", val, 0}, 0));
+    if (!s || !*s) {
+      free(s);
+      error_msg("No label %s", val);
+      return 0;
+    }
+    return s;
+  }
+  return xstrdup(spec);
+}
+
 void swapon_main(void)
 {
   // SWAP_FLAG_DISCARD|SWAP_FLAG_DISCARD_ONCE|SWAP_FLAG_DISCARD_PAGES
@@ -64,11 +89,15 @@ void swapon_main(void)
     if (!fp) perror_exit("/etc/fstab");
     while ((me = getmntent(fp))) {
       int flags = base_flags;
-      char *opt;
+      char *opt, *dev;
 
       if (strcmp(me->mnt_type, "swap") && strcmp(me->mnt_type, "sw")) continue;
       if (hasmntopt(me, "noauto")) continue;
-      if (swap_is_active(me->mnt_fsname)) continue;
+      if (!(dev = resolve_swap_dev(me->mnt_fsname))) continue;
+      if (swap_is_active(dev)) {
+        free(dev);
+        continue;
+      }
       if (!FLAG(d) && hasmntopt(me, "discard")) flags |= 0x70000;
       if (!FLAG(p) && (opt = hasmntopt(me, "pri="))) {
         char *end = 0;
@@ -76,15 +105,21 @@ void swapon_main(void)
         if (end && end != opt + 4 && pri >= 0 && pri <= 32767)
           flags |= SWAP_FLAG_PREFER | (pri << SWAP_FLAG_PRIO_SHIFT);
       }
-      if (swapon(me->mnt_fsname, flags))
-        perror_msg("Couldn't swapon '%s'", me->mnt_fsname);
+      if (swapon(dev, flags))
+        perror_msg("Couldn't swapon '%s'", dev);
+      free(dev);
     }
     endmntent(fp);
     return;
   }
 
   if (!toys.optc) help_exit("need FILE or -a");
-  for (args = toys.optargs; *args; args++)
-    if (swapon(*args, base_flags))
-      perror_exit("Couldn't swapon '%s'", *args);
+  for (args = toys.optargs; *args; args++) {
+    char *dev = resolve_swap_dev(*args);
+
+    if (!dev) continue;
+    if (swapon(dev, base_flags))
+      perror_msg("Couldn't swapon '%s'", dev);
+    free(dev);
+  }
 }

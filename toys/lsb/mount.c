@@ -169,13 +169,19 @@ static void mount_filesystem(char *dev, char *dir, char *type,
   if (strstart(&dev, "UUID=")) {
     char *s = chomp(xrunread((char *[]){"blkid", "-U", dev, 0}, 0));
 
-    if (!s || strlen(s)>=sizeof(toybuf)) return error_msg("No uuid %s", dev);
+    if (!s || !*s || strlen(s)>=sizeof(toybuf)) {
+      free(s);
+      return error_msg("No uuid %s", dev);
+    }
     strcpy(dev = toybuf, s);
     free(s);
   } else if (strstart(&dev, "LABEL=")) {
     char *s = chomp(xrunread((char *[]){"blkid", "-L", dev, 0}, 0));
 
-    if (!s || strlen(s)>=sizeof(toybuf)) return error_msg("No label %s", dev);
+    if (!s || !*s || strlen(s)>=sizeof(toybuf)) {
+      free(s);
+      return error_msg("No label %s", dev);
+    }
     strcpy(dev = toybuf, s);
     free(s);
   }

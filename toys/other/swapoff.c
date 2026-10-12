@@ -19,6 +19,31 @@ config SWAPOFF
 #define FOR_swapoff
 #include "toys.h"
 
+static char *resolve_swap_dev(char *spec)
+{
+  char *val = spec, *s = 0;
+
+  if (strstart(&val, "UUID=")) {
+    if (*val) s = chomp(xrunread((char *[]){"blkid", "-U", val, 0}, 0));
+    if (!s || !*s) {
+      free(s);
+      error_msg("No uuid %s", val);
+      return 0;
+    }
+    return s;
+  }
+  if (strstart(&val, "LABEL=")) {
+    if (*val) s = chomp(xrunread((char *[]){"blkid", "-L", val, 0}, 0));
+    if (!s || !*s) {
+      free(s);
+      error_msg("No label %s", val);
+      return 0;
+    }
+    return s;
+  }
+  return xstrdup(spec);
+}
+
 static void xswapoff(char *str)
 {
   if (FLAG(v)) printf("swapoff %s\n", str);
@@ -45,5 +70,11 @@ void swapoff_main(void)
     }
     fclose(fp);
   }
-  for (args = toys.optargs; *args; args++) xswapoff(*args);
+  for (args = toys.optargs; *args; args++) {
+    char *dev = resolve_swap_dev(*args);
+
+    if (!dev) continue;
+    xswapoff(dev);
+    free(dev);
+  }
 }

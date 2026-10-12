@@ -47,10 +47,8 @@ void mkswap_main(void)
   if (CFG_TOYBOX_FREE) close(fd);
 
   if (!FLAG(q)) {
-    if (TT.L) sprintf(toybuf, ", LABEL=%.15s", TT.L);
-    else *toybuf = 0;
-    printf("Swapspace size: %luk%s, UUID=%s\n",
+    printf("Swapspace size: %luk%s%.15s, UUID=%s\n",
       pages*(unsigned long)(pagesize/1024),
-      toybuf, show_uuid(uuid));
+      TT.L ? ", LABEL=" : "", TT.L ? TT.L : "", show_uuid(uuid));
   }
 }
