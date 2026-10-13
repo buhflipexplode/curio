@@ -55,6 +55,21 @@ GLOBALS(
 #define FOR_killall5
 #include "generated/flags.h"
 
+static void add_omit_pids(char *s, long **list, long *count)
+{
+  char *p = s, *end;
+
+  while (*p) {
+    long v = strtol(p, &end, 10);
+
+    if (end == p) break;
+    *list = xrealloc(*list, (*count + 1)*sizeof(long));
+    (*list)[(*count)++] = v;
+    if (*end == ',') p = end + 1;
+    else break;
+  }
+}
+
 void kill_main(void)
 {
   int signum;
@@ -94,14 +109,18 @@ void kill_main(void)
     int pid, sid;
     long *olist = 0, ocount = 0;
 
-    // parse omit list
-    if (FLAG(o)) {
+    // parse omit list (also handle -o PID appearing after -SIGNAL)
+    {
       struct arg_list *ptr;
+      char **a;
 
-      for (ptr = TT.o; ptr; ptr = ptr->next) ocount++;
-      olist = xmalloc(ocount*sizeof(long));
-      ocount = 0;
-      for (ptr = TT.o; ptr; ptr=ptr->next) olist[ocount++] = atolx(ptr->arg);
+      for (ptr = TT.o; ptr; ptr = ptr->next)
+        add_omit_pids(ptr->arg, &olist, &ocount);
+      for (a = args; *a; a++) {
+        if (!strcmp(*a, "-o") && a[1]) add_omit_pids(*++a, &olist, &ocount);
+        else if (!strncmp(*a, "-o", 2) && (*a)[2])
+          add_omit_pids(*a + 2, &olist, &ocount);
+      }
     }
 
     sid = getsid(pid = getpid());
@@ -119,7 +138,7 @@ void kill_main(void)
       if (!readfile(toybuf, toybuf, sizeof(toybuf))) continue;
       // command name can have embedded space and/or )
       if (!(tmp = strrchr(toybuf, ')'))
-          || sscanf(tmp, " %*c %*d %*d %d", &procsid) != 1) continue;
+          || sscanf(tmp + 1, " %*c %*d %*d %d", &procsid) != 1) continue;
       if (pid == procpid || sid == procsid || procpid == 1) continue;
 
       // Check for kernel threads.

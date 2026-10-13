@@ -67,10 +67,27 @@ static void record_utmp(struct passwd *pwd, int tty, const char *host)
   endutxent();
 }
 
+static int setup_xdg_runtime_dir(struct passwd *pwd, char *buf, size_t len)
+{
+  struct stat st;
+
+  if (stat("/run", &st) || !S_ISDIR(st.st_mode)) return 0;
+  if (mkdir("/run/user", 0755) && errno != EEXIST) return 0;
+  if (lstat("/run/user", &st) || !S_ISDIR(st.st_mode)) return 0;
+  if (st.st_uid || st.st_gid) (void)chown("/run/user", 0, 0);
+  (void)chmod("/run/user", 0755);
+
+  snprintf(buf, len, "/run/user/%lu", (unsigned long)pwd->pw_uid);
+  if (mkdir(buf, 0700) && errno != EEXIST) return 0;
+  if (lstat(buf, &st) || !S_ISDIR(st.st_mode)) return 0;
+  if (chown(buf, pwd->pw_uid, pwd->pw_gid) || chmod(buf, 0700)) return 0;
+  return 1;
+}
+
 void login_main(void)
 {
-  int count, tty = tty_fd();
-  char *username, *pass = 0, *ss;
+  int count, tty = tty_fd(), has_xdg_dir;
+  char *username, *pass = 0, *ss, xdg_dir[64];
   struct passwd *pwd = 0;
 
   // we read user/password from stdin, but tty can be stderr?
@@ -155,8 +172,10 @@ void login_main(void)
   if (fchown(tty, pwd->pw_uid, pwd->pw_gid) || fchmod(tty, 0600))
     printf("can't claim tty");
   record_utmp(pwd, tty, TT.h);
+  has_xdg_dir = setup_xdg_runtime_dir(pwd, xdg_dir, sizeof(xdg_dir));
   xsetuser(pwd);
   reset_env(pwd, !FLAG(p));
+  if (has_xdg_dir) setenv("XDG_RUNTIME_DIR", xdg_dir, 1);
 
   // Message of the day
   if ((ss = readfile("/etc/motd", 0, 0))) puts(ss);
