@@ -1,0 +1,78 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt TRACEROUTE 1
+.Os
+.Sh NAME
+.Nm traceroute
+.Nd trace the network path to a host
+.Sh SYNOPSIS
+.Nm
+.Op Fl 46FUIldnvr
+.Op Fl f Ar first_ttl
+.Op Fl g Ar gateway
+.Op Fl i Ar iface
+.Op Fl m Ar max_ttl
+.Op Fl p Ar port
+.Op Fl q Ar probes
+.Op Fl s Ar src_ip
+.Op Fl t Ar tos
+.Op Fl w Ar wait_sec
+.Op Fl z Ar pause_msec
+.Ar host
+.Op Ar bytes
+.Sh DESCRIPTION
+The
+.Nm
+utility tracks the route packets take across an IP network to
+.Ar host
+by sending probe packets with increasing Time-To-Live (TTL) or hop-limit
+values and recording ICMP responses.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl 4 , Fl 6
+Force IPv4 or IPv6 operation.
+.It Fl f Ar first_ttl
+Start probing at
+.Ar first_ttl
+(default 1).
+.It Fl F
+Set the don't-fragment bit on IPv4 probes.
+.It Fl g Ar gateway
+Specify a loose source route gateway (IPv4, up to 8).
+.It Fl i Ar iface
+Bind probe sockets to network interface
+.Ar iface .
+.It Fl I
+Use ICMP Echo Request probes (default for IPv4).
+.It Fl l
+Display the TTL of returned packets (IPv4).
+.It Fl m Ar max_ttl
+Set maximum hop count (default 30).
+.It Fl n
+Display numerical IP addresses without reverse DNS lookups.
+.It Fl p Ar port
+Set base UDP destination port (default 33434).
+.It Fl q Ar probes
+Number of probe packets per hop (default 3).
+.It Fl r
+Bypass normal routing tables
+.Pq Dv SO_DONTROUTE .
+.It Fl s Ar src_ip
+Set source IP address for outgoing probes.
+.It Fl t Ar tos
+Set IPv4 Type-of-Service or IPv6 Traffic Class.
+.It Fl U
+Use UDP datagram probes.
+.It Fl v
+Verbose output.
+.It Fl w Ar wait_sec
+Seconds to wait for each probe response (default 3).
+.It Fl z Ar pause_msec
+Milliseconds to pause between probes (default 0).
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr traceroute6 1 ,
+.Xr route 8

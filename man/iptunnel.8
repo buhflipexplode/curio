@@ -1,0 +1,32 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt IPTUNNEL 8
+.Os
+.Sh NAME
+.Nm iptunnel
+.Nd display or configure IP tunnels
+.Sh SYNOPSIS
+.Nm
+.Op Cm show | list
+.Op Ar name
+.Nm
+.Cm add | change | del
+.Op Ar name
+.Op Cm mode Cm ipip | gre | sit
+.Op Cm remote Ar addr
+.Op Cm local Ar addr
+.Op Cm ttl Ar ttl
+.Op Cm tos Ar tos
+.Op Cm dev Ar phys_dev
+.Sh DESCRIPTION
+The
+.Nm
+utility displays, creates, modifies, or deletes kernel IP-in-IP, GRE, and SIT
+tunnels.
+When invoked without arguments, it lists all configured tunnels.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr ifconfig 8 ,
+.Xr ipmaddr 8 ,
+.Xr route 8

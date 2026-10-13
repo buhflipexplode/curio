@@ -1,0 +1,41 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt TUNCTL 8
+.Os
+.Sh NAME
+.Nm tunctl
+.Nd create and delete persistent TUN/TAP network interfaces
+.Sh SYNOPSIS
+.Nm
+.Fl t
+.Op Fl T
+.Op Fl u Ar user
+.Ar name
+.Nm
+.Fl d
+.Op Fl T
+.Ar name
+.Sh DESCRIPTION
+The
+.Nm
+utility creates or removes persistent Linux TUN/TAP virtual network interfaces
+via
+.Pa /dev/net/tun .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl d
+Delete the persistent TUN/TAP interface
+.Ar name .
+.It Fl t
+Create a persistent TUN/TAP interface named
+.Ar name .
+.It Fl T
+Use TUN mode (IP packets) instead of the default TAP mode (Ethernet frames).
+.It Fl u Ar user
+Set the owning user of the created interface.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr ifconfig 8

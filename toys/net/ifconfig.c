@@ -125,28 +125,34 @@ static void display_ifconfig(char *name, int always, unsigned long long val[])
     unsigned uu = 0;
     int len;
 
-    ioctl(TT.sockfd, SIOCGIFADDR, &ifre);
+    memset(&ifre.ifr_addr, 0, sizeof(ifre.ifr_addr));
+    if (ioctl(TT.sockfd, SIOCGIFADDR, &ifre) < 0)
+      si->sin_addr.s_addr = 0;
     len = printf("%*s %s", -9, name, inet_ntoa(si->sin_addr));
     if (!ioctl(TT.sockfd, SIOCGIFNETMASK, &ifre))
       uu = htonl(*(unsigned *)&(si->sin_addr));
     for (i = 0; uu; i++) uu <<= 1;
     len += printf("/%d", i);
-    printf("%*c", 29-len, ' ');
+    if (len < 29) printf("%*c", 29-len, ' ');
+    else putchar(' ');
   }
 
   // Query hardware type and hardware address.
   // Not xioctl because you don't have permission for this on Android.
+  memset(&ifre.ifr_hwaddr, 0, sizeof(ifre.ifr_hwaddr));
   ioctl(TT.sockfd, SIOCGIFHWADDR, &ifre);
 
   if (FLAG(S))
-    for (i=0; i<6; i++) printf(":%02x"+!i, ifre.ifr_hwaddr.sa_data[i]);
+    for (i=0; i<6; i++)
+      printf(":%02x"+!i, (unsigned char)ifre.ifr_hwaddr.sa_data[i]);
   else {
     for (i=0; i < ARRAY_LEN(types)-1; i++)
       if (ifre.ifr_hwaddr.sa_family == types[i].type) break;
     xprintf("%-9s Link encap:%s  ", name, types[i].title);
     if(ifre.ifr_hwaddr.sa_family == ARPHRD_ETHER) {
       xprintf("HWaddr ");
-      for (i=0; i<6; i++) xprintf(":%02x"+!i, ifre.ifr_hwaddr.sa_data[i]);
+      for (i=0; i<6; i++)
+        xprintf(":%02x"+!i, (unsigned char)ifre.ifr_hwaddr.sa_data[i]);
     }
     sprintf(toybuf, "/sys/class/net/%.15s/device/driver", name);
     if (readlink0(toybuf, toybuf, sizeof(toybuf))>0)
@@ -533,9 +539,8 @@ void ifconfig_main(void)
 
             // Handle /netmask
             if (mask >= 0) {
-              // sin_addr probably isn't unaligned, but just in case...
-              mask = htonl((~0)<<(32-mask));
-              memcpy(&si->sin_addr, &mask, 4);
+              unsigned umask = mask ? htonl((~0U)<<(32-mask)) : 0;
+              memcpy(&si->sin_addr, &umask, 4);
               xioctl(TT.sockfd, SIOCSIFNETMASK, &ifre);
             }
           }

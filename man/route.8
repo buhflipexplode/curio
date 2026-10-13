@@ -1,0 +1,50 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt ROUTE 8
+.Os
+.Sh NAME
+.Nm route
+.Nd show or manipulate the IP routing table
+.Sh SYNOPSIS
+.Nm
+.Op Fl en
+.Op Fl A Cm inet | inet6
+.Nm
+.Op Fl A Cm inet | inet6
+.Cm add | del
+.Op Fl net | Fl host
+.Ar target
+.Op Cm netmask Ar mask
+.Op Cm gw Ar gateway
+.Op Cm metric Ar n
+.Op Cm reject
+.Op Oo Cm dev Oc Ar iface
+.Sh DESCRIPTION
+The
+.Nm
+utility displays or modifies entries in the kernel main routing table via
+netlink.
+With no command arguments, it prints the current routing table.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl A Cm inet | inet6
+Select the IPv4 or IPv6 address family (default
+.Cm inet ) .
+.It Fl e
+Display extended netstat-style columns (MSS, Window, irtt).
+.It Fl n
+Show numerical addresses without reverse DNS lookups.
+.El
+.Pp
+When adding or deleting routes,
+.Ar target
+may be
+.Cm default
+or an IP address with optional CIDR prefix length.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr netstat 1 ,
+.Xr arp 8 ,
+.Xr ifconfig 8

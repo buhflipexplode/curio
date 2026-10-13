@@ -2544,7 +2544,7 @@ static int read_tunnel(struct ip_tunnel_parm *ptnl)
     if (count++ < 2) continue; // 1st two lines are header.
 
     ptr = strchr(toybuf, ':');
-    if (!ptr || (*ptr++ = 0, sscanf(toybuf, "%s", iface) != 1))
+    if (!ptr || (*ptr++ = 0, sscanf(toybuf, "%15s", iface) != 1))
       error_exit("invalid format of '/proc/net/dev'");
     if (*ptnl->name && strcmp(ptnl->name, iface)) continue;
     if ((ret = tnl_ioctl(iface, SIOCGIFHWADDR, &iptnl)) < 0) {

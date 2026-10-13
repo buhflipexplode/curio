@@ -1,0 +1,50 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt SS 1
+.Os
+.Sh NAME
+.Nm ss
+.Nd display socket statistics
+.Sh SYNOPSIS
+.Nm
+.Op Fl tuwxlanp46Hs
+.Sh DESCRIPTION
+The
+.Nm
+utility inspects active sockets and socket summary counters from
+.Pa /proc/net .
+When no protocol filter is given, it displays TCP, UDP, and UNIX sockets.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl 4
+Display only IPv4 sockets.
+.It Fl 6
+Display only IPv6 sockets.
+.It Fl a
+Display both listening and non-listening sockets.
+.It Fl H
+Suppress the column header line.
+.It Fl l
+Display only listening sockets.
+.It Fl n
+Do not resolve service names.
+.It Fl p
+Display process name, PID, and file descriptor owning each socket.
+.It Fl s
+Print socket summary statistics and exit.
+.It Fl t
+Display TCP sockets.
+.It Fl u
+Display UDP sockets.
+.It Fl w
+Display RAW sockets.
+.It Fl x
+Display UNIX domain sockets.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr netstat 1 ,
+.Xr ifconfig 8 ,
+.Xr route 8

@@ -1,0 +1,61 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt ARP 8
+.Os
+.Sh NAME
+.Nm arp
+.Nd display or manipulate the system ARP cache
+.Sh SYNOPSIS
+.Nm
+.Op Fl anv
+.Op Fl H Ar hwtype
+.Op Fl i Ar iface
+.Op Ar host
+.Nm
+.Op Fl v
+.Op Fl i Ar iface
+.Fl d Ar host
+.Op Cm pub
+.Nm
+.Op Fl vD
+.Op Fl H Ar hwtype
+.Op Fl i Ar iface
+.Fl s Ar host Ar hwaddr
+.Op Cm temp
+.Op Cm pub
+.Sh DESCRIPTION
+The
+.Nm
+utility displays or modifies the kernel IPv4 Address Resolution Protocol cache.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Display entries in alternate BSD style.
+.It Fl d Ar host
+Delete the ARP entry for
+.Ar host .
+.It Fl D
+Read the hardware address from the network interface named by
+.Ar hwaddr .
+.It Fl H Ar hwtype
+Filter or set the hardware address type (default
+.Cm ether ) .
+.It Fl i Ar iface
+Restrict display or modification to network interface
+.Ar iface .
+.It Fl n
+Show numerical IP addresses without resolving host names.
+.It Fl s Ar host Ar hwaddr
+Create a permanent ARP cache entry mapping
+.Ar host
+to
+.Ar hwaddr .
+.It Fl v
+Enable verbose output and summary counts.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr ifconfig 8 ,
+.Xr route 8

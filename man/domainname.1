@@ -1,0 +1,34 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt DOMAINNAME 1
+.Os
+.Sh NAME
+.Nm domainname
+.Nd show or set the NIS/YP domain name
+.Sh SYNOPSIS
+.Nm
+.Op Fl F Ar file
+.Op Ar name
+.Sh DESCRIPTION
+The
+.Nm
+utility prints or sets the system's NIS/YP domain name using
+.Xr getdomainname 2
+and
+.Xr setdomainname 2 .
+When invoked without arguments, it prints the current domain name (or
+.Ql (none)
+if unset).
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl F Ar file
+Read the new domain name from
+.Ar file .
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr curio 1 ,
+.Xr getdomainname 2 ,
+.Xr setdomainname 2

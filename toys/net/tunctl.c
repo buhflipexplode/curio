@@ -21,7 +21,7 @@ config TUNCTL
 
     Create and delete tun/tap virtual ethernet devices.
 
-    -T	Use tap (ethernet frames) instead of tun (ip packets)
+    -T	Use tun (IP packets) instead of tap (Ethernet frames)
     -d	Delete tun/tap device
     -t	Create tun/tap device
     -u	Set owner (user who can read/write device without root access)
@@ -37,17 +37,19 @@ GLOBALS(
 
 void tunctl_main(void)
 {
-  struct ifreq *ifr = (void *)toybuf;
-  uid_t u = TT.u ?  xgetuid(TT.u) : 0;
+  struct ifreq ifr;
+  uid_t u = TT.u ? xgetuid(TT.u) : 0;
   int fd = xopen("/dev/net/tun", O_RDWR);
 
   // Associate filehandle with device
-  ifr->ifr_flags = (FLAG(T) ? IFF_TUN : IFF_TAP)|IFF_NO_PI;
-  strncpy(ifr->ifr_name, *toys.optargs, sizeof(ifr->ifr_name));
-  xioctl(fd, TUNSETIFF, toybuf);
+  memset(&ifr, 0, sizeof(ifr));
+  ifr.ifr_flags = (FLAG(T) ? IFF_TUN : IFF_TAP)|IFF_NO_PI;
+  xstrncpy(ifr.ifr_name, *toys.optargs, sizeof(ifr.ifr_name));
+  xioctl(fd, TUNSETIFF, &ifr);
 
   if (FLAG(t)) {
     xioctl(fd, TUNSETPERSIST, (void *)1);
     xioctl(fd, TUNSETOWNER, (void *)(long)u);
   } else xioctl(fd, TUNSETPERSIST, (void *)0);
+  xclose(fd);
 }

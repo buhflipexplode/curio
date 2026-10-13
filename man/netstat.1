@@ -1,0 +1,61 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt NETSTAT 1
+.Os
+.Sh NAME
+.Nm netstat
+.Nd display network connections, routing tables, and statistics
+.Sh SYNOPSIS
+.Nm
+.Op Fl aeilnprstuwxW
+.Sh DESCRIPTION
+The
+.Nm
+utility displays active network sockets, routing tables, interface packet
+statistics, and protocol summary counters from
+.Pa /proc/net .
+When no selection flags are given, it defaults to displaying connected TCP,
+UDP, RAW, and UNIX sockets.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Show both listening and non-listening sockets.
+.It Fl e
+Display extended socket or routing information.
+.It Fl i
+Display the kernel network interface table from
+.Pa /proc/net/dev .
+.It Fl l
+Show only listening sockets.
+.It Fl n
+Show numerical addresses and ports instead of resolving host or service names.
+.It Fl p
+Show the PID and program name owning each socket.
+.It Fl r
+Display the kernel IP routing table.
+.It Fl s
+Display protocol summary statistics from
+.Pa /proc/net/snmp
+and
+.Pa /proc/net/netstat .
+.It Fl t
+Display TCP sockets (or TCP statistics with
+.Fl s ) .
+.It Fl u
+Display UDP sockets (or UDP statistics with
+.Fl s ) .
+.It Fl w
+Display RAW sockets (or IP/ICMP statistics with
+.Fl s ) .
+.It Fl x
+Display UNIX domain sockets.
+.It Fl W
+Do not truncate wide IPv6 addresses.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr ss 1 ,
+.Xr ifconfig 8 ,
+.Xr route 8

@@ -6,6 +6,7 @@
 
 USE_HOSTNAME(NEWTOY(hostname, ">1bdsfF:[!bdsf]", TOYFLAG_BIN))
 USE_DNSDOMAINNAME(NEWTOY(dnsdomainname, ">0", TOYFLAG_BIN))
+USE_DOMAINNAME(NEWTOY(domainname, ">1F:", TOYFLAG_BIN))
 
 config HOSTNAME
   bool "hostname"
@@ -28,6 +29,16 @@ config DNSDOMAINNAME
     usage: dnsdomainname
 
     Show domain this system belongs to (same as hostname -d).
+
+config DOMAINNAME
+  bool "domainname"
+  default y
+  help
+    usage: domainname [-F FILENAME] [newname]
+
+    Get or set the NIS/YP domain name of the system.
+
+    -F	Set domain name to contents of FILENAME
 */
 
 #define FOR_hostname
@@ -74,4 +85,29 @@ void dnsdomainname_main(void)
 {
   toys.optflags = FLAG_d;
   hostname_main();
+}
+
+void domainname_main(void)
+{
+  char *name = 0;
+
+  if (TT.F) {
+    name = xreadfile(TT.F, 0, 0);
+    if (!*chomp(name)) {
+      if (CFG_TOYBOX_FREE) free(name);
+      error_exit("empty '%s'", TT.F);
+    }
+  } else name = *toys.optargs;
+
+  if (name) {
+    if (setdomainname(name, strlen(name)))
+      perror_exit("set '%s'", name);
+    if (TT.F && CFG_TOYBOX_FREE) free(name);
+    return;
+  }
+
+  memset(toybuf, 0, sizeof(toybuf));
+  if (getdomainname(toybuf, sizeof(toybuf)-1))
+    perror_exit("getdomainname");
+  xputs(*toybuf ? toybuf : "(none)");
 }

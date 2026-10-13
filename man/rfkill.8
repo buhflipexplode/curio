@@ -1,0 +1,41 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt RFKILL 8
+.Os
+.Sh NAME
+.Nm rfkill
+.Nd query and toggle wireless device kill switches
+.Sh SYNOPSIS
+.Nm
+.Op Cm list Op Ar device
+.Nm
+.Cm block | unblock
+.Ar device
+.Sh DESCRIPTION
+The
+.Nm
+utility lists, soft-blocks, or unblocks wireless radio switches via
+.Pa /dev/rfkill
+(falling back to
+.Pa /sys/class/rfkill
+for read-only listing).
+When invoked without arguments, it lists all wireless kill switches.
+.Pp
+The
+.Ar device
+operand may be a numeric index or one of:
+.Cm all ,
+.Cm wifi ,
+.Cm wlan ,
+.Cm bluetooth ,
+.Cm uwb ,
+.Cm ultrawideband ,
+.Cm wimax ,
+.Cm wwan ,
+.Cm gps ,
+or
+.Cm fm .
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr ifconfig 8

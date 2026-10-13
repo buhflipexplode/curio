@@ -1,0 +1,45 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt MII-TOOL 8
+.Os
+.Sh NAME
+.Nm mii-tool
+.Nd view or manipulate Ethernet MII link status
+.Sh SYNOPSIS
+.Nm
+.Op Fl vVwlrR
+.Op Ar interface ...
+.Sh DESCRIPTION
+The
+.Nm
+utility inspects and configures Ethernet link status, speed, duplex, and
+autonegotiation using
+.Dv SIOCGMIIPHY
+and
+.Dv SIOCGMIIREG
+ioctls, with automatic fallback to
+.Pa /sys/class/net/ Ns Ar interface Ns Pa /{carrier,speed,duplex,operstate}
+for modern network drivers.
+With no interface arguments, it inspects all Ethernet interfaces listed in
+.Pa /proc/net/dev .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl l
+Prefix link status changes with timestamps when used with
+.Fl w .
+.It Fl r
+Restart autonegotiation on the PHY.
+.It Fl R
+Reset the MII PHY to its default state.
+.It Fl v
+Display verbose PHY register or sysfs link details.
+.It Fl V
+Display version information and exit.
+.It Fl w
+Continuously watch interfaces and print link state changes.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr ifconfig 8

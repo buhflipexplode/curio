@@ -1,0 +1,44 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt NAMEIF 8
+.Os
+.Sh NAME
+.Nm nameif
+.Nd rename network interfaces based on MAC addresses
+.Sh SYNOPSIS
+.Nm
+.Op Fl s
+.Op Fl c Ar config
+.Op Ar ifname mac ...
+.Sh DESCRIPTION
+The
+.Nm
+utility renames Ethernet network interfaces based on their hardware MAC
+addresses via
+.Dv SIOCSIFNAME .
+Mappings may be supplied directly as
+.Ar ifname mac
+pairs on the command line or read from a configuration file (default
+.Pa /etc/mactab ) .
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c Ar config
+Read interface/MAC mappings from
+.Ar config
+instead of
+.Pa /etc/mactab .
+.It Fl s
+Send error messages to
+.Xr syslog 3
+instead of standard error.
+.El
+.Sh FILES
+.Bl -tag -width "/etc/mactab" -compact
+.It Pa /etc/mactab
+default interface name to MAC address table
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr ifconfig 8

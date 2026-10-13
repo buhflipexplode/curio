@@ -5,16 +5,18 @@
  *
  * Not in SUSv4.
  *
-USE_NETSTAT(NEWTOY(netstat, "pWrxwutneal", TOYFLAG_BIN))
+USE_NETSTAT(NEWTOY(netstat, "pWrxwutnealis", TOYFLAG_BIN))
 config NETSTAT
   bool "netstat"
   default y
   help
-    usage: netstat [-pWrxwutneal]
+    usage: netstat [-pWrxwutnealis]
 
     Display networking information. Default is netstat -tuwx
 
     -r	Routing table
+    -i	Interface table
+    -s	Protocol summary statistics
     -a	All sockets (not just connected)
     -l	Listening server sockets
     -t	TCP sockets
@@ -81,9 +83,8 @@ static void addr2str(int af, void *addr, unsigned port, char *buf, int len,
 
   if (!inet_ntop(af, addr, pres, sizeof(pres))) perror_exit("inet_ntop");
 
-  if (FLAG(n) || !port) {
-    strcpy(buf, pres);
-  } else {
+  strcpy(buf, pres);
+  if (!FLAG(n) && port) {
     struct addrinfo hints, *result, *rp;
     char cut[4];
 
@@ -94,7 +95,6 @@ static void addr2str(int af, void *addr, unsigned port, char *buf, int len,
       socklen_t sock_len = (af == AF_INET) ? sizeof(struct sockaddr_in)
         : sizeof(struct sockaddr_in6);
 
-      // We assume that a failing getnameinfo dosn't stomp "buf" here.
       for (rp = result; rp; rp = rp->ai_next)
         if (!getnameinfo(rp->ai_addr, sock_len, buf, 256, 0, 0, 0)) break;
       freeaddrinfo(result);
@@ -133,7 +133,10 @@ static void show_ip(char *fname)
   char *state_label[] = {"", "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1",
                          "FIN_WAIT2", "TIME_WAIT", "CLOSE", "CLOSE_WAIT",
                          "LAST_ACK", "LISTEN", "CLOSING", "UNKNOWN"};
-  FILE *fp = xfopen(fname, "r");
+  int is_tcp = !strncmp(label, "tcp", 3);
+  FILE *fp = fopen(fname, "r");
+
+  if (!fp) return;
 
   // Skip header.
   (void)fgets(toybuf, sizeof(toybuf), fp);
@@ -146,6 +149,7 @@ static void show_ip(char *fname)
     } laddr, raddr;
     unsigned lport, rport, state, txq, rxq, num, uid, af = AF_INET6;
     unsigned long inode;
+    int is_listen;
 
     // Try ipv6, then try ipv4
     if (16 != sscanf(toybuf,
@@ -162,9 +166,12 @@ static void show_ip(char *fname)
         &rxq, &uid, &inode)) continue;
     }
 
-    // Should we display this? (listening or all or TCP/UDP/RAW)
-    if (!(FLAG(l) && (!rport && (state&0xA))) && !FLAG(a) && !(rport&0x70))
-      continue;
+    // Listening vs connected filter
+    is_listen = is_tcp ? (state == 10) : (!rport);
+    if (!FLAG(a)) {
+      if (FLAG(l) && !is_listen) continue;
+      if (!FLAG(l) && is_listen) continue;
+    }
 
     addr2str(af, &laddr, lport, lip, TT.wpad, label);
     addr2str(af, &raddr, rport, rip, TT.wpad, label);
@@ -200,16 +207,27 @@ static void show_ip(char *fname)
 static void show_unix_sockets(void)
 {
   char *types[] = {"","STREAM","DGRAM","RAW","RDM","SEQPACKET","DCCP","PACKET"},
-       *states[] = {"","LISTENING","CONNECTING","CONNECTED","DISCONNECTING"},
-       *filename = 0;
+       *states[] = {"","LISTENING","CONNECTING","CONNECTED","DISCONNECTING"};
   unsigned long refcount, flags, type, state, inode;
-  FILE *fp = xfopen("/proc/net/unix", "r");
+  FILE *fp = fopen("/proc/net/unix", "r");
+
+  if (!fp) return;
 
   // Skip header.
   (void)fgets(toybuf, sizeof(toybuf), fp);
 
-  while (fscanf(fp, "%*p: %lX %*X %lX %lX %lX %lu%m[^\n]", &refcount, &flags,
-                &type, &state, &inode, &filename) >= 5) {
+  while (fgets(toybuf, sizeof(toybuf), fp)) {
+    char *line = chomp(toybuf), *path = 0, flagbuf[16];
+    int pos = 0;
+
+    if (sscanf(line, "%*x: %lX %*X %lX %lX %lX %lu%n", &refcount, &flags,
+               &type, &state, &inode, &pos) < 5) continue;
+    if (pos > 0) {
+      path = line + pos;
+      while (*path == ' ' || *path == '\t') path++;
+      if (!*path) path = 0;
+    }
+
     // Linux exports only SO_ACCEPTCON since 2.3.15pre3 in 1999, but let's
     // filter in case they add more someday.
     flags &= 1<<16;
@@ -223,20 +241,16 @@ static void show_unix_sockets(void)
 
     if (state!=1 && FLAG(l)) continue;
 
-    sprintf(toybuf, "[ %s]", flags ? "ACC " : "");
+    snprintf(flagbuf, sizeof(flagbuf), "[ %s]", flags ? "ACC " : "");
     printf("unix  %-6ld %-11s %-10s %-13s %-8lu ",
-      refcount, toybuf, types[type], states[state], inode);
+      refcount, flagbuf, types[type], states[state], inode);
     if (FLAG(p)) {
       struct num_cache *nc = get_num_cache(TT.inodes, inode);
 
       printf("%-19.19s ", nc ? nc->data : "-");
     }
 
-    if (filename) {
-      printf("%s\n", filename+!FLAG(p));
-      free(filename);
-      filename = 0;
-    } else xputc('\n');
+    printf("%s\n", path ? path : "");
   }
   fclose(fp);
 }
@@ -297,6 +311,8 @@ static void display_routes(void)
                 &ref, &use, &metric, &mask, &mss, &win, &irtt) == 11) {
     char *destip = 0, *gateip = 0, *maskip = 0;
 
+    out = toybuf;
+
     // skip down interfaces.
     if (!(flags & RTF_UP)) continue;
 
@@ -333,14 +349,126 @@ static void display_routes(void)
   fclose(fp);
 }
 
+// Display interface table from /proc/net/dev (-i).
+static void display_interfaces(void)
+{
+  FILE *fp = xfopen("/proc/net/dev", "r");
+  int sock = xsocket(AF_INET, SOCK_DGRAM, 0), line_no = 0;
+
+  printf("Kernel Interface table\n"
+         "Iface              MTU    RX-OK RX-ERR RX-DRP RX-OVR"
+         "    TX-OK TX-ERR TX-DRP TX-OVR Flg\n");
+
+  while (fgets(toybuf, sizeof(toybuf), fp)) {
+    char *p = toybuf, *name, flg[16];
+    unsigned long long rx_b, rx_p, rx_e, rx_d, rx_f, rx_fr, rx_c, rx_m;
+    unsigned long long tx_b, tx_p, tx_e, tx_d, tx_f, tx_co, tx_ca, tx_cm;
+    struct ifreq ifr;
+    int mtu = 0, f = 0, fi = 0;
+
+    if (line_no++ < 2) continue;
+    while (isspace(*p)) p++;
+    name = strsep(&p, ":");
+    if (!p) continue;
+
+    if (sscanf(p, "%llu %llu %llu %llu %llu %llu %llu %llu "
+                  "%llu %llu %llu %llu %llu %llu %llu %llu",
+               &rx_b, &rx_p, &rx_e, &rx_d, &rx_f, &rx_fr, &rx_c, &rx_m,
+               &tx_b, &tx_p, &tx_e, &tx_d, &tx_f, &tx_co, &tx_ca, &tx_cm) < 16)
+      continue;
+
+    memset(&ifr, 0, sizeof(ifr));
+    xstrncpy(ifr.ifr_name, name, IFNAMSIZ);
+    if (!ioctl(sock, SIOCGIFMTU, &ifr)) mtu = ifr.ifr_mtu;
+    if (!ioctl(sock, SIOCGIFFLAGS, &ifr)) f = ifr.ifr_flags;
+
+    if (f & IFF_BROADCAST) flg[fi++] = 'B';
+    if (f & IFF_LOOPBACK) flg[fi++] = 'L';
+    if (f & IFF_ALLMULTI) flg[fi++] = 'M';
+    if (f & IFF_NOARP) flg[fi++] = 'O';
+    if (f & IFF_POINTOPOINT) flg[fi++] = 'P';
+    if (f & IFF_RUNNING) flg[fi++] = 'R';
+    if (f & IFF_UP) flg[fi++] = 'U';
+    if (f & IFF_MULTICAST) flg[fi++] = 'm';
+    if (f & IFF_PROMISC) flg[fi++] = 'p';
+    flg[fi] = 0;
+
+    printf("%-16s %5d %8llu %6llu %6llu %6llu %8llu %6llu %6llu %6llu %s\n",
+      name, mtu, rx_p, rx_e, rx_d, rx_f, tx_p, tx_e, tx_d, tx_f,
+      fi ? flg : "-");
+  }
+  close(sock);
+  fclose(fp);
+}
+
+static int stats_section_wanted(const char *sec)
+{
+  int filt = toys.optflags & (FLAG_t|FLAG_u|FLAG_w);
+
+  if (!filt) return 1;
+  if (FLAG(t) && (!strcmp(sec, "Tcp") || !strcmp(sec, "TcpExt"))) return 1;
+  if (FLAG(u) && (!strcmp(sec, "Udp") || !strcmp(sec, "UdpLite"))) return 1;
+  if (FLAG(w) && (!strcmp(sec, "Ip") || !strcmp(sec, "Icmp") ||
+      !strcmp(sec, "IcmpMsg") || !strcmp(sec, "IpExt"))) return 1;
+  return 0;
+}
+
+static void parse_stats_file(const char *path)
+{
+  FILE *fp = fopen(path, "r");
+  char *hdr = 0, *val = 0;
+  size_t hcap = 0, vcap = 0;
+
+  if (!fp) return;
+  while (getline(&hdr, &hcap, fp) > 0 && getline(&val, &vcap, fp) > 0) {
+    char *hc = strchr(hdr, ':'), *vc = strchr(val, ':');
+    char *hp, *vp, *htok, *vtok;
+
+    if (!hc || !vc) continue;
+    *hc = *vc = 0;
+    if (strcmp(hdr, val)) continue;
+    if (!stats_section_wanted(hdr)) continue;
+
+    printf("%s:\n", hdr);
+    hp = hc + 1;
+    vp = vc + 1;
+    while (1) {
+      while (*hp && isspace((unsigned char)*hp)) hp++;
+      while (*vp && isspace((unsigned char)*vp)) vp++;
+      if (!*hp || !*vp) break;
+      htok = hp;
+      while (*hp && !isspace((unsigned char)*hp)) hp++;
+      if (*hp) *hp++ = 0;
+      vtok = vp;
+      while (*vp && !isspace((unsigned char)*vp)) vp++;
+      if (*vp) *vp++ = 0;
+      printf("    %s: %s\n", htok, vtok);
+    }
+  }
+  free(hdr);
+  free(val);
+  fclose(fp);
+}
+
+static void display_stats(void)
+{
+  parse_stats_file("/proc/net/snmp");
+  parse_stats_file("/proc/net/netstat");
+}
+
 void netstat_main(void)
 {
   int tuwx = FLAG_t|FLAG_u|FLAG_w|FLAG_x;
   char *type = "w/o servers";
 
   TT.wpad = FLAG(W) ? 51 : 23;
-  if (!(toys.optflags&(FLAG_r|tuwx))) toys.optflags |= tuwx;
+  if (!(toys.optflags&(FLAG_r|FLAG_i|FLAG_s|tuwx))) toys.optflags |= tuwx;
   if (FLAG(r)) display_routes();
+  if (FLAG(i)) display_interfaces();
+  if (FLAG(s)) {
+    display_stats();
+    return;
+  }
   if (!(toys.optflags&tuwx)) return;
 
   if (FLAG(a)) type = "servers and established";

@@ -1,0 +1,34 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt TRACEROUTE6 1
+.Os
+.Sh NAME
+.Nm traceroute6
+.Nd trace the IPv6 network path to a host
+.Sh SYNOPSIS
+.Nm
+.Op Fl dnrv
+.Op Fl i Ar iface
+.Op Fl m Ar max_ttl
+.Op Fl p Ar port
+.Op Fl q Ar probes
+.Op Fl s Ar src_ip
+.Op Fl t Ar tclass
+.Op Fl w Ar wait_sec
+.Ar host
+.Op Ar bytes
+.Sh DESCRIPTION
+The
+.Nm
+utility is equivalent to
+.Nm traceroute Fl 6
+and traces the IPv6 hop-by-hop route to
+.Ar host .
+See
+.Xr traceroute 1
+for full option descriptions.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr traceroute 1 ,
+.Xr route 8

@@ -1,0 +1,61 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd October 13, 2026
+.Dt IFCONFIG 8
+.Os
+.Sh NAME
+.Nm ifconfig
+.Nd configure or display network interfaces
+.Sh SYNOPSIS
+.Nm
+.Op Fl aS
+.Op Ar interface Op Ar action ...
+.Sh DESCRIPTION
+The
+.Nm
+utility displays or configures kernel-resident network interfaces.
+With no arguments, it displays all active interfaces.
+With a single
+.Ar interface
+argument, it displays the status of that interface.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Display all interfaces, including those that are currently down.
+.It Fl S
+Display a compact one-line summary per interface.
+.El
+.Pp
+Common actions for
+.Ar interface
+include:
+.Bl -tag -width Ds
+.It Ar addr Ns Op / Ns Ar mask
+Assign an IPv4 address (with optional CIDR prefix length) and bring the
+interface up.
+.It Cm up | down
+Activate or deactivate the interface.
+.It Cm netmask Ar addr
+Set the IPv4 subnet mask.
+.It Cm broadcast Ar addr
+Set the broadcast address.
+.It Cm mtu Ar bytes
+Set the Maximum Transmission Unit.
+.It Cm hw Cm ether Ar mac
+Set the Ethernet hardware address.
+.It Cm add | del Ar addr Ns Op / Ns Ar len
+Add or remove an IPv6 address on the interface.
+.It Cm rename Ar newname
+Rename the interface.
+.It Oo Fl Oc Ns Cm arp | promisc | multicast | allmulti
+Enable (or with a leading
+.Ql - ,
+disable) the corresponding interface flag.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr arp 8 ,
+.Xr mii-tool 8 ,
+.Xr nameif 8 ,
+.Xr route 8
