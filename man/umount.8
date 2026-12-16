@@ -1,0 +1,54 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd December 18, 2026
+.Dt UMOUNT 8
+.Os
+.Sh NAME
+.Nm umount
+.Nd unmount filesystems
+.Sh SYNOPSIS
+.Nm
+.Op Fl aDdflnrv
+.Op Fl t Ar type Ns Op , Ns Ar type ...
+.Op Ar dir ...
+.Sh DESCRIPTION
+The
+.Nm
+utility detaches the mounted filesystem(s) specified by
+.Ar dir
+or backing device path, freeing associated loopback devices by default.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Unmount all filesystems listed in
+.Pa /proc/mounts .
+.It Fl D
+Do not detach underlying loopback device(s).
+.It Fl d
+Detach underlying loopback device(s) (default).
+.It Fl f
+Force unmount of unreachable filesystems.
+.It Fl l
+Lazy unmount: detach the filesystem from the directory hierarchy immediately
+and clean up references once it ceases to be busy.
+.It Fl n
+Do not consult
+.Pa /proc/mounts .
+.It Fl r
+If unmounting fails, attempt to remount the filesystem read-only.
+.It Fl t Ar type
+With
+.Fl a ,
+restrict unmounting to filesystems of
+.Ar type
+(prefix with
+.Ql no
+to exclude a type).
+.It Fl v
+Display verbose status messages.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr curve-mount 8 ,
+.Xr mount 8

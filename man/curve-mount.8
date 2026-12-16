@@ -1,0 +1,125 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd December 18, 2026
+.Dt CURVE-MOUNT 8
+.Os
+.Sh NAME
+.Nm curve-mount
+.Nd mount filesystems with automatic desktop-user UID and GID mapping
+.Sh SYNOPSIS
+.Nm
+.Op Fl mrvw
+.Op Fl g Ar group
+.Op Fl o Ar options
+.Op Fl t Ar type
+.Op Fl u Ar user
+.Ar device
+.Op Ar dir
+.Sh DESCRIPTION
+The
+.Nm
+utility mounts
+.Ar device
+on
+.Ar dir
+(creating
+.Ar dir
+if missing, or choosing
+.Pa /run/media/ Ns Ar user Ns Pa / Ns Ar label
+when
+.Ar dir
+is omitted) and maps filesystem ownership automatically to the invoking
+non-root desktop user.
+.Pp
+When invoked via
+.Xr sudo 8
+or
+.Xr doas 1 ,
+.Nm
+detects the caller from
+.Ev SUDO_USER ,
+.Ev DOAS_USER ,
+.Ev SUDO_UID ,
+.Ev DOAS_UID ,
+.Ev PKEXEC_UID ,
+.Pa /proc/self/loginuid ,
+or the controlling terminal owner.
+On POSIX filesystems such as
+.Cm ext4 ,
+.Cm ext3 ,
+.Cm ext2 ,
+.Cm xfs ,
+and
+.Cm btrfs ,
+it applies a Linux VFS idmapped mount
+.Pq Dv MOUNT_ATTR_IDMAP
+so foreign-distro home directories such as
+.Ar dir Ns Pa /home/ Ns Ar user
+are readable and writable without permission errors while preserving on-disk
+UIDs and GIDs.
+On
+.Cm vfat ,
+.Cm exfat ,
+.Cm ntfs ,
+.Cm iso9660 ,
+and
+.Cm tmpfs ,
+it passes the resolved numeric
+.Cm uid=
+and
+.Cm gid=
+mount options.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl g Ar group
+Override the target group name or GID (defaults to the target user's primary
+group).
+.It Fl m
+Create the mountpoint directory if it does not already exist.
+.It Fl o Ar options
+Pass additional comma-separated options to
+.Xr mount 8 .
+.It Fl r
+Mount the filesystem read-only.
+.It Fl t Ar type
+Specify the filesystem type explicitly instead of auto-detecting.
+.It Fl u Ar user
+Override the target user name or UID instead of auto-detecting the invoking
+user.
+.It Fl v
+Print verbose mount and UID/GID mapping details.
+.It Fl w
+Mount the filesystem read-write (default).
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width DOAS_USER
+.It Ev DOAS_USER
+Invoking user name set by
+.Xr doas 1 .
+.It Ev SUDO_USER
+Invoking user name set by
+.Xr sudo 8 .
+.El
+.Sh EXAMPLES
+Mount an Arch Linux
+.Cm ext4
+partition at
+.Pa /mnt
+with automatic
+.Pa /home/$USER
+UID/GID mapping:
+.Bd -literal -offset indent
+sudo curve-mount /dev/nvme0n1p2 /mnt
+.Ed
+.Pp
+Equivalent direct
+.Xr mount 8
+command:
+.Bd -literal -offset indent
+sudo mount -o uid=lesserfield /dev/nvme0n1p2 /mnt
+.Ed
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr mount 8 ,
+.Xr umount 8

@@ -91,3 +91,14 @@ reCreateTmpFs
 
 umount testDir1
 rm -f $tmp_b_fs
+
+mkdir -p idmapSrc idmapDst
+chown 1000:1000 idmapSrc
+chmod 0700 idmapSrc
+echo "idmap_payload" > idmapSrc/secret
+chown 1000:1000 idmapSrc/secret
+testing "-o bind,idmap=1000:1001 dir1 dir2" \
+  'mount -o bind,idmap=1000:1001 idmapSrc idmapDst >/dev/null 2>&1 && \
+   stat -c "%u" idmapDst && cat idmapDst/secret && umount idmapDst' \
+  "1001\nidmap_payload\n" "" ""
+rm -rf idmapSrc idmapDst

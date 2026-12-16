@@ -1,0 +1,154 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd December 18, 2026
+.Dt MOUNT 8
+.Os
+.Sh NAME
+.Nm mount
+.Nd mount filesystems
+.Sh SYNOPSIS
+.Nm
+.Op Fl afiFnrRvw
+.Op Fl O Ar opts
+.Op Fl o Ar options
+.Op Fl t Ar type
+.Op Ar device
+.Op Ar dir
+.Sh DESCRIPTION
+The
+.Nm
+utility attaches a filesystem on
+.Ar device
+to the directory
+.Ar dir .
+With no arguments,
+.Nm
+prints currently mounted filesystems from
+.Pa /proc/mounts .
+.Pp
+Loopback image mounts (regular file onto directory) and bind mounts (directory
+onto directory, or regular file onto regular file) are autodetected.
+Device specifiers beginning with
+.Ql UUID= ,
+.Ql LABEL= ,
+.Ql PARTUUID= ,
+or
+.Ql PARTLABEL=
+are resolved automatically.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Mount all entries listed in
+.Pa /etc/fstab
+except those marked
+.Cm noauto
+(or all entries under
+.Ar dir
+when a path argument is given).
+.It Fl f
+Fake the mount operation without invoking the kernel mount call.
+.It Fl i
+Do not invoke external
+.Pa /usr/sbin/mount. Ns Ar type
+helper programs.
+.It Fl n
+Accepted for compatibility;
+.Pa /proc/mounts
+is managed by the kernel.
+.It Fl O Ar opts
+With
+.Fl a ,
+restrict mounts to
+.Pa /etc/fstab
+entries containing
+.Ar opts .
+.It Fl o Ar options
+Apply a comma-separated list of mount flags and filesystem options.
+Long options beginning with
+.Ql --
+are also treated as
+.Fl o
+entries.
+.It Fl R
+Recursive bind mount (equivalent to
+.Fl o Cm rbind ) .
+.It Fl r
+Mount the filesystem read-only (equivalent to
+.Fl o Cm ro ) .
+.It Fl t Ar type
+Specify the filesystem type explicitly instead of probing
+.Pa /proc/filesystems .
+.It Fl v
+Display verbose progress messages.
+.It Fl w
+Mount the filesystem read-write (default; equivalent to
+.Fl o Cm rw ) .
+.El
+.Ss VFS Idmapped Mount Options
+On POSIX filesystems whose superblock parsers do not accept native
+.Cm uid=
+or
+.Cm gid=
+parameters (such as
+.Cm ext4 ,
+.Cm ext3 ,
+.Cm ext2 ,
+.Cm xfs ,
+.Cm btrfs ,
+and bind mounts),
+.Nm
+strips these options from
+.Xr mount 2
+and transparently attaches a Linux VFS idmapped mount
+.Pq Dv MOUNT_ATTR_IDMAP :
+.Bl -tag -width Ds
+.It Cm uid= Ns Ar user Ns Op Cm ,gid= Ns Ar group
+Resolve
+.Ar user
+(and optional
+.Ar group ,
+defaulting to the user's primary group) and map the on-disk owner of
+.Ar dir Ns Pa /home/ Ns Ar user
+(or UID 1000 when no matching home directory exists) bidirectionally to the
+target UID and GID while keeping UID 0 and all other IDs identity-mapped.
+On filesystems with native ownership options
+.Pq Cm vfat , exfat , ntfs , ntfs3 , iso9660 , tmpfs , cifs ,
+resolved numeric
+.Cm uid=
+and
+.Cm gid=
+values are passed directly to the filesystem driver.
+.It Cm idmap= Ns Ar from_uid Ns Cm : Ns Ar to_uid Ns Op Cm , Ns Ar from_gid Ns Cm : Ns Ar to_gid
+Swap
+.Ar from_uid
+with
+.Ar to_uid
+(and optionally
+.Ar from_gid
+with
+.Ar to_gid )
+across the entire UID/GID space via a Linux user namespace idmapping.
+.It Cm X-mount.idmap= Ns Ar spec
+Apply an explicit idmap specification
+.Po
+.Cm u: Ns Ar from : Ns Ar to Ns Op : Ns Ar count ,
+.Cm g: Ns Ar from : Ns Ar to Ns Op : Ns Ar count ,
+.Cm b: Ns Ar from : Ns Ar to Ns Op : Ns Ar count ,
+or a path to a user namespace file such as
+.Pa /proc/ Ns Ar pid Ns Pa /ns/user
+.Pc .
+.It Cm X-mount.mkdir Ns Op Cm = Ns Ar mode
+Create
+.Ar dir
+with octal
+.Ar mode
+(default
+.Li 0755 )
+if it does not exist.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr blkid 8 ,
+.Xr curve-mount 8 ,
+.Xr umount 8

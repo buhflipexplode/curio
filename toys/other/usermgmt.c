@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: 0BSD
 
 USE_USERADD(NEWTOY(useradd, "<1>1m(create-home)M(no-create-home)r(system)g(gid):G(groups):s(shell):u(uid)#<0>2147483647d(home-dir):c(comment):[-mM]", TOYFLAG_NEEDROOT|TOYFLAG_UMASK|TOYFLAG_SBIN))
-USE_USERMOD(NEWTOY(usermod, "<1>1a(append)m(move-home)L(lock)U(unlock)G(groups):g(gid):s(shell):l(login):d(home):c(comment):[-LU]", TOYFLAG_NEEDROOT|TOYFLAG_SBIN))
+USE_USERMOD(NEWTOY(usermod, "<1>1o(non-unique)a(append)m(move-home)L(lock)U(unlock)u(uid)#<0>2147483647G(groups):g(gid):s(shell):l(login):d(home):c(comment):[-LU]", TOYFLAG_NEEDROOT|TOYFLAG_SBIN))
 USE_USERDEL(NEWTOY(userdel, "<1>1r(remove)f(force)", TOYFLAG_NEEDROOT|TOYFLAG_SBIN))
 USE_GROUPADD(NEWTOY(groupadd, "<1>1r(system)f(force)g(gid)#<0>2147483647", TOYFLAG_NEEDROOT|TOYFLAG_SBIN))
 USE_GROUPDEL(NEWTOY(groupdel, "<1>1f(force)", TOYFLAG_NEEDROOT|TOYFLAG_SBIN))
@@ -31,7 +31,7 @@ config USERMOD
   bool "usermod"
   default y
   help
-    usage: usermod [-amLU] [-g GROUP] [-G GROUPS] [-s SHELL] [-l NEWNAME] [-d HOME] [-c COMMENT] USER
+    usage: usermod [-amoLU] [-u UID] [-g GROUP] [-G GROUPS] [-s SHELL] [-l NEWNAME] [-d HOME] [-c COMMENT] USER
 
     Modify an existing user account.
 
@@ -43,7 +43,9 @@ config USERMOD
     -l NEWNAME  Rename login name
     -L          Lock password
     -m          Move existing home directory (with -d)
+    -o          Allow non-unique UID (with -u)
     -s SHELL    Change login shell
+    -u UID      Change numeric user ID
     -U          Unlock password
 
 config USERDEL
@@ -92,6 +94,7 @@ GLOBALS(
     } ua;
     struct {
       char *c, *d, *l, *s, *g, *G;
+      long u;
     } um;
     struct {
       long g;
@@ -557,6 +560,14 @@ void usermod_main(void)
   oldhome = xstrdup(pw->pw_dir);
   home = TT.um.d ? xstrdup(TT.um.d) : xstrdup(pw->pw_dir);
   shell = TT.um.s ? xstrdup(TT.um.s) : xstrdup(pw->pw_shell);
+
+  if (FLAG(u)) {
+    struct passwd *ex = getpwuid((uid_t)TT.um.u);
+
+    if (!FLAG(o) && ex && strcmp(ex->pw_name, user))
+      error_exit("UID %ld already exists", TT.um.u);
+    uid = (uid_t)TT.um.u;
+  }
 
   if (TT.um.l && strcmp(user, TT.um.l)) {
     if (!valid_acct_name(TT.um.l)) error_exit("invalid username '%s'", TT.um.l);
