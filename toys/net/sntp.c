@@ -210,9 +210,8 @@ void sntp_main(void)
           struct timex tx;
 
           // call adjtimex() to move the clock gradually
-          nanomove(&tv2, diff);
           memset(&tx, 0, sizeof(struct timex));
-          tx.offset = tv2.tv_sec*1000000+tv2.tv_nsec/1000;
+          tx.offset = diff/1000;
           tx.modes = ADJ_OFFSET_SINGLESHOT;
           if (adjtimex(&tx) == -1) perror_exit("adjtimex");
         }

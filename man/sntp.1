@@ -1,0 +1,71 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd December 16, 2026
+.Dt SNTP 1
+.Os
+.Sh NAME
+.Nm sntp
+.Nd Simple Network Time Protocol client and server
+.Sh SYNOPSIS
+.Nm
+.Op Fl saSdDq
+.Op Fl r Ar shift
+.Op Fl m Ns Op Ar address
+.Op Fl M Ns Op Ar address
+.Op Fl t Ar ttl
+.Op Fl p Ar port
+.Op Ar server
+.Sh DESCRIPTION
+The
+.Nm
+utility queries an NTP server (RFC 4330) and prints the reported UTC time and
+local clock offset.
+It can also step or gradually adjust the system clock, run periodically as a
+daemon, or serve local time on UDP.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Adjust the system clock gradually using
+.Xr adjtimex 2 .
+Cannot be combined with
+.Fl s .
+.It Fl d
+Daemonize in the background and re-query periodically.
+.It Fl D
+Stay in the foreground and re-query periodically.
+.It Fl m Ns Op Ar address
+Wait for multicast NTP updates on
+.Ar address
+(RFC 4330 recommends 224.0.1.1).
+.It Fl M Ns Op Ar address
+Serve multicast NTP updates on
+.Ar address .
+.It Fl p Ar port
+Use UDP
+.Ar port
+instead of the default port 123.
+.It Fl q
+Quiet mode; suppress printing time and offset.
+.It Fl r Ar shift
+Set retry interval to 1 <<
+.Ar shift
+seconds (4 to 17, default 10).
+.It Fl s
+Set the system clock immediately using
+.Xr clock_settime 2 .
+Cannot be combined with
+.Fl a .
+.It Fl S
+Serve local time instead of querying (bind to
+.Ar server
+address if given).
+.It Fl t Ar ttl
+Set multicast time-to-live (0 to 16, default 1).
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr date 1 ,
+.Xr hwclock 8 ,
+.Xr ntpctl 8 ,
+.Xr ntpd 8
