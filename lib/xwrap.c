@@ -253,6 +253,9 @@ pid_t xpopen_setup(char **argv, int *pipes, void (*callback)(char **argv))
   if (pipes) for (pid = 0; pid < 2; pid++)
     if (pipes[pid]==-1 && pipe(cestnepasun+(2*pid))) perror_exit("pipe");
 
+  // Flush parent stdio buffers before fork so captured child stdout pipes
+  // (e.g. xrunread) never inherit and emit buffered parent output.
+  fflush(0);
   if (!(pid = CFG_TOYBOX_FORK ? xfork() : XVFORK())) {
     // Child process: Dance of the stdin/stdout redirection.
     // cestnepasun[1]->cestnepasun[0] and cestnepasun[3]->cestnepasun[2]

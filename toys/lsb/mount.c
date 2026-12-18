@@ -137,8 +137,8 @@ static long flag_opts(char *new, long flags, char **more)
       break;
     }
 
-    // If we didn't recognize it, keep string version
-    if (more && i == ARRAY_LEN(opts)) {
+    // If we didn't recognize it, keep non-empty string version
+    if (*new && more && i == ARRAY_LEN(opts)) {
       i = *more ? strlen(*more) : 0;
       *more = xrealloc(*more, i + strlen(new) + 2);
       if (i) (*more)[i++] = ',';
@@ -801,7 +801,7 @@ static int apply_vfs_idmap(const char *dir, unsigned long flags,
 #endif
 
 static int try_external_mount_helper(const char *type, char *dev, char *dir,
-  unsigned long flags, const char *helper_opts)
+  unsigned long flags, const char *helper_opts, int *helper_rc)
 {
   static const char *const dirs[] = {
     "/usr/sbin", "/usr/bin", "/sbin", "/bin"
@@ -832,10 +832,15 @@ found:
   if (flags & MS_REMOUNT) comma_collate(&fopts, "remount");
   if (helper_opts && *helper_opts) comma_collate(&fopts, (char *)helper_opts);
 
+  if (FLAG(v))
+    printf("try helper '%s' for '%s' on '%s'\n", path, dev, dir);
+  fflush(0);
+
+  // mount(8) external helper convention: mount.<type> spec dir [-v] [-o opts]
   argv[ac++] = path;
-  if (FLAG(v)) argv[ac++] = "-v";
   argv[ac++] = dev;
   argv[ac++] = dir;
+  if (FLAG(v)) argv[ac++] = "-v";
   if (fopts && *fopts) {
     argv[ac++] = "-o";
     argv[ac++] = fopts;
@@ -843,7 +848,8 @@ found:
   argv[ac] = 0;
   rc = xrun(argv);
   free(fopts);
-  toys.exitval |= rc;
+  if (rc) toys.exitval = rc;
+  if (helper_rc) *helper_rc = rc;
   return 0;
 }
 
@@ -945,13 +951,15 @@ static void mount_filesystem(char *dev, char *dir, char *type,
 
       if (getline(&buf, &i, fp)<1) {
         char *detected = chomp(xrunread((char *[]){"fstype", dev, 0}, 0));
+        int hrc = 0;
 
         if (detected && *detected && strcmp(detected, "unknown") &&
             !try_external_mount_helper(detected, dev, dir, flags,
                                        fs_has_native_uid_gid(detected, flags)
-                                         ? opts_native_uid : opts_stripped)) {
+                                         ? opts_native_uid : opts_stripped,
+                                       &hrc)) {
           free(detected);
-          rc = 0;
+          rc = hrc;
           used_native_uid = 1;
           break;
         }
@@ -971,6 +979,13 @@ static void mount_filesystem(char *dev, char *dir, char *type,
       while (isspace(*type)) type++;
       i = strlen(type);
       if (i) type[i-1] = 0;
+      // fuseblk requires a FUSE daemon fd= option and cannot be raw-mounted
+      if (!strcmp(type, "fuseblk")) {
+        free(buf);
+        buf = 0;
+
+        continue;
+      }
     }
 
     used_native_uid = fs_has_native_uid_gid(type, flags);
@@ -1017,13 +1032,16 @@ static void mount_filesystem(char *dev, char *dir, char *type,
       break;
     }
 
-    if (rc && !fp && type && errno == ENODEV &&
-        !try_external_mount_helper(type, dev, dir, flags, call_opts)) {
-      free(buf);
-      buf = 0;
-      rc = 0;
-      used_native_uid = 1;
-      break;
+    if (rc && !fp && type && errno == ENODEV) {
+      int hrc = 0;
+
+      if (!try_external_mount_helper(type, dev, dir, flags, call_opts, &hrc)) {
+        free(buf);
+        buf = 0;
+        rc = hrc;
+        used_native_uid = 1;
+        break;
+      }
     }
 
     free(buf);

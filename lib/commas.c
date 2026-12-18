@@ -30,6 +30,8 @@ void comma_collate(char **old, char *new)
 {
   char *temp, *atold = *old;
 
+  if (!new || !*new) return;
+
   // Only add a comma if old string didn't end with one
   if (atold && *atold) {
     char *comma = ",";

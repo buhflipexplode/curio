@@ -121,7 +121,7 @@ static int loopback_setup(char *device, char *file)
       if (racy && errno == EBUSY) return 1;
       perror_exit("%s=%s", device, file);
     }
-    xstrncpy((char *)loop->lo_file_name, f_path, LO_NAME_SIZE);
+    snprintf((char *)loop->lo_file_name, LO_NAME_SIZE, "%s", f_path);
     free(f_path);
     loop->lo_offset = TT.o;
     loop->lo_sizelimit = TT.S;
