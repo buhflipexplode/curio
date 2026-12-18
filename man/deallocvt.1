@@ -1,0 +1,30 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd December 18, 2026
+.Dt DEALLOCVT 1
+.Os
+.Sh NAME
+.Nm deallocvt
+.Nd deallocate unused virtual terminals
+.Sh SYNOPSIS
+.Nm
+.Op Ar N
+.Sh DESCRIPTION
+The
+.Nm
+utility releases kernel memory and resources associated with unused Linux
+virtual terminals via
+.Dv VT_DISALLOCATE .
+If
+.Ar N
+.Pq between 1 and 63
+is specified, only
+.Pa /dev/tty Ns Ar N
+is deallocated; otherwise all unused virtual terminals are deallocated.
+The foreground virtual terminal and any terminal with an open process cannot be
+deallocated.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr chvt 1 ,
+.Xr fgconsole 1 ,
+.Xr tty 1

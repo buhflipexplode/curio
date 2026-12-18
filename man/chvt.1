@@ -1,0 +1,30 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd December 18, 2026
+.Dt CHVT 1
+.Os
+.Sh NAME
+.Nm chvt
+.Nd change foreground virtual terminal
+.Sh SYNOPSIS
+.Nm
+.Ar N
+.Sh DESCRIPTION
+The
+.Nm
+utility switches the active foreground Linux virtual terminal to
+.Pa /dev/tty Ns Ar N
+.Pq where Ar N No is between 1 and 63
+and waits until the switch has completed via the
+.Dv VT_ACTIVATE
+and
+.Dv VT_WAITACTIVE
+console ioctls.
+If virtual terminal
+.Ar N
+does not yet exist, the kernel allocates it automatically.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr deallocvt 1 ,
+.Xr fgconsole 1 ,
+.Xr tty 1

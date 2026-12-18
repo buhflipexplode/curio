@@ -1,0 +1,22 @@
+.\" SPDX-License-Identifier: 0BSD
+.Dd December 18, 2026
+.Dt FGCONSOLE 1
+.Os
+.Sh NAME
+.Nm fgconsole
+.Nd print the number of the active virtual terminal
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+The
+.Nm
+utility queries the Linux virtual console subsystem via
+.Dv VT_GETSTATE
+and writes the 1-based index of the currently active virtual terminal to
+standard output.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr chvt 1 ,
+.Xr deallocvt 1 ,
+.Xr tty 1
